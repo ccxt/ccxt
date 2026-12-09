@@ -73,7 +73,7 @@ export default class hyperliquid extends Exchange {
      * @param {int} maxDecimals the maxDecimals to use in the calculation
      * @returns {int} The calculated price precision
      */
-    calculatePricePrecision(price: number, amountPrecision: int, maxDecimals: int): number;
+    calculatePricePrecision(price: number, amountPrecision: int, maxDecimals: int): int;
     /**
      * @method
      * @name hyperliquid#fetchSpotMarkets
@@ -198,7 +198,7 @@ export default class hyperliquid extends Exchange {
     buildUserDexAbstractionSig(message: Dict): Dict;
     buildUserAbstractionSig(message: Dict): Dict;
     buildApproveBuilderFeeSig(message: Dict): Dict;
-    setRef(): Promise<boolean>;
+    setRef(alreadySet?: boolean): Promise<boolean>;
     approveBuilderFee(builder: string, maxFeeRate: string): Promise<Dict>;
     initializeClient(): Promise<boolean>;
     handleBuilderFeeApproval(): Promise<boolean>;
@@ -319,7 +319,7 @@ export default class hyperliquid extends Exchange {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     createOrders(orders: OrderRequest[], params?: Dict): Promise<Order[]>;
-    createOrderRequest(symbol: Str, type: Str, side: Str, amount: string, price?: Str, params?: Dict): Dict;
+    createOrderRequest(symbol: Str, type: Str, side: Str, amount: Str, price?: Str, params?: Dict): Dict;
     createOrdersRequest(orders: List, params?: Dict): Dict;
     /**
      * @method
@@ -957,7 +957,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {string[]} a list of builder addresses
      */
-    fetchApprovedBuilders(params?: Dict): Promise<List>;
+    fetchApprovedBuilders(params?: Dict): Promise<string[]>;
     /**
      * @method
      * @name hyperliquid#fetchVaultDetails
@@ -978,7 +978,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of delegations as returned by the exchange
      */
-    fetchStakingDelegations(params?: Dict): Promise<List>;
+    fetchStakingDelegations(params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name hyperliquid#fetchStakingSummary
@@ -998,7 +998,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking events as returned by the exchange
      */
-    fetchStakingHistory(params?: Dict): Promise<List>;
+    fetchStakingHistory(params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name hyperliquid#fetchStakingRewards
@@ -1008,7 +1008,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking rewards as returned by the exchange
      */
-    fetchStakingRewards(params?: Dict): Promise<List>;
+    fetchStakingRewards(params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name hyperliquid#fetchAccounts
@@ -1074,12 +1074,20 @@ export default class hyperliquid extends Exchange {
      * @returns {object} a response object
      */
     createSubAccount(name: string, params?: Dict): Promise<Dict>;
-    extractTypeFromDelta(data?: Dict[]): Dict[];
+    extractTypeFromDelta(data: Dict[]): Dict[];
     formatVaultAddress(address?: Str): Str;
     handlePublicAddress(methodName: string, params: Dict): [Str, Dict];
     coinToMarketId(coin: Str): Str;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
     sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
-    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: Dict): any;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): any;
     parseCreateEditOrderArgs(id: Str, symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): [Dict, Dict];
+    /**
+     * @ignore
+     * @method
+     * @description narrows an info endpoint response for a request type that answers with a JSON array
+     * @param {object|object[]|string} response the info endpoint response
+     * @returns {object[]} the response array, or an empty array for any other response
+     */
+    infoList(response: Dict | List | string): Dict[];
 }

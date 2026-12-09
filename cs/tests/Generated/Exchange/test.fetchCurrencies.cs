@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchCurrencies(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testFetchCurrencies(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "fetchCurrencies";
         object currencies = await invokeExchangeDynamically(exchange, "fetchCurrencies");
@@ -25,15 +25,15 @@ public partial class testMainClass : BaseTest
             testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values);
             int currenciesLength = values.Count;
             // ensure exchange returns enough length of currencies
-            bool skipAmount = (inOp(skippedProperties, "amountOfCurrencies"));
-            assert(skipAmount || currenciesLength > 5, add(add(add(add(exchange.id, " "), method), " must return at least several currencies, but it returned "), ((object)currenciesLength).ToString()));
+            bool skipAmount = ((skippedProperties != null && skippedProperties.ContainsKey("amountOfCurrencies")));
+            assert(skipAmount || currenciesLength > 5, ((((exchange.id + " ") + method) + " must return at least several currencies, but it returned ") + ((object)currenciesLength).ToString()));
             // allow skipped exchanges
-            bool skipActive = (inOp(skippedProperties, "activeCurrenciesQuota"));
-            bool skipMajorCurrencyCheck = (inOp(skippedProperties, "activeMajorCurrencies"));
+            bool skipActive = ((skippedProperties != null && skippedProperties.ContainsKey("activeCurrenciesQuota")));
+            bool skipMajorCurrencyCheck = ((skippedProperties != null && skippedProperties.ContainsKey("activeMajorCurrencies")));
             // loop
             for (int i = 0; i < currenciesLength; i++)
             {
-                object currency = (values != null && i < values.Count ? values[i] : null);
+                IDictionary<string, object> currency = exchange.safeDict(values, i, new Dictionary<string, object>() {});
                 testCurrency(exchange, skippedProperties, method, currency);
                 // detailed check for deposit/withdraw
                 bool? active = exchange.safeBool(currency, "active");
@@ -47,14 +47,14 @@ public partial class testMainClass : BaseTest
                 bool? deposit = exchange.safeBool(currency, "deposit");
                 bool? isMicaCompliant = exchange.safeBool(exchange.options, "mica", false);
                 bool skipUsdtForMica = (isMicaCompliant == true) && (code == "USDT");
-                if (isTrue(exchange.inArray(code, requiredActiveCurrencies)) && !skipMajorCurrencyCheck && (!skipUsdtForMica))
+                if (exchange.inArray(code, requiredActiveCurrencies) && !skipMajorCurrencyCheck && (!skipUsdtForMica))
                 {
                     assert(((withdraw == true)) && ((deposit == true)), ((("Major currency " + code) + " should have withdraw and deposit flags enabled ::: ") + exchange.json(currency)));
                 }
             }
             // check at least X% of currencies are active
-            object inactiveCurrenciesPercentage = multiply((((double)numInactiveCurrencies / currenciesLength)), 100);
-            assert(skipActive || (isLessThan(inactiveCurrenciesPercentage, maxInactiveCurrenciesPercentage)), (((("Percentage of inactive currencies is too high at " + ((object)inactiveCurrenciesPercentage).ToString()) + "% that is more than the allowed maximum of ") + ((object)maxInactiveCurrenciesPercentage).ToString()) + "%"));
+            double inactiveCurrenciesPercentage = ((((double)numInactiveCurrencies / currenciesLength)) * 100);
+            assert(skipActive || ((inactiveCurrenciesPercentage < maxInactiveCurrenciesPercentage)), (((("Percentage of inactive currencies is too high at " + ((object)inactiveCurrenciesPercentage).ToString()) + "% that is more than the allowed maximum of ") + ((object)maxInactiveCurrenciesPercentage).ToString()) + "%"));
             detectCurrencyConflicts(exchange, currencies);
         }
         return true;
@@ -67,15 +67,15 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            object currency = getValue(currencyValues, key);
-            object code = getValue(currency, "code");
-            if (!((code is string inOpKey0 && ids.ContainsKey(inOpKey0))))
+            IDictionary<string, object> currency = exchange.safeDict(currencyValues, key, new Dictionary<string, object>() {});
+            object code = (currency.ContainsKey("code") ? currency["code"] : null);
+            if (!((ids != null && code is string inOpKey0 && ids.ContainsKey(inOpKey0))))
             {
-                ids[(string)code] = getValue(currency, "id");
+                ids[(string)code] = (currency.ContainsKey("id") ? currency["id"] : null);
             } else
             {
-                bool isDifferent = !isEqual((ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null), getValue(currency, "id"));
-                assert(!isDifferent, add(add(add(add(add(add(exchange.id, " fetchCurrencies() has different ids for the same code: "), code), " "), (ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null)), " "), getValue(currency, "id")));
+                bool isDifferent = !object.Equals((ids != null && code is string gvKey1 && ids.ContainsKey(gvKey1) ? ids[gvKey1] : null), (currency.ContainsKey("id") ? currency["id"] : null));
+                assert(!isDifferent, ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids != null && code is string gvKey2 && ids.ContainsKey(gvKey2) ? ids[gvKey2] : null)) + " ") + (currency.ContainsKey("id") ? currency["id"] : null)));
             }
         }
         return true;

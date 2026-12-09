@@ -572,13 +572,62 @@ public partial class upbit : Exchange
         string? quote = this.safeCurrencyCode(quoteId);
         if (((bs == null)) || ((quote == null)))
         {
-            return ccxt.BaseExchange.ToMarketInterface(null);
+            return new ccxt.MarketInterface(null);
         }
         string? state = this.safeString(marketInfo, "state");
         string? bidFee = this.safeString(response, "bid_fee");
         string? askFee = this.safeString(response, "ask_fee");
         double? fee = this.parseNumber(Precise.stringMax(bidFee, askFee));
-        return ccxt.BaseExchange.ToMarketInterface(this.safeMarketStructure(new Dictionary<string, object>() {             { "id", marketId },             { "symbol", ((bs + "/") + quote) },             { "base", bs },             { "quote", quote },             { "settle", null },             { "baseId", baseId },             { "quoteId", quoteId },             { "settleId", null },             { "type", "spot" },             { "spot", true },             { "margin", false },             { "swap", false },             { "future", false },             { "option", false },             { "active", (state == "active") },             { "contract", false },             { "linear", null },             { "inverse", null },             { "taker", fee },             { "maker", fee },             { "contractSize", null },             { "expiry", null },             { "expiryDatetime", null },             { "strike", null },             { "optionType", null },             { "precision", new Dictionary<string, object>() {                 { "amount", this.parseNumber("1e-8") },                 { "price", this.parseNumber("1e-8") },             } },             { "limits", new Dictionary<string, object>() {                 { "leverage", new Dictionary<string, object>() {                     { "min", null },                     { "max", null },                 } },                 { "amount", new Dictionary<string, object>() {                     { "min", this.safeNumber(ask, "min_total") },                     { "max", null },                 } },                 { "price", new Dictionary<string, object>() {                     { "min", null },                     { "max", null },                 } },                 { "cost", new Dictionary<string, object>() {                     { "min", this.safeNumber(bid, "min_total") },                     { "max", this.safeNumber(marketInfo, "max_total") },                 } },                 { "info", response },             } },         }));
+        return new ccxt.MarketInterface(this.safeMarketStructure(new Dictionary<string, object>() {
+            { "id", marketId },
+            { "symbol", ((bs + "/") + quote) },
+            { "base", bs },
+            { "quote", quote },
+            { "settle", null },
+            { "baseId", baseId },
+            { "quoteId", quoteId },
+            { "settleId", null },
+            { "type", "spot" },
+            { "spot", true },
+            { "margin", false },
+            { "swap", false },
+            { "future", false },
+            { "option", false },
+            { "active", (state == "active") },
+            { "contract", false },
+            { "linear", null },
+            { "inverse", null },
+            { "taker", fee },
+            { "maker", fee },
+            { "contractSize", null },
+            { "expiry", null },
+            { "expiryDatetime", null },
+            { "strike", null },
+            { "optionType", null },
+            { "precision", new Dictionary<string, object>() {
+                { "amount", this.parseNumber("1e-8") },
+                { "price", this.parseNumber("1e-8") },
+            } },
+            { "limits", new Dictionary<string, object>() {
+                { "leverage", new Dictionary<string, object>() {
+                    { "min", null },
+                    { "max", null },
+                } },
+                { "amount", new Dictionary<string, object>() {
+                    { "min", this.safeNumber(ask, "min_total") },
+                    { "max", null },
+                } },
+                { "price", new Dictionary<string, object>() {
+                    { "min", null },
+                    { "max", null },
+                } },
+                { "cost", new Dictionary<string, object>() {
+                    { "min", this.safeNumber(bid, "min_total") },
+                    { "max", this.safeNumber(marketInfo, "max_total") },
+                } },
+                { "info", response },
+            } },
+        }));
     }
 
     /**
@@ -800,7 +849,7 @@ public partial class upbit : Exchange
         //                               "bid_size": 0.4650305 }    ] }   ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        IList<object> orderbooks = this.toArray(response);
+        List<object> orderbooks = response;
         for (int i = 0; i < (orderbooks?.Count ?? 0); i++)
         {
             IDictionary<string, object> orderbook = this.safeDict(orderbooks, i, new Dictionary<string, object>() {});
@@ -809,14 +858,14 @@ public partial class upbit : Exchange
             Int64? timestamp = this.safeInteger(orderbook, "timestamp");
             result[(string)symbol] = new Dictionary<string, object>() {
                 { "symbol", symbol },
-                { "bids", this.sortBy(this.parseOrderBookBidsAsks((orderbook != null && orderbook.ContainsKey("orderbook_units") ? orderbook["orderbook_units"] : null), "bid_price", "bid_size"), 0, true) },
-                { "asks", this.sortBy(this.parseOrderBookBidsAsks((orderbook != null && orderbook.ContainsKey("orderbook_units") ? orderbook["orderbook_units"] : null), "ask_price", "ask_size"), 0) },
+                { "bids", this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, "orderbook_units", new List<object>() {}), "bid_price", "bid_size"), 0, true) },
+                { "asks", this.sortBy(this.parseOrderBookBidsAsks(this.safeList(orderbook, "orderbook_units", new List<object>() {}), "ask_price", "ask_size"), 0) },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
                 { "nonce", null },
             };
         }
-        return ccxt.BaseExchange.ToOrderBooks(result);
+        return new ccxt.OrderBooks(result);
     }
 
     /**
@@ -833,12 +882,12 @@ public partial class upbit : Exchange
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> orderbooks = ccxt.BaseExchange.FromOrderBooks(await this.FetchOrderBooks(new List<object>() {symbol}, limit, parameters));
-        IDictionary<string, object> orderbook = this.safeDict(orderbooks, symbol);
-        return ccxt.BaseExchange.ToOrderBook(orderbook);
+        ccxt.OrderBooks orderbooks = await this.FetchOrderBooks(new List<object>() {symbol}, limit, parameters);
+        ccxt.OrderBook? orderbook = (orderbooks.orderbooks != null && symbol != null && orderbooks.orderbooks.ContainsKey(symbol)) ? orderbooks.orderbooks[symbol] : default(ccxt.OrderBook?);
+        return orderbook ?? new ccxt.OrderBook(new Dictionary<string, object>() {});
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //       {                market: "BTC-ETH",
@@ -916,7 +965,7 @@ public partial class upbit : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> tickers = new List<object>() {};
         if ((symbolsNormalized == null))
         {
@@ -1064,7 +1113,6 @@ public partial class upbit : Exchange
         //         }
         //
         string? id = this.safeString2(trade, "sequential_id", "uuid");
-        string? orderId = null;
         Int64? timestamp = this.safeInteger(trade, "timestamp");
         if ((timestamp == null))
         {
@@ -1096,7 +1144,7 @@ public partial class upbit : Exchange
         return this.safeTrade(new Dictionary<string, object>() {
             { "id", id },
             { "info", trade },
-            { "order", orderId },
+            { "order", null },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
@@ -1223,7 +1271,7 @@ public partial class upbit : Exchange
         string? makerAskFee = this.safeString(response, "maker_ask_fee");
         string? makerBidFee = this.safeString(response, "maker_bid_fee");
         string? maker = Precise.stringMax(makerAskFee, makerBidFee);
-        return ccxt.BaseExchange.ToTradingFeeInterface(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "maker", this.parseNumber(maker) },             { "taker", this.parseNumber(taker) },             { "percentage", true },             { "tierBased", false },         });
+        return new ccxt.TradingFeeInterface(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "maker", this.parseNumber(maker) },             { "taker", this.parseNumber(taker) },             { "percentage", true },             { "tierBased", false },         });
     }
 
     /**
@@ -1258,10 +1306,10 @@ public partial class upbit : Exchange
                 response[(string)feeSymbol] = element;
             }
         }
-        return ccxt.BaseExchange.ToTradingFees(response);
+        return new ccxt.TradingFees(response);
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1357,7 +1405,7 @@ public partial class upbit : Exchange
         //         }
         //     ]
         //
-        IList<object> ohlcvs = this.toArray(response);
+        IList<object> ohlcvs = response;
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(ohlcvs, market,timeframeVar, since, limitResolved));
     }
 
@@ -1478,9 +1526,10 @@ public partial class upbit : Exchange
         {
             throw new InvalidOrder ((this.id + " createOrder() supports only limit or market types in the type argument.")) ;
         }
-        IDictionary<string, object> paramsOrdType = (customType == "best") ? this.omit(parameters, new List<object>() {"ordType", "ord_type"}) : parameters;
+        IDictionary<string, object> paramsOrdType = parameters;
         if (customType == "best")
         {
+            paramsOrdType = this.omit(paramsOrdType, new List<object>() {"ordType", "ord_type"});
             request["ord_type"] = "best";
             if ((side == "buy"))
             {
@@ -1958,7 +2007,7 @@ public partial class upbit : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         // fetchDeposits, fetchDeposit
@@ -2038,7 +2087,7 @@ public partial class upbit : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         // {
         //   "market": "KRW-USDT",
@@ -2504,10 +2553,10 @@ public partial class upbit : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(response, codes, false));
+        return this.parseDepositAddresses(response, codes, false);
     }
 
-    public override Dictionary<string, object> parseDepositAddress(object depositAddress, Dictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
     {
         //
         //    {
@@ -2551,9 +2600,9 @@ public partial class upbit : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " fetchDepositAddress requires params[\"network\"]")) ;
@@ -2570,7 +2619,7 @@ public partial class upbit : Exchange
         //        secondary_address: '167029435'
         //    }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
     /**
@@ -2616,7 +2665,7 @@ public partial class upbit : Exchange
         {
             throw new AddressPending ((((this.id + " is generating ") + code) + " deposit address, call fetchDepositAddress or createDepositAddress one more time later to retrieve the generated address")) ;
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
     /**
@@ -2741,11 +2790,11 @@ public partial class upbit : Exchange
             }
             if ((auth != null))
             {
-                string hash = ((string)this.hash(this.encode(auth), sha512));
+                string hash = ((string)this.hash(auth, sha512));
                 request["query_hash"] = hash;
                 request["query_hash_alg"] = "SHA512";
             }
-            string token = jwt(request, this.encode(this.secret), sha256);
+            string token = jwt(request, this.secret, sha256);
             headers["Authorization"] = ("Bearer " + token);
         }
         return new Dictionary<string, object>() {
@@ -2756,11 +2805,11 @@ public partial class upbit : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;  // fallback to default error handler
+            return ((bool?)((object)(null)));  // fallback to default error handler
         }
         //
         //   { 'error': { 'message': "Missing request parameter error. Check the required parameters!", 'name': 400 } },
@@ -2778,13 +2827,13 @@ public partial class upbit : Exchange
         {
             string? message = this.safeString(error, "message");
             string? name = this.safeString(error, "name");
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), message, feedback);
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), name, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), name, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+            this.throwExactlyMatchedException(this.exceptionsExact, name, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, name, feedback);
             throw new ExchangeError (feedback) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }

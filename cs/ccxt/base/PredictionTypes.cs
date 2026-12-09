@@ -116,7 +116,7 @@ public struct PredictionOrder
         remaining = Exchange.SafeFloat(order, "remaining");
         status = Exchange.SafeString(order, "status");
         fee = order.ContainsKey("fee") ? new Fee(order["fee"]) : null;
-        trades = order.ContainsKey("trades") && order["trades"] != null ? ((IEnumerable<object>)order["trades"]).Select(x => new PredictionTrade(x)).ToList() : null;
+        trades = order.ContainsKey("trades") && order["trades"] != null ? (order["trades"] is List<PredictionTrade> typedTrades ? typedTrades : ((IEnumerable<object>)order["trades"]).Select(x => new PredictionTrade(x)).ToList()) : null;
         reduceOnly = Exchange.SafeBool(order, "reduceOnly", false);
         postOnly = Exchange.SafeBool(order, "postOnly", false);
         outcome = Exchange.SafeString(order, "outcome");

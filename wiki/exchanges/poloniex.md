@@ -26,6 +26,7 @@
 * [fetchTradingFees](#fetchtradingfees)
 * [fetchOrderBook](#fetchorderbook)
 * [fetchFundingRate](#fetchfundingrate)
+* [fetchOpenInterest](#fetchopeninterest)
 * [createDepositAddress](#createdepositaddress)
 * [fetchDepositAddress](#fetchdepositaddress)
 * [transfer](#transfer)
@@ -581,6 +582,27 @@ fetch the current funding rate
 
 ```javascript
 poloniex.fetchFundingRate (symbol, params?)
+```
+
+
+<a name="fetchOpenInterest" id="fetchopeninterest"></a>
+
+### fetchOpenInterest{docsify-ignore}
+retrieves the open interest of a contract trading pair
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>object</code> - an [open interest structure](https://docs.ccxt.com/?id=open-interest-structure)
+
+**See**: https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+poloniex.fetchOpenInterest (symbol, params?)
 ```
 
 

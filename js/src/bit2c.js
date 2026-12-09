@@ -830,7 +830,8 @@ export default class bit2c extends Exchange {
         }
         request['take'] = limit;
         if (since !== undefined) {
-            request['toTime'] = this.yyyymmdd(this.milliseconds(), '.');
+            const toMs = this.milliseconds();
+            request['toTime'] = this.yyyymmdd(toMs, '.');
             request['fromTime'] = this.yyyymmdd(since, '.');
         }
         if (symbol !== undefined) {
@@ -944,7 +945,10 @@ export default class bit2c extends Exchange {
             tradeMarket = this.safeMarket(reference_parts[0], marketByPair);
             const isMaker = this.safeBool(trade, 'isMaker', false);
             makerOrTaker = isMaker ? 'maker' : 'taker';
-            orderId = isMaker ? reference_parts[2] : reference_parts[1];
+            orderId = this.safeString(reference_parts, 1);
+            if (isMaker) {
+                orderId = this.safeString(reference_parts, 2);
+            }
             const action = this.safeInteger(trade, 'action');
             if (action === 0) {
                 side = 'buy';

@@ -12,7 +12,6 @@ type Hollaex struct {
 
 func newHollaex() *Hollaex {
 	p := &Hollaex{}
-	setDefaults(p)
 	return p
 }
 
@@ -475,7 +474,7 @@ func (this *Hollaex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	//         "status": true
 	//     }
 	//
-	var pairs map[string]any = SafeMapTyped(response, "pairs")
+	var pairs, _ = response["pairs"].(map[string]any)
 	var keys []string = nil
 	if pairs != nil {
 		keys = make([]string, 0, len(pairs))
@@ -486,14 +485,16 @@ func (this *Hollaex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 	var result []any = []any{}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var market map[string]any = SafeMapTyped(pairs, key)
+		var market, _ = pairs[key].(map[string]any)
 		var baseId *string = this.SafeString(market, "pair_base")
 		var quoteId *string = this.SafeString(market, "pair_2")
-		var baseCode any = this.CommonCurrencyCode(strings.ToUpper(*baseId))
-		var quoteCode any = this.CommonCurrencyCode(strings.ToUpper(*quoteId))
+		var upperBaseId string = strings.ToUpper(*baseId)
+		var upperQuoteId string = strings.ToUpper(*quoteId)
+		var baseCode *string = this.CommonCurrencyCode(&upperBaseId)
+		var quoteCode *string = this.CommonCurrencyCode(&upperQuoteId)
 		result = append(result, map[string]any{
 			"id":             this.SafeString(market, "name"),
-			"symbol":         Add(Add(baseCode, "/"), quoteCode),
+			"symbol":         *baseCode + "/" + *quoteCode,
 			"base":           baseCode,
 			"quote":          quoteCode,
 			"settle":         nil,
@@ -636,7 +637,7 @@ func (this *Hollaex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 	//         "network":"https://api.hollaex.network"
 	//     }
 	//
-	var coins map[string]any = SafeMapTyped(response, "coins")
+	var coins, _ = response["coins"].(map[string]any)
 	var values []any = nil
 	if coins != nil {
 		values = make([]any, 0, len(coins))
@@ -651,13 +652,19 @@ func (this *Hollaex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 func (this *Hollaex) ParseCurrency(rawCurrency any) map[string]any {
 	var id *string = this.SafeString(rawCurrency, "symbol")
 	var code *string = this.SafeCurrencyCode(id)
-	var withdrawalLimits []any = SafeListTyped(rawCurrency, "withdrawal_limits")
+	var withdrawalLimits []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		withdrawalLimits, _ = rawCurrencyMap["withdrawal_limits"].([]any)
+	}
 	var rawType *string = this.SafeString(rawCurrency, "type")
 	var typeVar string = "other"
 	if rawType != nil && *rawType == "blockchain" {
 		typeVar = "crypto"
 	}
-	var rawNetworks map[string]any = SafeMapTyped(rawCurrency, "withdrawal_fees")
+	var rawNetworks map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		rawNetworks, _ = rawCurrencyMap1["withdrawal_fees"].(map[string]any)
+	}
 	var networks map[string]any = map[string]any{}
 	var networkIds []string = nil
 	if rawNetworks != nil {
@@ -668,7 +675,7 @@ func (this *Hollaex) ParseCurrency(rawCurrency any) map[string]any {
 	}
 	for j := 0; j < len(networkIds); j++ {
 		var networkId string = networkIds[j]
-		var networkEntry map[string]any = SafeMapTyped(rawNetworks, networkId)
+		var networkEntry, _ = rawNetworks[networkId].(map[string]any)
 		var networkCode *string = this.NetworkIdToCode(networkId, code)
 		if networkCode != nil {
 			networks[*networkCode] = map[string]any{
@@ -739,9 +746,9 @@ func (this *Hollaex) fetchOrderBooksBody(ch chan AsyncResult[map[string]OrderBoo
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -762,7 +769,11 @@ func (this *Hollaex) fetchOrderBooksBody(ch chan AsyncResult[map[string]OrderBoo
 	}
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
-		var orderbook map[string]any = this.SafeDictMap(response, marketId, map[string]any{})
+		var orderbook map[string]any
+		orderbook, _ = response[marketId].(map[string]any)
+		if orderbook == nil {
+			orderbook = map[string]any{}
+		}
 		var symbol *string = this.SafeSymbol(marketId, nil, "-")
 		var timestamp *int64 = this.Parse8601(this.SafeString(orderbook, "timestamp"))
 		if symbol != nil {
@@ -796,14 +807,14 @@ func (this *Hollaex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
@@ -832,7 +843,12 @@ func (this *Hollaex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	//         // ...
 	//     }
 	//
-	var orderbook map[string]any = SafeMapTyped(response, market["id"])
+	var orderbook map[string]any
+	if orderbookKey, ok := market["id"].(string); ok {
+		orderbook, _ = response[orderbookKey].(map[string]any)
+	} else if orderbookKeyPtr, ok := market["id"].(*string); ok && orderbookKeyPtr != nil {
+		orderbook, _ = response[*orderbookKeyPtr].(map[string]any)
+	}
 	var timestamp *int64 = this.Parse8601(this.SafeString(orderbook, "timestamp"))
 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderbook, market["symbol"], timestamp))}
@@ -858,14 +874,14 @@ func (this *Hollaex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
@@ -912,14 +928,14 @@ func (this *Hollaex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r1 := <-this.PublicGetTickers(params)
 	if r1.Err != nil {
@@ -951,20 +967,29 @@ func (this *Hollaex) ParseTickers(tickers any, optionalArgs ...any) map[string]a
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var result map[string]any = map[string]any{}
-	var keys []string = ObjectKeys(tickers)
+	var tickersDict map[string]any = this.Extend(map[string]any{}, tickers)
+	var keys []string = nil
+	if tickersDict != nil {
+		keys = make([]string, 0, len(tickersDict))
+		for objectKey := range tickersDict {
+			keys = append(keys, objectKey)
+		}
+	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var ticker map[string]any = this.SafeDictMap(tickers, key, map[string]any{})
+		var ticker map[string]any
+		ticker, _ = tickersDict[key].(map[string]any)
+		if ticker == nil {
+			ticker = map[string]any{}
+		}
 		var marketId *string = this.SafeString(ticker, "symbol", key)
 		var market map[string]any = this.SafeMarket(marketId, nil, "-")
-		var symbol *string = SafeStringPtr(market["symbol"])
-		if symbol != nil {
-			result[*symbol] = this.Extend(TickerToMap(this.ParseTicker(ticker, market)), params)
-		}
+		var symbol string = *this.SafeString(market, "symbol", "")
+		result[symbol] = this.Extend(TickerToMap(this.ParseTicker(ticker, market)), params)
 	}
 	return this.FilterByArrayTickers(result, "symbol", symbols)
 }
-func (this *Hollaex) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Hollaex) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	//
 	// fetchTicker
 	//
@@ -995,7 +1020,7 @@ func (this *Hollaex) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	_ = market
 	var marketId *string = this.SafeString(ticker, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var timestamp *int64 = this.Parse8601(this.SafeString2(ticker, "time", "timestamp"))
 	var close *string = this.SafeString(ticker, "close")
 	return this.SafeTicker(map[string]any{
@@ -1033,28 +1058,25 @@ func (this *Hollaex) ParseTicker(ticker any, optionalArgs ...any) Ticker {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Hollaex) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Hollaex) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hollaex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, optionalArgs ...any) any {
+func (this *Hollaex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
@@ -1077,7 +1099,13 @@ func (this *Hollaex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, o
 	//         ]
 	//     }
 	//
-	var trades []any = SafeListTypedDefault(response, market["id"], []any{})
+	var trades []any
+	if tradesKey, ok := market["id"].(string); ok {
+		trades, _ = response[tradesKey].([]any)
+	}
+	if trades == nil {
+		trades = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil
@@ -1109,7 +1137,7 @@ func (this *Hollaex) ParseTrade(trade any, optionalArgs ...any) Trade {
 	_ = market
 	var marketId *string = this.SafeString(trade, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var datetime *string = this.SafeString(trade, "timestamp")
 	var timestamp *int64 = this.Parse8601(datetime)
 	var side *string = this.SafeString(trade, "side")
@@ -1160,9 +1188,9 @@ func (this *Hollaex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1201,15 +1229,19 @@ func (this *Hollaex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 	//         ...
 	//     }
 	//
-	var firstTier map[string]any = SafeMapTyped(response, "1")
-	var fees map[string]any = this.SafeDictMap(firstTier, "fees", map[string]any{})
-	var makerFees map[string]any = SafeMapTyped(fees, "maker")
-	var takerFees map[string]any = SafeMapTyped(fees, "taker")
+	var firstTier, _ = response["1"].(map[string]any)
+	var fees map[string]any
+	fees, _ = firstTier["fees"].(map[string]any)
+	if fees == nil {
+		fees = map[string]any{}
+	}
+	var makerFees, _ = fees["maker"].(map[string]any)
+	var takerFees, _ = fees["taker"].(map[string]any)
 	var result map[string]any = map[string]any{}
-	var symbols []string = this.Symbols
+	var symbols []string = this.Symbols.Get()
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
-		var market map[string]any = this.Market(symbol)
+		var market map[string]any = this.Market(&symbol)
 		var makerString *string = this.SafeString(makerFees, market["id"])
 		var takerString *string = this.SafeString(takerFees, market["id"])
 		result[symbol] = map[string]any{
@@ -1239,50 +1271,48 @@ func (this *Hollaex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Hollaex) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *Hollaex) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol":     market["id"],
 		"resolution": this.SafeString(this.Timeframes, timeframe, timeframe),
 	}
 	var paginate bool = false
 	var maxLimit int = 500
-	var paginateOptionparamsPaginateVariable []any = this.HandleOptionBoolAndParamsNullable(params, "fetchOHLCV", "paginate", paginate)
-	paginateOption := paginateOptionparamsPaginateVariable[0]
-	var paramsPaginate map[string]any = MapTyped(paginateOptionparamsPaginateVariable[1])
-	if paginateOption.(*bool) != nil && *paginateOption.(*bool) {
+	paginateOption, paramsPaginate := this.HandleOptionBoolAndParamsNullable(params, "fetchOHLCV", "paginate", &paginate)
+	if paginateOption != nil && *paginateOption {
 
 		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, paramsPaginate, maxLimit)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes98219 []any = r1.Value
-		if retRes98219 == nil {
+		var retRes98519 []any = r1.Value
+		if retRes98519 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes98219)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes98519)}
 		}
 		return nil
 	}
@@ -1317,7 +1347,7 @@ func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	//         },
 	//     ]
 	//
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(this.ToArray(response), market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(this.ToArray(response), market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Hollaex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1336,17 +1366,17 @@ func (this *Hollaex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	_ = market
 	return OHLCVFromList([]any{this.Parse8601(this.SafeString(ohlcv, "time")), this.SafeNumber(ohlcv, "open"), this.SafeNumber(ohlcv, "high"), this.SafeNumber(ohlcv, "low"), this.SafeNumber(ohlcv, "close"), this.SafeNumber(ohlcv, "volume")})
 }
-func (this *Hollaex) ParseBalance(response any) map[string]any {
+func (this *Hollaex) ParseBalance(response map[string]any) map[string]any {
 	var timestamp *int64 = this.Parse8601(this.SafeString(response, "updated_at"))
 	var result map[string]any = map[string]any{
 		"info":      response,
 		"timestamp": timestamp,
 		"datetime":  this.Iso8601(timestamp),
 	}
-	if this.Currencies_by_id == nil {
+	if SafeMapIsNil(this.Currencies_by_id) {
 		panic(ExchangeError(this.Id + " currencies not loaded"))
 	}
-	var currenciesById map[string]any = this.Currencies_by_id
+	var currenciesById map[string]any = SafeMapView(this.Currencies_by_id)
 	var currencyIds []string = nil
 	if currenciesById != nil {
 		currencyIds = make([]string, 0, len(currenciesById))
@@ -1355,8 +1385,8 @@ func (this *Hollaex) ParseBalance(response any) map[string]any {
 		}
 	}
 	for i := 0; i < len(currencyIds); i++ {
-		var currencyId string = *this.SafeString(currencyIds, i, "")
-		var code *string = this.SafeCurrencyCode(currencyId)
+		var currencyId string = currencyIds[i]
+		var code *string = this.SafeCurrencyCode(&currencyId)
 		var account map[string]any = this.Account()
 		account["free"] = this.SafeString(response, currencyId+"_available")
 		account["total"] = this.SafeString(response, currencyId+"_balance")
@@ -1392,12 +1422,12 @@ func (this *Hollaex) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], from
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var fromCurrency map[string]any = this.Currency(fromCode)
-	var toCurrency map[string]any = this.Currency(toCode)
+	var fromCurrency map[string]any = this.Currency(&fromCode)
+	var toCurrency map[string]any = this.Currency(&toCode)
 	var request map[string]any = map[string]any{
 		"spending_currency":  fromCurrency["id"],
 		"receiving_currency": toCurrency["id"],
@@ -1466,9 +1496,9 @@ func (this *Hollaex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1518,9 +1548,9 @@ func (this *Hollaex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, o
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1574,22 +1604,17 @@ func (this *Hollaex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, o
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hollaex) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Hollaex) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"open": true,
 	}
@@ -1598,11 +1623,11 @@ func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes120315 []any = OrdersToList(r.Value)
-	if retRes120315 == nil {
+	var retRes120615 []any = OrdersToList(r.Value)
+	if retRes120615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes120315)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes120615)}
 	}
 	return nil
 }
@@ -1618,22 +1643,17 @@ func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hollaex) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Hollaex) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hollaex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Hollaex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"open": false,
 	}
@@ -1642,11 +1662,11 @@ func (this *Hollaex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes122115 []any = OrdersToList(r.Value)
-	if retRes122115 == nil {
+	var retRes122415 []any = OrdersToList(r.Value)
+	if retRes122415 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes122115)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes122415)}
 	}
 	return nil
 }
@@ -1673,9 +1693,9 @@ func (this *Hollaex) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1711,11 +1731,11 @@ func (this *Hollaex) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 	//                     "exchange_id": 176
 	//                 }
 	//             }
-	if IsEqual(response, nil) {
+	if response == nil {
 		panic(OrderNotFound(this.Id + " fetchOrder() could not find order id " + id))
 	}
 
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response))}
 	return nil
 }
 
@@ -1730,25 +1750,20 @@ func (this *Hollaex) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hollaex) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Hollaex) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hollaex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Hollaex) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1763,7 +1778,7 @@ func (this *Hollaex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 		request["start_date"] = this.Iso8601(since)
 	}
 	if limit != nil {
-		request["limit"] = limit // default 50, max 100
+		request["limit"] = *limit // default 50, max 100
 	}
 
 	r1 := <-this.PrivateGetOrders(this.Extend(request, params))
@@ -1800,7 +1815,11 @@ func (this *Hollaex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data, market, since, limit))}
 	return nil
@@ -1814,7 +1833,7 @@ func (this *Hollaex) ParseOrderStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Hollaex) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Hollaex) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
 	// createOrder, fetchOpenOrder, fetchOpenOrders
 	//
@@ -1855,7 +1874,7 @@ func (this *Hollaex) ParseOrder(order any, optionalArgs ...any) Order {
 	var amount *string = this.SafeString(order, "size")
 	var filled *string = this.SafeString(order, "filled")
 	var status *string = this.ParseOrderStatus(this.SafeString(order, "status"))
-	var meta map[string]any = SafeMapTyped(order, "meta")
+	var meta, _ = order["meta"].(map[string]any)
 	var postOnly *bool = this.SafeBool(meta, "post_only", false)
 	return this.SafeOrder(map[string]any{
 		"id":                 id,
@@ -1897,42 +1916,42 @@ func (this *Hollaex) ParseOrder(order any, optionalArgs ...any) Order {
  * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hollaex) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Hollaex) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hollaex) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 		"side":   side,
-		"size":   this.AmountToPrecision(symbol, amount),
+		"size":   this.AmountToPrecision(&symbol, amount),
 		"type":   typeVar,
 	}
 	var triggerPrice *float64 = this.SafeNumberN(params, []any{"triggerPrice", "stopPrice", "stop"})
-	var meta map[string]any = SafeMapTyped(params, "meta")
+	var meta, _ = params["meta"].(map[string]any)
 	var exchangeSpecificParam *bool = this.SafeBool(meta, "post_only", false)
 	var isMarketOrder bool = (typeVar == "market")
-	var postOnly bool = this.IsPostOnly(isMarketOrder, exchangeSpecificParam, params)
+	var postOnly bool = this.IsPostOnly(isMarketOrder, (exchangeSpecificParam != nil && *exchangeSpecificParam == true), params)
 	if !isMarketOrder {
-		request["price"] = this.PriceToPrecision(symbol, price)
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	if triggerPrice != nil {
-		request["stop"] = this.PriceToPrecision(symbol, triggerPrice)
+		request["stop"] = this.PriceToPrecision(&symbol, triggerPrice)
 	}
 	if postOnly {
 		request["meta"] = map[string]any{
@@ -1996,9 +2015,9 @@ func (this *Hollaex) cancelOrderBody(ch chan AsyncResult[Order], id string, opti
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2054,9 +2073,9 @@ func (this *Hollaex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " cancelAllOrders() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2102,25 +2121,20 @@ func (this *Hollaex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalA
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Hollaex) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Hollaex) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hollaex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Hollaex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2132,7 +2146,7 @@ func (this *Hollaex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 		request["symbol"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit // default 50, max 100
+		request["limit"] = *limit // default 50, max 100
 	}
 	if since != nil {
 		request["start_date"] = this.Iso8601(since)
@@ -2158,12 +2172,16 @@ func (this *Hollaex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
 	return nil
 }
-func (this *Hollaex) ParseDepositAddress(depositAddress any, optionalArgs ...any) DepositAddress {
+func (this *Hollaex) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {
 	//
 	//     {
 	//         "currency":"usdt",
@@ -2217,9 +2235,9 @@ func (this *Hollaex) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddr
 	_ = codes
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2277,15 +2295,19 @@ func (this *Hollaex) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAddr
 	//         ]
 	//     }
 	//
-	var wallet any = this.SafeList(response, "wallet", []any{})
-	var addresses any = nil
-	if network == nil {
-		addresses = wallet
-	} else {
-		addresses = this.FilterBy(wallet, "network", this.NetworkCodeToId(network))
+	var wallet []any
+	wallet, _ = response["wallet"].([]any)
+	if wallet == nil {
+		wallet = []any{}
 	}
+	if network == nil {
 
-	ch <- AsyncResult[[]DepositAddress]{Value: DepositAddressesFromList(this.ParseDepositAddresses(addresses, codes, false))}
+		ch <- AsyncResult[[]DepositAddress]{Value: DepositAddressesFromList(this.ParseDepositAddresses(wallet, codes, false, map[string]any{}))}
+		return nil
+	}
+	var addresses []any = this.FilterBy(wallet, "network", this.NetworkCodeToId(network))
+
+	ch <- AsyncResult[[]DepositAddress]{Value: DepositAddressesFromList(this.ParseDepositAddresses(addresses, codes, false, map[string]any{}))}
 	return nil
 }
 
@@ -2316,9 +2338,9 @@ func (this *Hollaex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2330,7 +2352,7 @@ func (this *Hollaex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 		request["currency"] = currency["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit // default 50, max 100
+		request["limit"] = *limit // default 50, max 100
 	}
 	if since != nil {
 		request["start_date"] = this.Iso8601(since)
@@ -2364,7 +2386,11 @@ func (this *Hollaex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
 	return nil
@@ -2380,21 +2406,21 @@ func (this *Hollaex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Hollaex) FetchWithdrawalAsync(id any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Hollaex) FetchWithdrawalAsync(id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.fetchWithdrawalBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id any, optionalArgs ...any) any {
+func (this *Hollaex) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2436,8 +2462,15 @@ func (this *Hollaex) fetchWithdrawalBody(ch chan AsyncResult[Transaction], id an
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTyped(response, "data")
-	var transaction map[string]any = this.SafeDictMap(data, 0, map[string]any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	var transaction map[string]any
+	if 0 < len(data) {
+		transaction, _ = data[0].(map[string]any)
+	}
+	if transaction == nil {
+		transaction = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(transaction, currency)}
 	return nil
@@ -2470,9 +2503,9 @@ func (this *Hollaex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2484,7 +2517,7 @@ func (this *Hollaex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 		request["currency"] = currency["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit // default 50, max 100
+		request["limit"] = *limit // default 50, max 100
 	}
 	if since != nil {
 		request["start_date"] = this.Iso8601(since)
@@ -2518,12 +2551,16 @@ func (this *Hollaex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
 	return nil
 }
-func (this *Hollaex) ParseTransaction(transaction any, optionalArgs ...any) Transaction {
+func (this *Hollaex) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	//
 	// fetchWithdrawals, fetchDeposits
 	//
@@ -2565,10 +2602,8 @@ func (this *Hollaex) ParseTransaction(transaction any, optionalArgs ...any) Tran
 	var amount *float64 = this.SafeNumber(transaction, "amount")
 	var address *string = this.SafeString(transaction, "address")
 	var addressTo *string = nil
-	var addressFrom any = nil
 	var tag *string = nil
 	var tagTo *string = nil
-	var tagFrom any = nil
 	if address != nil {
 		var parts []string = strings.Split(*address, ":")
 		address = this.SafeString(parts, 0)
@@ -2608,10 +2643,10 @@ func (this *Hollaex) ParseTransaction(transaction any, optionalArgs ...any) Tran
 		"timestamp":   timestamp,
 		"datetime":    this.Iso8601(timestamp),
 		"network":     nil,
-		"addressFrom": addressFrom,
+		"addressFrom": nil,
 		"address":     address,
 		"addressTo":   addressTo,
-		"tagFrom":     tagFrom,
+		"tagFrom":     nil,
 		"tag":         tag,
 		"tagTo":       tagTo,
 		"type":        typeVar,
@@ -2637,29 +2672,29 @@ func (this *Hollaex) ParseTransaction(transaction any, optionalArgs ...any) Tran
  * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Hollaex) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Hollaex) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Hollaex) withdrawBody(ch chan AsyncResult[Transaction], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Hollaex) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	tagWithdrawTag, paramsWithdrawTag := this.HandleParamString(params, "tag")
 	this.CheckAddress(address, code, tagWithdrawTag)
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
-	var addressWithTag any = address
+	var currency map[string]any = this.Currency(&code)
+	var addressWithTag string = address
 	if tagWithdrawTag != nil {
-		addressWithTag = Add(Add(address, ":"), tagWithdrawTag)
+		addressWithTag = address + ":" + *tagWithdrawTag
 	}
 	var network *string = this.SafeString(paramsWithdrawTag, "network")
 	if network == nil {
@@ -2743,7 +2778,10 @@ func (this *Hollaex) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[s
 			"percentage": false,
 		}
 	}
-	var withdrawalFees map[string]any = SafeMapTyped(fee, "withdrawal_fees")
+	var withdrawalFees map[string]any
+	if feeMap, ok := fee.(map[string]any); ok {
+		withdrawalFees, _ = feeMap["withdrawal_fees"].(map[string]any)
+	}
 	if withdrawalFees != nil {
 		var keys []string = nil
 		if withdrawalFees != nil {
@@ -2755,7 +2793,7 @@ func (this *Hollaex) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[s
 		var keysLength int = len(keys)
 		for i := 0; i < keysLength; i++ {
 			var key string = keys[i]
-			var value map[string]any = SafeMapTyped(withdrawalFees, key)
+			var value, _ = withdrawalFees[key].(map[string]any)
 			var currencyId *string = this.SafeString(value, "symbol")
 			var currencyCode *string = this.SafeCurrencyCode(currencyId)
 			var networkCode *string = this.NetworkIdToCode(key, currencyCode)
@@ -2836,7 +2874,11 @@ func (this *Hollaex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[string
 	//         "network":"https://api.hollaex.network"
 	//     }
 	//
-	var coins map[string]any = this.SafeDictMap(response, "coins", map[string]any{})
+	var coins map[string]any
+	coins, _ = response["coins"].(map[string]any)
+	if coins == nil {
+		coins = map[string]any{}
+	}
 
 	ch <- AsyncResult[map[string]DepositWithdrawFee]{Value: DepositWithdrawFeeMapFromMap(this.ParseDepositWithdrawFees(coins, codes, "symbol"))}
 	return nil
@@ -2846,12 +2888,12 @@ func (this *Hollaex) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var requestPath string = "/" + this.Version + "/" + this.ImplodeParams(path, params)
 	if (method == "GET") || (method == "DELETE") {
-		if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
+		if len(query) > 0 {
 			requestPath += "?" + this.Urlencode(query)
 		}
 	}
@@ -2861,30 +2903,31 @@ func (this *Hollaex) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var url string = *apiUrl + requestPath
 	var requestBody any = nil
-	var requestHeaders any = nil
+	var requestHeaders map[string]any = nil
 	if api[0] == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var timeoutMs int64 = this.ParseToInt(this.Timeout)
 		var defaultExpires *int64 = this.SafeInteger2(this.Options, "api-expires", "expires", this.ParseToInt(float64(timeoutMs)/1000))
 		var expires int64 = this.Seconds() + *defaultExpires
 		var expiresString *string = this.NumberToString(expires)
-		var auth any = method + requestPath + *expiresString
+		var auth string = method + requestPath + *expiresString
 		requestHeaders = map[string]any{
 			"api-key":     this.ApiKey,
 			"api-expires": expiresString,
 		}
 		if method == "POST" {
-			AddElementToObject(requestHeaders, "Content-type", "application/json")
-			if queryMap, _ := query.(map[string]any); len(queryMap) > 0 {
-				requestBody = this.Json(query)
-				auth = Add(auth, requestBody)
+			requestHeaders["Content-type"] = "application/json"
+			if len(query) > 0 {
+				var requestBodyText string = this.Json(query)
+				requestBody = requestBodyText
+				auth += requestBodyText
 			}
 		}
 		var signature string = this.Hmac(this.Encode(auth), this.Encode(this.Secret), sha256)
-		AddElementToObject(requestHeaders, "api-signature", signature)
+		requestHeaders["api-signature"] = signature
 	}
 	var bodyResult any = requestBody
-	var headersResult any = requestHeaders
+	var headersResult map[string]any = requestHeaders
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -2892,7 +2935,7 @@ func (this *Hollaex) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": headersResult,
 	}
 }
-func (this *Hollaex) HandleErrors(code int64, reason string, url string, method string, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Hollaex) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	// { "message": "Invalid token" }
 	if response == nil {
 		return nil
@@ -2910,9 +2953,9 @@ func (this *Hollaex) HandleErrors(code int64, reason string, url string, method 
 		//
 		var feedback string = this.Id + " " + body
 		var message *string = this.SafeString(response, "message")
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 		var status string = strconv.FormatInt(code, 10)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], status, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, &status, feedback)
 	}
 	return nil
 }
@@ -3098,7 +3141,11 @@ func (this *Hollaex) FetchTrades(symbol string, options ...FetchTradesOptions) (
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3143,7 +3190,11 @@ func (this *Hollaex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3238,7 +3289,11 @@ func (this *Hollaex) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3264,7 +3319,11 @@ func (this *Hollaex) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]O
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3315,7 +3374,11 @@ func (this *Hollaex) FetchOrders(options ...FetchOrdersOptions) ([]Order, error)
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3420,7 +3483,11 @@ func (this *Hollaex) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, er
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

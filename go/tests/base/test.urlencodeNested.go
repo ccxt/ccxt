@@ -24,6 +24,6 @@ func TestUrlencodeNested() {
 	var expected2c string = "b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2"
 	var expected2b string = "d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26"
 	var expected2d string = "d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2"
-	var result2 any = exchange.UrlencodeNested(dict2)
-	assert((result2 == expected2a) || (result2 == expected2b) || (result2 == expected2c) || (result2 == expected2d), ccxt.Add("urlencodeNested: expected "+expected2a+" or "+expected2b+" or "+expected2c+" or "+expected2d+" but got ", result2))
+	var result2 string = exchange.UrlencodeNested(dict2)
+	assert((result2 == expected2a) || (result2 == expected2b) || (result2 == expected2c) || (result2 == expected2d), "urlencodeNested: expected "+expected2a+" or "+expected2b+" or "+expected2c+" or "+expected2d+" but got "+result2)
 }

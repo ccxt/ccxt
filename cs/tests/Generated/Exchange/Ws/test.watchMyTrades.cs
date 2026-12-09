@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchMyTrades(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchMyTrades(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchMyTrades";
         Int64 now = exchange.milliseconds();
@@ -16,13 +16,13 @@ public partial class testMainClass : BaseTest
         while (now < ends)
         {
             bool success = true;
-            object response = new List<object>() {};
+            List<object> response = new List<object>() {};
             try
             {
                 response = detypeForComparison(await exchange.WatchMyTrades(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -34,9 +34,9 @@ public partial class testMainClass : BaseTest
             {
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 now = exchange.milliseconds();
-                for (int i = 0; i < getArrayLength(response); i++)
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedProperties, method, getValue(response, i), symbol, now, false);
+                    testTrade(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol, now, false);
                 }
                 testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             }

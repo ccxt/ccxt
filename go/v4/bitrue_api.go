@@ -127,9 +127,9 @@ func (this *Bitrue) SpotV1PrivateDeleteOrder(args ...any) <-chan EndpointResult[
 	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"spot", "v1", "private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-// SpotV2PrivateGetMyTrades returns a channel that yields a JSON object.
-func (this *Bitrue) SpotV2PrivateGetMyTrades(args ...any) <-chan EndpointResult[map[string]any] {
-	return EndpointTyped[map[string]any](this.callEndpointAsync("spotV2PrivateGetMyTrades", args...))
+// SpotV2PrivateGetMyTrades returns a channel that yields a JSON array.
+func (this *Bitrue) SpotV2PrivateGetMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("spotV2PrivateGetMyTrades", args...))
 }
 
 // FapiV1PublicGetPing returns a channel that yields a JSON object.

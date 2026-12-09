@@ -30,15 +30,14 @@ use crate::exchange_generated::ExchangeBase;
 /// only deep-copies when the container is actually shared.
 ///
 /// NOTE: the variants are named `Dict`/`Arr`, but construction uses the
-/// associated functions `Value::Map(..)` / `Value::Array(..)` /
-/// `Value::List(..)` (which wrap the `Arc`) so the ~18k transpiler-emitted
-/// `Value::Map({..})` / `Value::List(vec![..])` call sites need no change.
+/// associated functions `Value::Map(..)` / `Value::Array(..)` (which wrap
+/// the `Arc`) or `Value::from(vec![..])`.
 /// Pattern matches use `Value::Dict(..)` / `Value::Arr(..)`.
 /// `Str` holds a `Cow<'static, str>`: transpiler-emitted string literals
 /// borrow their `&'static str` (`Value::Str("lit".into())`, zero allocation)
 /// while runtime-built strings stay owned. `clone()` on a borrowed literal
 /// is a pointer copy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum Value {
     Null,
     Bool(bool),
@@ -49,6 +48,23 @@ pub enum Value {
     Arr(Arc<Vec<Value>>),
 }
 
+/// Strict JS `===` on `Value`: `Int` and `Float` are the same JS `number` type.
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::Null, Value::Null) => true,
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::Int(a), Value::Int(b)) => a == b,
+            (Value::Float(a), Value::Float(b)) => a == b,
+            (Value::Int(a), Value::Float(b)) | (Value::Float(b), Value::Int(a)) => (*a as f64) == *b,
+            (Value::Str(a), Value::Str(b)) => a == b,
+            (Value::Dict(a), Value::Dict(b)) => a == b,
+            (Value::Arr(a), Value::Arr(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
 impl Default for Value {
     fn default() -> Self {
         Value::Null
@@ -56,100 +72,6 @@ impl Default for Value {
 }
 
 impl Value {
-    /// Mirrors TS `Precise.reduce()`: when this Value is a
-    /// `Precise::new(...)` Map (carries the `__precise` marker), strip
-    /// trailing zeros from `integer` and bump `decimals` down to match.
-    /// Used by phemex's `to_en` after it shifts `decimals` by the
-    /// market's `valueScale`: subtracts decimals, then reduce balances
-    /// the integer side so the final `stringify_param` renders the
-    /// scaled integer correctly (`0.1` × 10^8 → `10000000`).
-    pub fn reduce(&mut self) {
-        let m = match self { Value::Dict(m) if m.contains_key("__precise") => Arc::make_mut(m), _ => return };
-        let mut decimals: i64 = match m.get("decimals") {
-            Some(Value::Int(n)) => *n,
-            _ => return,
-        };
-        let mut integer: String = match m.get("integer") {
-            Some(Value::Str(s)) => s.to_string(),
-            _ => return,
-        };
-        // Negative decimals → pad zeros onto the integer.
-        if decimals < 0 {
-            // careful: a leading '-' (negative number) stays at the front.
-            let (sign, digits) = if let Some(rest) = integer.strip_prefix('-') {
-                ("-", rest.to_string())
-            } else { ("", integer.clone()) };
-            let padded = format!("{digits}{:0<width$}", "", width = (-decimals) as usize);
-            integer = format!("{sign}{padded}");
-            decimals = 0;
-        }
-        // Trim trailing zeros while there are decimal places to consume.
-        while decimals > 0 && integer.ends_with('0') && integer.len() > 1 {
-            integer.pop();
-            decimals -= 1;
-        }
-        m.insert("integer".to_string(),  Value::Str(Cow::Owned(integer)));
-        m.insert("decimals".to_string(), Value::Int(decimals));
-    }
-
-    /// `append(item)` on an Array — pushes the item. Mirrors TS
-    /// `array.push` shape (single arg, no return).
-    ///
-    /// On a WS-cache Map (carrying a `__cacheKind` marker; see
-    /// `crate::pro::cache`) it dispatches to the per-kind logic below.
-    pub fn append(&mut self, item: impl Into<Value>) {
-        match self {
-            Value::Arr(a) => Arc::make_mut(a).push(item.into()),
-            Value::Dict(m) if m.contains_key("__cacheKind") => {
-                cache_append(self, item.into());
-            }
-            _ => {}
-        }
-    }
-
-    /// `clear()` — resets the rolling buffer for a cache marker (or
-    /// truncates the inner array of an `Arr` value).
-    pub fn clear(&mut self) {
-        match self {
-            Value::Arr(a) => Arc::make_mut(a).clear(),
-            Value::Dict(m) if m.contains_key("__cacheKind") => {
-                if let Some(id) = cache_id_of_m(m) {
-                    with_cache_cell(id, |c| {
-                        if let Some(Value::Arr(data)) = c.get_mut("_data") { Arc::make_mut(data).clear(); }
-                        cache_reset_bookkeeping(c);
-                    });
-                } else {
-                    let m = Arc::make_mut(m);
-                    if let Some(Value::Arr(data)) = m.get_mut("_data") {
-                        Arc::make_mut(data).clear();
-                    }
-                    cache_reset_bookkeeping(m);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// `getLimit(symbol, limit)` for the cache markers. Returns the
-    /// count of new updates since the last call (clamped by `limit`
-    /// when supplied) and arms the per-symbol / global reset flag so
-    /// the next `append` zeroes the counter.
-    pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> {
-        if matches!(self, Value::Dict(d) if d.contains_key("__cacheKind")) {
-            cache_get_limit(self, symbol, limit)
-        } else {
-            limit
-        }
-    }
-
-    /// Constructor named to match the ast-transpiler's emission shape:
-    /// `Value::List(vec![...])`. Aliases `Value::Array`. Note that this
-    /// is a function, not a variant — so pattern matches still use
-    /// `Value::Array(_)`, not `Value::List(_)`.
-    #[allow(non_snake_case)]
-    pub fn List(items: Vec<Value>) -> Value {
-        Value::Arr(Arc::new(items))
-    }
 
     /// Construction shim — the transpiler emits `Value::Map({..IndexMap..})`
     /// in ~18k places; this wraps the map in the `Arc` the `Dict` variant
@@ -165,53 +87,7 @@ impl Value {
         Value::Arr(Arc::new(a))
     }
 
-    // ── constructors ──────────────────────────────────────────────────────────
-
-    pub fn str(s: impl Into<String>) -> Self {
-        Value::Str(Cow::Owned(s.into()))
-    }
-
-    pub fn int(n: i64) -> Self {
-        Value::Int(n)
-    }
-
-    pub fn float(f: f64) -> Self {
-        Value::Float(f)
-    }
-
-    pub fn bool(b: bool) -> Self {
-        Value::Bool(b)
-    }
-
-    pub fn map(m: HashMap<String, Value>) -> Self {
-        Value::Map(m)
-    }
-
-    pub fn array(a: Vec<Value>) -> Self {
-        Value::Array(a)
-    }
-
     // ── type checks ───────────────────────────────────────────────────────────
-
-    pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }
-    pub fn is_str(&self)    -> bool { matches!(self, Value::Str(_)) }
-    pub fn is_int(&self)    -> bool { matches!(self, Value::Int(_)) }
-    pub fn is_float(&self)  -> bool { matches!(self, Value::Float(_)) }
-    pub fn is_number(&self) -> bool { matches!(self, Value::Int(_) | Value::Float(_)) }
-    pub fn is_bool(&self)   -> bool { matches!(self, Value::Bool(_)) }
-    pub fn is_map(&self)    -> bool { matches!(self, Value::Dict(_)) }
-    pub fn is_array(&self)  -> bool { matches!(self, Value::Arr(_)) }
-    pub fn is_truthy(&self) -> bool {
-        match self {
-            Value::Null       => false,
-            Value::Bool(b)    => *b,
-            Value::Int(n)     => *n != 0,
-            Value::Float(f)   => *f != 0.0,
-            Value::Str(s)     => !s.is_empty(),
-            Value::Dict(m)    => !m.is_empty(),
-            Value::Arr(a)     => !a.is_empty(),
-        }
-    }
 
     // ── accessors ─────────────────────────────────────────────────────────────
 
@@ -239,49 +115,20 @@ impl Value {
     pub fn as_map(&self)   -> Option<&HashMap<String, Value>> {
         if let Value::Dict(m) = self { Some(&**m) } else { None }
     }
-    /// The map a dict-typed local holds, moved out of the box (an empty map for a non-dict).
-    pub fn into_dict(self) -> Dict {
-        if let Value::Dict(m) = self { m } else { Arc::new(HashMap::new()) }
-    }
-    /// The list a list-typed local holds, moved out of the box (an empty list for a non-list).
-    pub fn into_list(self) -> List {
-        if let Value::Arr(a) = self { a } else { Arc::new(Vec::new()) }
-    }
-    /// The map an optional dict local holds, moved out of the box (`None` for anything but a dict).
-    pub fn into_opt_dict(self) -> Option<Dict> {
-        if let Value::Dict(m) = self { Some(m) } else { None }
-    }
-    /// The list an optional list local holds, moved out of the box (`None` for anything but a list).
-    pub fn into_opt_list(self) -> Option<List> {
-        if let Value::Arr(a) = self { Some(a) } else { None }
-    }
-    /// The string an optional string local holds, moved out of the box: `Some` for a `Str` (an owned string moves,
-    /// a borrowed literal is copied once), `None` for anything else, exactly as `as_str()` reads it.
-    pub fn into_opt_string(self) -> Option<String> {
-        if let Value::Str(s) = self { Some(s.into_owned()) } else { None }
+    /// The value under `key` of a dict, borrowed; `NULL` for a missing key or a non-dict.
+    pub fn at(&self, key: &str) -> &Value {
+        self.as_map().and_then(|m| m.get(key)).unwrap_or(&NULL)
     }
     pub fn as_array(&self) -> Option<&Vec<Value>> {
         if let Value::Arr(a) = self { Some(&**a) } else { None }
     }
-    /// Display text of each array element (empty for a non-array); the `Vec<String>` dispatch bridge.
-    pub fn to_str_vec(&self) -> Vec<String> {
-        match self {
-            Value::Arr(a) => a.iter().map(Value::to_string).collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    /// Rows of [`Value::to_str_vec`]: the `Vec<Vec<String>>` (`symbolsAndTimeframes`) typed-argument bridge.
-    pub fn to_str_vec_vec(&self) -> Vec<Vec<String>> {
-        match self {
-            Value::Arr(a) => a.iter().map(Value::to_str_vec).collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    /// `None` for `Null`, else [`Value::to_str_vec`]: the `Option<Vec<String>>` typed-argument bridge.
+    /// `None` for `Null`, else display text of each array element (empty for a non-array).
     pub fn to_opt_str_vec(&self) -> Option<Vec<String>> {
-        if self.is_null() { None } else { Some(self.to_str_vec()) }
+        match self {
+            Value::Null => None,
+            Value::Arr(a) => Some(a.iter().map(Value::to_string).collect()),
+            _ => Some(Vec::new()),
+        }
     }
 
     /// Length of array, map, or string; 0 for everything else.
@@ -290,11 +137,12 @@ impl Value {
     pub fn len(&self) -> usize {
         match self {
             Value::Arr(a)   => a.len(),
-            // Cache handles (a book's `cache`, ArrayCache markers) are one-key
-            // marker dicts whose `.length` means the backing store. The checker
-            // lowers `typedBook.cache.length` to a bare `len()`, so unwrap here
-            // exactly as `get_array_length` does.
-            Value::Dict(m)  => book_cache_len_of(m).or_else(|| cache_len_of_marker(m)).unwrap_or(m.len()),
+            // Cache handles (a book's `cache`, ArrayCache markers) and order-book
+            // side markers carry their elements in the shared WS store.
+            Value::Dict(m)  => book_cache_len_of(m)
+                .or_else(|| cache_len_of_marker(m))
+                .or_else(|| if m.contains_key("__sideKind") { Some(side_entries_len(m)) } else { None })
+                .unwrap_or(m.len()),
             Value::Str(s)   => s.chars().count(),
             _               => 0,
         }
@@ -303,270 +151,6 @@ impl Value {
     pub fn is_empty(&self) -> bool { self.len() == 0 }
 
     // ── duck-typed method stubs that transpiled code calls on a Value ────
-    // These exist so transpiled code that calls methods on Value-typed
-    // locals (e.g. `parentRestInstance.describe()`) compiles. They return
-    // `Value::Null` and are placeholders for richer dispatch.
-
-    pub fn describe(&self) -> Value { Value::Null }
-    /// `client.url` on a ws client handle (`Value::Null` on any other Value).
-    pub fn url(&self) -> Value { get_value_k(self, "url") }
-    /// `client.reject(error, messageHash)` — stores a rejection the `watch`
-    /// drive loop delivers to the awaiting caller. Routes by the client
-    /// handle's `url` to the WS registry (no-op on a non-client Value).
-    pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        crate::pro::ws_client::value_reject(self, err.into(), hash.into())
-    }
-    /// `client.resolve(value, messageHash)` — stores the resolved value the
-    /// `watch` drive loop returns. Routes by the client handle's `url`.
-    pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        crate::pro::ws_client::value_resolve(self, value.into(), hash.into())
-    }
-    /// `client.future(messageHash)` — TS's atomic check-and-insert: opens a
-    /// single-flight for the hash (or joins the open one) and hands back a
-    /// handle. Registering is the whole point — it is what makes a concurrent
-    /// caller's `messageHash in client.futures` test true, so only one of them
-    /// does the work (venue `authenticate` leader election). Await the handle
-    /// with `exchange_stubs::ws_await_flight`; the transpiler emits that
-    /// wherever the TS source awaits.
-    pub fn future(&self, hash: impl Into<Value>) -> crate::pro::ws_client::Flight {
-        self.open_flight(hash.into())
-    }
-    /// `client.reusable_future(messageHash)` — shared flight per hash, i.e. the
-    /// same registry and handle as `future`.
-    pub fn reusable_future(&self, hash: impl Into<Value>) -> crate::pro::ws_client::Flight {
-        self.open_flight(hash.into())
-    }
-    /// Shared body of `future` / `reusable_future`: open-or-join the flight on
-    /// the client this handle names, and return a handle to it. A non-client
-    /// receiver (or a non-string hash) degrades to the old pass-the-hash-back
-    /// behaviour so unrelated transpiled code keeps compiling.
-    fn open_flight(&self, msg_hash: Value) -> crate::pro::ws_client::Flight {
-        let hash = match &msg_hash {
-            Value::Str(h) => h.to_string(),
-            _ => return crate::pro::ws_client::Flight::default(),
-        };
-        let url = crate::pro::ws_client::url_of(self);
-        let led = url.as_deref().is_some_and(|u| crate::pro::ws_client::begin_flight(u, &hash));
-        crate::pro::ws_client::Flight { url, hash: Some(hash), led, entry: false }
-    }
-    /// Field accessor: `cache.hashmap` — same as the WS Cache marker's
-    /// hashmap sub-dict. Some transpiled WS code reads this directly
-    /// via the JS field-access syntax rather than going through
-    /// `get_value`.
-    pub fn hashmap(&self) -> Value {
-        if let Value::Dict(d) = self {
-            // Cache marker: the live hashmap lives in the shared WS state store
-            // (keyed by __cache_id), not on the marker Dict. Return a copy with
-            // each symbol bucket tagged with a `__cache_backref` so that a
-            // transpiled write-back like `cache.hashmap[symbol][id] = order`
-            // (the JS reference write) persists through to the store — see
-            // try_cache_hashmap_write.
-            if let Some(id) = cache_id_of(self) {
-                let hm = with_cache_cell(id, |m| m.get("hashmap").cloned().unwrap_or(Value::Null));
-                return tag_cache_hashmap_buckets(hm, id);
-            }
-            if let Some(v) = d.get("hashmap") { return v.clone(); }
-        }
-        Value::Null
-    }
-    /// `client.send(payload)` — queues a frame on the WS connection (routed by
-    /// the client handle's `url`). No-op on a non-client Value.
-    pub fn send(&self, args: &[Value]) -> Value {
-        crate::pro::ws_client::value_send(self, args)
-    }
-    /// `client.decode_proto_msg(...)` — exchange-specific protobuf
-    /// decode helper; stubbed to `Value::Null`.
-    pub fn decode_proto_msg(&self, _args: &[Value]) -> Value { Value::Null }
-    /// `client.on_pong(...)` — WS heartbeat hook; records the pong time.
-    pub fn on_pong(&self, _args: &[Value]) -> Value {
-        crate::pro::ws_client::value_on_pong(self)
-    }
-    /// WS stub — transpiled `fn(...args)` over a Value-typed callable.
-    pub fn call(&self, _args: &[Value]) -> Value { Value::Null }
-    /// `exchange.isDictionary(value)` — transpiled tests treat `exchange`
-    /// as `Value` instead of the typed `Exchange`, so we mirror the
-    /// dict-typecheck method here.
-    pub fn is_dictionary(&self, value: Value) -> Value {
-        Value::Bool(matches!(value, Value::Dict(_)))
-    }
-    /// Lifts this snapshot's `options` + `currencies` onto a throwaway base
-    /// `Exchange` so the *transpiled* conversion methods can run against it.
-    /// The afterConstruct test transpiles its call sites with `exchange:
-    /// Value`, so these methods have to exist on `Value` — but the logic
-    /// must stay in the transpiled base, not be duplicated here.
-    #[cfg(feature = "engine")]
-    fn snapshot_as_exchange(&self) -> crate::exchange::Exchange {
-        let mut ex = crate::exchange::Exchange::new(None);
-        ex.options = crate::runtime::get_value(self, &Value::Str("options".into()));
-        ex.currencies = crate::runtime::get_value(self, &Value::Str("currencies".into()));
-        ex
-    }
-
-    /// `exchange.networkCodeToId(code, currency)` on a snapshot `Value` —
-    /// delegates to the transpiled `Exchange::network_code_to_id`.
-    pub fn network_code_to_id(&self, code: Value, args: &[Value]) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            let currency = args.first().cloned().unwrap_or(Value::Null);
-            return crate::exchange::BaseCore::new(self.snapshot_as_exchange()).network_code_to_id(code, &[currency]);
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = args;
-            code
-        }
-    }
-
-    /// `exchange.networkIdToCode(networkId, currency)` on a snapshot `Value`
-    /// — delegates to the transpiled `Exchange::network_id_to_code`.
-    pub fn network_id_to_code(&self, args: &[Value]) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            return Value::from(crate::exchange::BaseCore::new(self.snapshot_as_exchange()).network_id_to_code(args));
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = args;
-            Value::Null
-        }
-    }
-
-    /// `exchange.extend(a, b, ...)` on a snapshot `Value` — CCXT's shallow
-    /// object merge. Pure (ignores exchange state), so it delegates to the
-    /// transpiled `Exchange::extend`. Used by the (prediction-aware) transpiled
-    /// test harness, where `exchange` is a dynamic `Value` handle.
-    pub fn extend(&self, a: Value, args: &[Value]) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            return self.snapshot_as_exchange().extend(a, args);
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = args;
-            a
-        }
-    }
-
-    /// `exchange.setMarkets(markets)` on a snapshot `Value` — used by the
-    /// prediction test harness to seed event-derived markets. Delegates the
-    /// indexing to the transpiled `Exchange::set_markets`, then writes the
-    /// computed `markets`/`markets_by_id`/`symbols` back onto the `Value`
-    /// handle so later `get_value(exchange, "markets")` reads see them.
-    pub fn set_markets(&mut self, markets: Value) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            // If this snapshot is backed by a live Core (`__live_id`), route to
-            // it so the Core's own `set_markets` runs — for a prediction venue
-            // that's `PredictionExchange::set_markets` (outcome→symbol aliasing +
-            // populateOutcomes), populating the outcome caches on the very
-            // instance the method dispatch uses. Without this, the prediction
-            // static request tests seed markets onto a throwaway snapshot and the
-            // live Core resolves every outcome by (re)fetching events.
-            if let Value::Dict(m) = &*self {
-                if let Some(Value::Str(id)) = m.get("__live_id") {
-                    if let Some(cb) = live_set_markets_get() {
-                        return cb(&id.clone(), markets);
-                    }
-                }
-            }
-            let mut ex = crate::exchange::BaseCore::new(self.snapshot_as_exchange());
-            let result = ex.set_markets(markets, &[]);
-            crate::runtime::add_element_to_object(self, &Value::Str("markets".into()), ex.markets.clone());
-            crate::runtime::add_element_to_object(self, &Value::Str("markets_by_id".into()), ex.markets_by_id.clone());
-            crate::runtime::add_element_to_object(self, &Value::Str("symbols".into()), Value::Arr(ex.symbols.clone()));
-            return result;
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = markets;
-            Value::Null
-        }
-    }
-    /// `side.storeArray(delta)` — insert/update/delete by price (or
-    /// by id for the indexed variant). Defined here (rather than next
-    /// to `store`) so that derived exchange code which calls
-    /// `Value::store_array` on a non-side Value still compiles as a
-    /// no-op.
-    pub fn store_array(&mut self, delta: Value) {
-        if side_kind(self).is_some() { side_store_array(self, delta); }
-    }
-    pub fn append_to_array(&self, _v: Value) {}
-
-    // ── conversion to / from serde_json ───────────────────────────────────────
-
-    pub fn to_json(&self) -> serde_json::Value {
-        match self {
-            Value::Null        => serde_json::Value::Null,
-            Value::Bool(b)     => serde_json::Value::Bool(*b),
-            Value::Int(n)      => serde_json::json!(*n),
-            Value::Float(f)    => serde_json::json!(*f),
-            Value::Str(s)      => serde_json::Value::String(s.to_string()),
-            Value::Arr(a)      => serde_json::Value::Array(a.iter().map(Value::to_json).collect()),
-            Value::Dict(m)     => {
-                // A side marker keeps its entries in the shared side store —
-                // serialize as the plain `[[price, amount], …]` array (CCXT's
-                // orderbook.bids/asks shape), matching jsonStringify(orderbook)
-                // in the other languages rather than exposing the internal side
-                // struct. The WS deep-compare unwraps markers itself, so it's
-                // unaffected.
-                if m.contains_key("__side_id") {
-                    let entries = side_entries_view(m);
-                    return serde_json::Value::Array(entries.iter().map(Value::to_json).collect());
-                }
-                // A shared book keeps its scalar meta (nonce/timestamp/…) in the
-                // book store and tags itself with internal markers — drop the
-                // markers and surface the meta so the serialized book is the
-                // clean { bids, asks, timestamp, datetime, nonce, symbol } form.
-                let is_book = m.contains_key("__book_id") || m.contains_key("__bookKind");
-                let mut obj = serde_json::Map::new();
-                for (k, v) in m.iter() {
-                    if is_book && matches!(k.as_str(), "__bookKind" | "__book_id" | "_depth") {
-                        continue;
-                    }
-                    obj.insert(k.clone(), v.to_json());
-                }
-                if let Some(Value::Int(id)) = m.get("__book_id") {
-                    for (k, v) in book_meta_snapshot(*id) { obj.insert(k, v.to_json()); }
-                }
-                // A cache marker keeps its rolling buffer in the shared cache
-                // store — surface it under `_data` for serialization.
-                if m.contains_key("__cacheKind") {
-                    let data = cache_data_snapshot(m);
-                    obj.insert("_data".to_string(),
-                        serde_json::Value::Array(data.iter().map(Value::to_json).collect()));
-                }
-                serde_json::Value::Object(obj)
-            }
-        }
-    }
-
-    pub fn from_json(v: &serde_json::Value) -> Self {
-        match v {
-            serde_json::Value::Null        => Value::Null,
-            serde_json::Value::Bool(b)     => Value::Bool(*b),
-            serde_json::Value::Number(n)   => {
-                if let Some(i) = n.as_i64()  {
-                    Value::Int(i)
-                } else if n.is_u64() {
-                    // Integer in (i64::MAX, u64::MAX] — a large order/trade/
-                    // account id. `Value::Int` is i64 and `f64` would round it,
-                    // so preserve the exact digits as a string (Go does the
-                    // same). CCXT's safe_integer/safe_number read it back as a
-                    // number when needed.
-                    Value::Str(n.to_string().into())
-                } else if let Some(f) = n.as_f64() {
-                    Value::Float(f)
-                } else {
-                    Value::Null
-                }
-            }
-            serde_json::Value::String(s)   => Value::Str(s.clone().into()),
-            serde_json::Value::Array(a)    => Value::Array(a.iter().map(Value::from_json).collect()),
-            serde_json::Value::Object(m)   => Value::Map(
-                m.iter().map(|(k, v)| (k.clone(), Value::from_json(v))).collect()
-            ),
-        }
-    }
 }
 
 impl std::fmt::Display for Value {
@@ -585,33 +169,29 @@ impl std::fmt::Display for Value {
 
 // ── From / Into conversions ───────────────────────────────────────────────────
 
-// Operator overloads so transpiled code's `!x`, `x && y`, `x || y` over
-// Value compile. They follow JS-style truthiness on the Value, not value
-// equality. Result type is `Value::Bool`.
 
-impl std::ops::Not for Value {
-    type Output = Value;
-    fn not(self) -> Value { Value::Bool(!self.is_truthy()) }
-}
-
-impl std::ops::Not for &Value {
-    type Output = Value;
-    fn not(self) -> Value { Value::Bool(!self.is_truthy()) }
-}
-
-impl std::ops::BitAnd for Value {
-    type Output = Value;
-    fn bitand(self, rhs: Value) -> Value {
-        Value::Bool(self.is_truthy() && rhs.is_truthy())
+/// A scalar argument of `number_to_string` / `parse_number` / a `safe_string_opt` key, lent as is: a `Value`
+/// or a typed local (`Option<String>`, `&str`, `f64`, ...). `None` reads as the `Value::Null` it would box to.
+pub enum ScalarRef<'a> { Null, Num(Value), Str(&'a str), Other(&'a Value) }
+pub trait ScalarArg { fn scalar(&self) -> ScalarRef<'_>; }
+impl ScalarArg for Value {
+    fn scalar(&self) -> ScalarRef<'_> {
+        match self { Value::Null => ScalarRef::Null, Value::Int(n) => ScalarRef::Num(Value::Int(*n)), Value::Float(f) => ScalarRef::Num(Value::Float(*f)), Value::Str(s) => ScalarRef::Str(&**s), v => ScalarRef::Other(v) }
     }
 }
-
-impl std::ops::BitOr for Value {
-    type Output = Value;
-    fn bitor(self, rhs: Value) -> Value {
-        Value::Bool(self.is_truthy() || rhs.is_truthy())
-    }
+impl ScalarArg for str { fn scalar(&self) -> ScalarRef<'_> { ScalarRef::Str(self) } }
+impl ScalarArg for String { fn scalar(&self) -> ScalarRef<'_> { ScalarRef::Str(self.as_str()) } }
+impl ScalarArg for f64 { fn scalar(&self) -> ScalarRef<'_> { ScalarRef::Num(Value::Float(*self)) } }
+impl ScalarArg for i64 { fn scalar(&self) -> ScalarRef<'_> { ScalarRef::Num(Value::Int(*self)) } }
+impl<T: ScalarArg + ?Sized> ScalarArg for Option<&T> { fn scalar(&self) -> ScalarRef<'_> { self.map_or(ScalarRef::Null, |v| v.scalar()) } }
+impl ScalarArg for Option<String> { fn scalar(&self) -> ScalarRef<'_> { self.as_deref().map_or(ScalarRef::Null, ScalarRef::Str) } }
+impl ScalarArg for Option<f64> { fn scalar(&self) -> ScalarRef<'_> { self.map_or(ScalarRef::Null, |f| ScalarRef::Num(Value::Float(f))) } }
+impl ScalarArg for Option<i64> { fn scalar(&self) -> ScalarRef<'_> { self.map_or(ScalarRef::Null, |n| ScalarRef::Num(Value::Int(n))) } }
+impl<T: ScalarArg + ?Sized> ScalarArg for &T { fn scalar(&self) -> ScalarRef<'_> { (**self).scalar() } }
+impl From<ScalarRef<'_>> for Value {
+    fn from(r: ScalarRef<'_>) -> Self { match r { ScalarRef::Null => Value::Null, ScalarRef::Num(v) => v, ScalarRef::Str(s) => Value::from(s), ScalarRef::Other(v) => v.clone() } }
 }
+
 
 impl From<&str>    for Value { fn from(s: &str)   -> Self { Value::Str(Cow::Owned(s.to_owned())) } }
 impl From<String>  for Value { fn from(s: String) -> Self { Value::Str(Cow::Owned(s)) } }
@@ -632,7 +212,7 @@ impl From<Option<Vec<Vec<String>>>> for Value {
 /// `From<ExchangeError>` makes `error.clone()` flow into `&[Value]`
 /// slices without an explicit conversion — surfaces the typed error
 /// as a `[Kind] message`-shaped string Value, matching how
-/// `runtime::panic_msg_to_error` round-trips it back into a typed
+/// `CaughtError::to_exchange_error` round-trips it back into a typed
 /// `ExchangeError` for the caller.
 impl From<crate::ExchangeError> for Value {
     fn from(e: crate::ExchangeError) -> Self {
@@ -652,10 +232,132 @@ impl From<HashMap<String, HashMap<String, Value>>> for Value {
     }
 }
 impl From<Vec<Value>> for Value {
-    fn from(a: Vec<Value>) -> Self { Value::Array(a) }
+    fn from(a: Vec<Value>) -> Self { Value::Arr(Arc::new(a)) }
 }
 impl From<serde_json::Value> for Value {
-    fn from(v: serde_json::Value) -> Self { Value::from_json(&v) }
+    fn from(v: serde_json::Value) -> Self {
+        match v {
+            serde_json::Value::Null      => Value::Null,
+            serde_json::Value::Bool(b)   => Value::Bool(b),
+            serde_json::Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Value::Int(i)
+                } else if n.is_u64() {
+                    // Preserve >i64::MAX integer ids as exact strings.
+                    Value::Str(n.to_string().into())
+                } else if let Some(f) = n.as_f64() {
+                    Value::Float(f)
+                } else {
+                    Value::Null
+                }
+            }
+            serde_json::Value::String(s) => Value::Str(s.into()),
+            serde_json::Value::Array(a)  => Value::Array(a.into_iter().map(Value::from).collect()),
+            serde_json::Value::Object(m) => Value::Map(
+                m.into_iter().map(|(k, v)| (k, Value::from(v))).collect()
+            ),
+        }
+    }
+}
+impl From<&serde_json::Value> for Value {
+    fn from(v: &serde_json::Value) -> Self {
+        match v {
+            serde_json::Value::Null      => Value::Null,
+            serde_json::Value::Bool(b)   => Value::Bool(*b),
+            serde_json::Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Value::Int(i)
+                } else if n.is_u64() {
+                    Value::Str(n.to_string().into())
+                } else if let Some(f) = n.as_f64() {
+                    Value::Float(f)
+                } else {
+                    Value::Null
+                }
+            }
+            serde_json::Value::String(s) => Value::Str(s.clone().into()),
+            serde_json::Value::Array(a)  => Value::Array(a.iter().map(Value::from).collect()),
+            serde_json::Value::Object(m) => Value::Map(
+                m.iter().map(|(k, v)| (k.clone(), Value::from(v))).collect()
+            ),
+        }
+    }
+}
+impl From<&Value> for serde_json::Value {
+    fn from(v: &Value) -> serde_json::Value {
+        match v {
+            Value::Null        => serde_json::Value::Null,
+            Value::Bool(b)     => serde_json::Value::Bool(*b),
+            Value::Int(n)      => serde_json::json!(*n),
+            Value::Float(f)    => serde_json::json!(*f),
+            Value::Str(s)      => serde_json::Value::String(s.to_string()),
+            Value::Arr(a)      => serde_json::Value::Array(a.iter().map(serde_json::Value::from).collect()),
+            Value::Dict(m)     => {
+                if m.contains_key("__side_id") || m.contains_key("__sideKind") {
+                    let entries = side_entries_view(m);
+                    return serde_json::Value::Array(entries.iter().map(serde_json::Value::from).collect());
+                }
+                let is_book = m.contains_key("__book_id") || m.contains_key("__bookKind");
+                let mut obj = serde_json::Map::new();
+                for (k, val) in m.iter() {
+                    if is_book && matches!(k.as_str(), "__bookKind" | "__book_id" | "_depth") {
+                        continue;
+                    }
+                    obj.insert(k.clone(), serde_json::Value::from(val));
+                }
+                if let Some(Value::Int(id)) = m.get("__book_id") {
+                    for (k, val) in book_meta_snapshot(*id) { obj.insert(k, serde_json::Value::from(&val)); }
+                }
+                if m.contains_key("__cacheKind") {
+                    let data = cache_data_snapshot(m);
+                    obj.insert("_data".to_string(),
+                        serde_json::Value::Array(data.iter().map(serde_json::Value::from).collect()));
+                }
+                serde_json::Value::Object(obj)
+            }
+        }
+    }
+}
+impl From<Value> for serde_json::Value {
+    fn from(v: Value) -> serde_json::Value { serde_json::Value::from(&v) }
+}
+
+/// Clear a typed cache marker's rolling buffer and bookkeeping.
+pub(crate) fn cache_clear(v: &mut Value) {
+    match v {
+        Value::Arr(a) => Arc::make_mut(a).clear(),
+        Value::Dict(m) if m.contains_key("__cacheKind") => {
+            if let Some(id) = cache_id_of_m(m) {
+                with_cache_cell(id, |c| {
+                    if let Some(Value::Arr(data)) = c.get_mut("_data") { Arc::make_mut(data).clear(); }
+                    cache_reset_bookkeeping(c);
+                });
+            } else {
+                let m = Arc::make_mut(m);
+                if let Some(Value::Arr(data)) = m.get_mut("_data") {
+                    Arc::make_mut(data).clear();
+                }
+                cache_reset_bookkeeping(m);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Snapshot a typed cache marker's bucket hashmap.
+pub(crate) fn cache_hashmap(v: &Value) -> Dict {
+    let raw = if let Value::Dict(d) = v {
+        if let Some(id) = cache_id_of(v) {
+            with_cache_cell(id, |m| m.get("hashmap").cloned().unwrap_or(Value::Null))
+        } else if let Some(h) = d.get("hashmap") {
+            h.clone()
+        } else {
+            Value::Null
+        }
+    } else {
+        Value::Null
+    };
+    if let Value::Dict(m) = raw { m } else { Default::default() }
 }
 
 // ── Helper free-functions (generated code calls these) ────────────────────────
@@ -691,34 +393,18 @@ pub const LIVE_SNAPSHOT_STRIPPED_KEYS: &[&str] = &[
     "features", "precision", "limits", "has", "symbols",
 ];
 
-// Companion to `LiveLookupFn` but for writing: routes `exchange.setMarkets(...)`
-// on a `__live_id` snapshot to the registered *live* Core, so the Core's
-// `PredictionExchange::set_markets` override (outcome aliasing + populateOutcomes)
-// runs against the real instance the method dispatch will use. Returns the
-// resulting markets. See `Value::set_markets`.
-type LiveSetMarketsFn = fn(id: &str, markets: Value) -> Value;
-static LIVE_SET_MARKETS: std::sync::OnceLock<LiveSetMarketsFn> = std::sync::OnceLock::new();
-
-pub fn set_live_set_markets(f: LiveSetMarketsFn) {
-    let _ = LIVE_SET_MARKETS.set(f);
-}
-
-fn live_set_markets_get() -> Option<LiveSetMarketsFn> {
-    LIVE_SET_MARKETS.get().copied()
-}
-
-/// Hot-path `get_value` variant that takes the key as a `&str` directly,
-/// skipping a `Value::Str` heap allocation. Used by the `safe_*_k`
-/// fast-path readers the transpiler routes literal-key calls through.
-#[inline]
-pub fn get_value_k(obj: &Value, key: &str) -> Value {
-    if let Value::Dict(m) = obj { get_map_value_k(m, key) } else { Value::Null }
-}
-
 /// The shared map a dict-typed local holds; a non-dict value reads like an empty map.
 pub type Dict = Arc<HashMap<String, Value>>;
 /// The shared list a list-typed local holds; a non-list value reads like an empty list.
 pub type List = Arc<Vec<Value>>;
+/// A list read as rows of maps, converted once: a non-map element is the empty map in its slot (what `safe_dict_t` answers).
+pub fn dict_rows(list: List) -> Vec<Dict> {
+    list.iter().map(|v| if let Value::Dict(m) = v { Arc::clone(m) } else { Dict::default() }).collect()
+}
+/// Declared shape of an implicit-endpoint body (`Dict` or `List`).
+pub trait EndpointBody: Sized + Send { fn from_body(v: Value) -> Option<Self>; }
+impl EndpointBody for Dict { fn from_body(v: Value) -> Option<Self> { if let Value::Dict(m) = v { Some(m) } else { None } } }
+impl EndpointBody for List { fn from_body(v: Value) -> Option<Self> { if let Value::Arr(a) = v { Some(a) } else { None } } }
 
 /// A byte buffer (TS `Uint8Array`): the port's existing binary form, a list of `Value::Int` bytes,
 /// behind a typed handle. Boxing it (`Value::from`) moves or shares the same list; nothing is copied.
@@ -730,6 +416,7 @@ impl Bytes {
 }
 impl From<Bytes> for Value { fn from(b: Bytes) -> Self { Value::Arr(b.0) } }
 impl From<&Bytes> for Value { fn from(b: &Bytes) -> Self { Value::Arr(Arc::clone(&b.0)) } }
+impl From<Option<Bytes>> for Value { fn from(b: Option<Bytes>) -> Self { b.map_or(Value::Null, Value::from) } }
 
 /// The rows argument of the base `filter_by_*` helpers: any `Value` by value, or a shared list / ws cache
 /// handle by reference (an Arc bump of the same list or marker, read by `to_array` as before).
@@ -740,7 +427,15 @@ pub trait Rows: Clone {
 }
 impl Rows for Value {
     fn rows(self) -> Value { self }
-    fn absent(&self) -> bool { self.is_null() }
+    fn absent(&self) -> bool { matches!(self, Value::Null) }
+}
+impl Rows for &Value {
+    fn rows(self) -> Value { self.clone() }
+    fn absent(&self) -> bool { matches!(self, Value::Null) }
+}
+impl Rows for List {
+    fn rows(self) -> Value { Value::Arr(self) }
+    fn absent(&self) -> bool { false }
 }
 impl Rows for &List {
     fn rows(self) -> Value { Value::from(self) }
@@ -762,56 +457,155 @@ pub trait KeyRead: Clone {
     fn read(&self, key: &Value) -> Value;
 }
 impl KeyRead for Value {
-    fn key_read(&self, key: &str) -> Value { get_value_k(self, key) }
-    fn read(&self, key: &Value) -> Value { get_value(self, key) }
+    fn key_read(&self, key: &str) -> Value {
+        if let Value::Dict(m) = self { <&HashMap<String, Value> as KeyRead>::key_read(&m.as_ref(), key) } else { Value::Null }
+    }
+    fn read(&self, key: &Value) -> Value { get_value_boxed(self, key) }
 }
-impl KeyRead for &Value {
-    fn key_read(&self, key: &str) -> Value { get_value_k(self, key) }
-    fn read(&self, key: &Value) -> Value { get_value(self, key) }
+/// A lent reader container reads what it borrows: `&obj` on an `impl KeyRead` parameter needs no copy.
+impl<T: KeyRead> KeyRead for &T {
+    fn key_read(&self, key: &str) -> Value { (**self).key_read(key) }
+    fn read(&self, key: &Value) -> Value { (**self).read(key) }
 }
 impl KeyRead for &Dict {
-    fn key_read(&self, key: &str) -> Value { get_map_value_k(self, key) }
-    fn read(&self, key: &Value) -> Value { get_map_value(self, key) }
+    fn key_read(&self, key: &str) -> Value { <&HashMap<String, Value> as KeyRead>::key_read(&(*self).as_ref(), key) }
+    fn read(&self, key: &Value) -> Value { <&HashMap<String, Value> as KeyRead>::read(&(*self).as_ref(), key) }
 }
 impl KeyRead for &HashMap<String, Value> {
-    fn key_read(&self, key: &str) -> Value { get_map_value_k(self, key) }
-    fn read(&self, key: &Value) -> Value { get_map_value(self, key) }
+    fn key_read(&self, key: &str) -> Value {
+        let m: &HashMap<String, Value> = self;
+        // A shared order book keeps its scalar meta (nonce/timestamp/…) in the
+        // book store; route those through it so the safe_* helpers see the shared value.
+        if is_book_meta_key(key) {
+            if let Some(id) = book_id_of(m) { return book_meta_get(id, key); }
+        }
+        if key == "cache" {
+            if let Some(id) = book_id_of(m) { return book_cache_handle(id); }
+        }
+        if key == "hashmap" && m.contains_key("__cacheKind") {
+            if let Some(id) = cache_id_of_m(m) {
+                return with_cache_cell(id, |c| c.get("hashmap").cloned().unwrap_or(Value::Null));
+            }
+        }
+        if let Some(v) = m.get(key) {
+            if !matches!(v, Value::Null) {
+                return v.clone();
+            }
+        }
+        if let Some(id_val) = m.get("__live_id") {
+            if let (Value::Str(id), Some(cb)) = (id_val, live_lookup_get()) {
+                if let Some(v) = cb(id, key) { return v; }
+            }
+        }
+        Value::Null
+    }
+    fn read(&self, key: &Value) -> Value {
+        let m: &HashMap<String, Value> = self;
+        // Cache / order-book / side markers expose numeric indexing as if they were arrays.
+        let idx = match key {
+            Value::Int(i) if *i >= 0 => Some(*i as usize),
+            Value::Str(s) => s.parse::<usize>().ok(),
+            _ => None,
+        };
+        if let Some(i) = idx {
+            if let Some(id) = book_cache_id_of(m) {
+                return book_cache_at(id, i);
+            }
+            if m.contains_key("__cacheKind") {
+                return cache_at(m, i);
+            }
+            if m.contains_key("__sideKind") {
+                return side_entry_at(m, i);
+            }
+        }
+        match key {
+            Value::Str(k) => {
+                if is_book_meta_key(k) {
+                    if let Some(id) = book_id_of(m) { return book_meta_get(id, k); }
+                }
+                if k == "cache" {
+                    if let Some(id) = book_id_of(m) { return book_cache_handle(id); }
+                }
+                if k == "hashmap" && m.contains_key("__cacheKind") {
+                    if let Some(id) = cache_id_of_m(m) {
+                        return with_cache_cell(id, |c| c.get("hashmap").cloned().unwrap_or(Value::Null));
+                    }
+                    return m.get("hashmap").cloned().unwrap_or(Value::Null);
+                }
+                if (k == "subscriptions" || k == "futures")
+                    && m.contains_key("subscriptions") && m.contains_key("futures")
+                {
+                    if let Some(Value::Str(url)) = m.get("url") {
+                        return crate::pro::ws_client::client_field_live(url, k);
+                    }
+                }
+                if let Some(v) = m.get(k.as_ref()) {
+                    if !matches!(v, Value::Null) {
+                        return v.clone();
+                    }
+                }
+                if let Some(id_val) = m.get("__live_id") {
+                    if let (Value::Str(id), Some(cb)) = (id_val, live_lookup_get()) {
+                        if let Some(v) = cb(id, k) { return v; }
+                    }
+                }
+                Value::Null
+            }
+            _ => Value::Null,
+        }
+    }
 }
 impl KeyRead for &Vec<Value> {
     fn key_read(&self, _key: &str) -> Value { Value::Null }
-    fn read(&self, key: &Value) -> Value { get_list_value(self, key) }
+    fn read(&self, key: &Value) -> Value { <&[Value] as KeyRead>::read(&self.as_slice(), key) }
 }
 impl KeyRead for &List {
     fn key_read(&self, _key: &str) -> Value { Value::Null }
-    fn read(&self, key: &Value) -> Value { get_list_value(self, key) }
+    fn read(&self, key: &Value) -> Value { <&[Value] as KeyRead>::read(&self.as_slice(), key) }
+}
+impl KeyRead for &[Value] {
+    fn key_read(&self, _key: &str) -> Value { Value::Null }
+    fn read(&self, key: &Value) -> Value {
+        match key {
+            Value::Int(i) => self.get(*i as usize).cloned().unwrap_or(Value::Null),
+            Value::Str(k) => {
+                if let Ok(i) = k.parse::<usize>() {
+                    self.get(i).cloned().unwrap_or(Value::Null)
+                } else {
+                    Value::Null
+                }
+            }
+            _ => Value::Null,
+        }
+    }
 }
 impl KeyRead for &Option<Dict> {
-    fn key_read(&self, key: &str) -> Value { self.as_ref().map_or(Value::Null, |m| get_map_value_k(m, key)) }
-    fn read(&self, key: &Value) -> Value { self.as_ref().map_or(Value::Null, |m| get_map_value(m, key)) }
+    fn key_read(&self, key: &str) -> Value { self.as_ref().map_or(Value::Null, |m| <&HashMap<String, Value> as KeyRead>::key_read(&m.as_ref(), key)) }
+    fn read(&self, key: &Value) -> Value { self.as_ref().map_or(Value::Null, |m| <&HashMap<String, Value> as KeyRead>::read(&m.as_ref(), key)) }
 }
 impl KeyRead for &Option<List> {
     fn key_read(&self, _key: &str) -> Value { Value::Null }
-    fn read(&self, key: &Value) -> Value { self.as_ref().map_or(Value::Null, |a| get_list_value(a, key)) }
+    fn read(&self, key: &Value) -> Value { self.as_ref().map_or(Value::Null, |a| <&[Value] as KeyRead>::read(&a.as_slice(), key)) }
 }
 /// A market reads its own map, as the boxed record did.
 impl KeyRead for &crate::types::Market {
-    fn key_read(&self, key: &str) -> Value { get_value_k(&self.raw, key) }
-    fn read(&self, key: &Value) -> Value { get_value(&self.raw, key) }
+    fn key_read(&self, key: &str) -> Value { <Value as KeyRead>::key_read(&self.raw, key) }
+    fn read(&self, key: &Value) -> Value { get_value_boxed(&self.raw, key) }
+}
+/// A borrowed optional row reads its map, as `Value::from(row)` did (Null when absent).
+impl KeyRead for Option<&Dict> {
+    fn key_read(&self, key: &str) -> Value { self.map_or(Value::Null, |m| <&HashMap<String, Value> as KeyRead>::key_read(&m.as_ref(), key)) }
+    fn read(&self, key: &Value) -> Value { self.map_or(Value::Null, |m| <&HashMap<String, Value> as KeyRead>::read(&m.as_ref(), key)) }
 }
 /// An optional market argument reads its own map (Null when absent).
 impl KeyRead for Option<&crate::types::Market> {
-    fn key_read(&self, key: &str) -> Value { if let Some(m) = self { get_value_k(&m.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value(&m.raw, key) } else { Value::Null } }
-}
-/// A lent optional market reads its own map (Null when absent).
-impl KeyRead for &Option<&crate::types::Market> {
-    fn key_read(&self, key: &str) -> Value { if let Some(m) = self { get_value_k(&m.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value(&m.raw, key) } else { Value::Null } }
+    fn key_read(&self, key: &str) -> Value { if let Some(m) = self { <Value as KeyRead>::key_read(&m.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value_boxed(&m.raw, key) } else { Value::Null } }
 }
 /// An optional market reads its own map, as the boxed local did (Null when empty).
 impl KeyRead for &Option<crate::types::Market> {
-    fn key_read(&self, key: &str) -> Value { if let Some(m) = self { get_value_k(&m.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value(&m.raw, key) } else { Value::Null } }
+    fn key_read(&self, key: &str) -> Value { if let Some(m) = self { <Value as KeyRead>::key_read(&m.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(m) = self { get_value_boxed(&m.raw, key) } else { Value::Null } }
 }
 
 /// A lent optional market handed to a `Value` slot: its stored record (a shared handle, no copy).
@@ -821,23 +615,18 @@ impl From<Option<&crate::types::Market>> for Value {
 
 /// A typed currency reads its own map, as the boxed record did.
 impl KeyRead for &crate::types::Currency {
-    fn key_read(&self, key: &str) -> Value { get_value_k(&self.raw, key) }
-    fn read(&self, key: &Value) -> Value { get_value(&self.raw, key) }
+    fn key_read(&self, key: &str) -> Value { <Value as KeyRead>::key_read(&self.raw, key) }
+    fn read(&self, key: &Value) -> Value { get_value_boxed(&self.raw, key) }
 }
 /// An optional typed currency reads its own map (Null when empty).
 impl KeyRead for &Option<crate::types::Currency> {
-    fn key_read(&self, key: &str) -> Value { if let Some(c) = self { get_value_k(&c.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value(&c.raw, key) } else { Value::Null } }
+    fn key_read(&self, key: &str) -> Value { if let Some(c) = self { <Value as KeyRead>::key_read(&c.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value_boxed(&c.raw, key) } else { Value::Null } }
 }
 /// An optional currency argument reads its own map (Null when absent).
 impl KeyRead for Option<&crate::types::Currency> {
-    fn key_read(&self, key: &str) -> Value { if let Some(c) = self { get_value_k(&c.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value(&c.raw, key) } else { Value::Null } }
-}
-/// A lent optional currency reads its own map (Null when absent).
-impl KeyRead for &Option<&crate::types::Currency> {
-    fn key_read(&self, key: &str) -> Value { if let Some(c) = self { get_value_k(&c.raw, key) } else { Value::Null } }
-    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value(&c.raw, key) } else { Value::Null } }
+    fn key_read(&self, key: &str) -> Value { if let Some(c) = self { <Value as KeyRead>::key_read(&c.raw, key) } else { Value::Null } }
+    fn read(&self, key: &Value) -> Value { if let Some(c) = self { get_value_boxed(&c.raw, key) } else { Value::Null } }
 }
 
 /// A lent optional currency handed to a `Value` slot: its stored record (one shared-handle copy, as `get_arg` made).
@@ -845,7 +634,7 @@ impl From<Option<&crate::types::Currency>> for Value {
     fn from(c: Option<&crate::types::Currency>) -> Self { c.map(|c| &c.raw).cloned().unwrap_or_default() }
 }
 
-/// Extra operands of `extend` / `deep_extend`: a `Value` slice, or a dict local lent by reference.
+/// Extra operands of map merge methods: a `Value` slice, or a dict local lent by reference.
 pub trait MergeOperands {
     fn for_each_map(self, f: impl FnMut(&HashMap<String, Value>));
     fn for_each_operand(self, f: impl FnMut(Value));
@@ -862,7 +651,20 @@ impl MergeOperands for &[&Dict; 1] {
     fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { f(self[0]) }
     fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::Dict(Arc::clone(self[0]))) }
 }
+impl MergeOperands for &[Dict; 1] {
+    fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { f(&self[0]) }
+    fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::Dict(Arc::clone(&self[0]))) }
+}
 /// An optional dict local lent to `extend`: `Some` merges its map, `None` merges nothing (as the boxed `Null` did).
+/// A boxed local lent as the sole extra operand: merges as the cloned box did.
+impl MergeOperands for &[&Value; 1] {
+    fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { if let Value::Dict(m) = self[0] { f(m) } }
+    fn for_each_operand(self, mut f: impl FnMut(Value)) { f(self[0].clone()) }
+}
+impl MergeOperands for &[&HashMap<String, Value>; 1] {
+    fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { f(self[0]) }
+    fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::Map(self[0].clone())) }
+}
 impl MergeOperands for &[&Option<Dict>; 1] {
     fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { if let Some(m) = self[0] { f(m) } }
     fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::from(self[0])) }
@@ -878,6 +680,9 @@ impl ExtendHead for &Dict { fn into_head(self) -> HashMap<String, Value> { (**se
 /// exactly as the boxed `Value::Null` head did.
 impl ExtendHead for Option<Dict> { fn into_head(self) -> HashMap<String, Value> { self.map(ExtendHead::into_head).unwrap_or_default() } }
 impl ExtendHead for &Option<Dict> { fn into_head(self) -> HashMap<String, Value> { self.as_ref().map(ExtendHead::into_head).unwrap_or_default() } }
+/// A map local lent as the head: copied here, exactly as the boxed `Value::Map(x.clone())` head was.
+impl ExtendHead for &HashMap<String, Value> { fn into_head(self) -> HashMap<String, Value> { self.clone() } }
+impl ExtendHead for &&mut HashMap<String, Value> { fn into_head(self) -> HashMap<String, Value> { (**self).clone() } }
 
 /// ral-43c: the key of the runtime `get_value`: a boxed `&Value`, or a typed string local (`&str`, `Option<&str>`) that is
 /// boxed here to the same `Str` / `Null` key the boxed read used, so the lookup is unchanged.
@@ -887,10 +692,17 @@ impl ValueKey for &&Value { fn with_key<R>(self, f: impl FnOnce(&Value) -> R) ->
 impl ValueKey for &str { fn with_key<R>(self, f: impl FnOnce(&Value) -> R) -> R { f(&Value::from(self)) } }
 impl ValueKey for Option<&str> { fn with_key<R>(self, f: impl FnOnce(&Value) -> R) -> R { match self { Some(s) => f(&Value::from(s)), None => f(&Value::Null) } } }
 
+/// The object a URL / JSON encoder reads: anything boxed into a `Value` as before, or a boxed local lent by reference.
+pub trait EncodeOperand { fn with_operand<R>(self, f: impl FnOnce(&Value) -> R) -> R; }
+impl<T: Into<Value>> EncodeOperand for T { fn with_operand<R>(self, f: impl FnOnce(&Value) -> R) -> R { f(&self.into()) } }
+impl EncodeOperand for &Value { fn with_operand<R>(self, f: impl FnOnce(&Value) -> R) -> R { f(self) } }
+
 /// The object `omit` drops keys from: a `Value` by value, or a dict local lent by reference (shares the map).
 pub trait OmitSource { fn into_operand(self) -> Value; }
 impl OmitSource for Value { fn into_operand(self) -> Value { self } }
+impl OmitSource for &Value { fn into_operand(self) -> Value { self.clone() } }
 impl OmitSource for &Dict { fn into_operand(self) -> Value { Value::Dict(Arc::clone(self)) } }
+impl OmitSource for Dict { fn into_operand(self) -> Value { Value::Dict(self) } }
 /// ral-48d: an optional map local (`safeDict` with no default, a nil-declared map rewritten by its own omit): `None`
 /// answers `Value::Null` exactly as the boxed Null passed through `omit`; `Some(m)` drops keys from the shared map.
 impl OmitSource for Option<Dict> { fn into_operand(self) -> Value { self.map(Value::Dict).unwrap_or(Value::Null) } }
@@ -908,54 +720,31 @@ impl OmitKeys for Value {
     }
 }
 impl<const N: usize> OmitKeys for &[&str; N] { fn for_each_key(self, mut f: impl FnMut(&str)) { for k in self.iter() { f(k); } } }
+impl OmitKeys for &[&str] { fn for_each_key(self, mut f: impl FnMut(&str)) { for k in self.iter() { f(k); } } }
 /// A dict local lent to a `params: impl Into<Value>` parameter: the shared map, not a copy.
 impl From<&Dict> for Value { fn from(m: &Dict) -> Self { Value::Dict(Arc::clone(m)) } }
 impl From<&List> for Value { fn from(a: &List) -> Self { Value::Arr(Arc::clone(a)) } }
 /// A dict local moved into a `Value` parameter: the map itself, no copy.
 impl From<Dict> for Value { fn from(m: Dict) -> Self { Value::Dict(m) } }
+/// A `(request, params)` map pair boxed as the two-element list its `Value` callers index.
+impl From<(Dict, Dict)> for Value { fn from(p: (Dict, Dict)) -> Self { Value::Arr(Arc::new(vec![Value::Dict(p.0), Value::Dict(p.1)])) } }
 impl From<&Option<List>> for Value { fn from(a: &Option<List>) -> Self { match a { Some(l) => Value::Arr(Arc::clone(l)), None => Value::Null } } }
 /// An optional dict local lent to an `impl Into<Value>` parameter: the shared map for `Some`, `Value::Null` for `None`.
 impl From<&Option<Dict>> for Value { fn from(m: &Option<Dict>) -> Self { match m { Some(d) => Value::Dict(Arc::clone(d)), None => Value::Null } } }
+/// An optional borrowed row slot: the shared map for `Some`, `Value::Null` for a missing row.
+impl From<Option<&Dict>> for Value { fn from(m: Option<&Dict>) -> Self { m.map_or(Value::Null, |d| Value::Dict(Arc::clone(d))) } }
 /// A ws hash or key slot reads a `Value` key as its string (any other variant is no key).
 impl<'a> From<&'a Value> for Option<&'a str> { fn from(v: &'a Value) -> Self { v.as_str() } }
 
-/// `get_value_k` on the map itself.
-pub fn get_map_value_k(m: &HashMap<String, Value>, key: &str) -> Value {
-    {
-        // A shared order book keeps its scalar meta (nonce/timestamp/…) in the
-        // book store; route those through it so the safe_* helpers (which go via
-        // get_value_k) see the shared value, not the empty Dict slot.
-        if is_book_meta_key(key) {
-            if let Some(id) = book_id_of(m) { return book_meta_get(id, key); }
-        }
-        if key == "cache" {
-            if let Some(id) = book_id_of(m) { return book_cache_handle(id); }
-        }
-        if let Some(v) = m.get(key) {
-            if !matches!(v, Value::Null) {
-                return v.clone();
-            }
-        }
-        if let Some(id_val) = m.get("__live_id") {
-            if let (Value::Str(id), Some(cb)) = (id_val, live_lookup_get()) {
-                if let Some(v) = cb(id, key) { return v; }
-            }
-        }
-    }
-    Value::Null
-}
+/// The shared `Null` a borrowed read answers for a missing key.
+pub static NULL: Value = Value::Null;
 
 /// Access a value in a map by string key, or array by integer key encoded as
 /// a `Value::Str` / `Value::Int`. Returns `Value::Null` on miss.
-/// ral-43c: the key is `impl ValueKey` (a boxed `&Value`, or a typed `&str` / `Option<&str>` boxed to the same key).
-pub fn get_value(obj: &Value, key: impl ValueKey) -> Value {
-    key.with_key(|key| get_value_boxed(obj, key))
-}
-
 fn get_value_boxed(obj: &Value, key: &Value) -> Value {
     match (obj, key) {
-        (Value::Dict(m), _) => get_map_value(m, key),
-        (Value::Arr(a), _) => get_list_value(a, key),
+        (Value::Dict(m), _) => <&HashMap<String, Value> as KeyRead>::read(&m.as_ref(), key),
+        (Value::Arr(a), _) => <&[Value] as KeyRead>::read(&a.as_slice(), key),
         // JS string indexing: `s[i]` returns the i-th character as a
         // 1-char string (e.g. bitfinex `amountString[0] === '-'` to detect
         // a negative). Char-based so multi-byte UTF-8 is handled.
@@ -972,128 +761,11 @@ fn get_value_boxed(obj: &Value, key: &Value) -> Value {
     }
 }
 
-/// `get_value` on the map itself.
-pub fn get_map_value(m: &HashMap<String, Value>, key: &Value) -> Value {
-    // Cache / order-book / side markers expose numeric indexing as if
-    // they were arrays — `cache[i]` reads `_data[i]`, `side[i]` reads
-    // `_entries[i]`. Handle this before the regular dict lookup so the
-    // transpiled `get_value(&cache, &Value::Int(0))` calls reach the
-    // right backing buffer.
-    // The index may arrive as an Int (`get_value(&side, &Value::Int(0))`) or as
-    // a numeric string — the `safe_*` helpers stringify their key, so
-    // `safe_value(cache, 0)` reaches here as `Str("0")`. Accept both.
-    {
-        let idx = match key {
-            Value::Int(i) if *i >= 0 => Some(*i as usize),
-            Value::Str(s) => s.parse::<usize>().ok(),
-            _ => None,
-        };
-        if let Some(i) = idx {
-            if let Some(id) = book_cache_id_of(m) {
-                return book_cache_at(id, i);
-            }
-            if m.contains_key("__cacheKind") {
-                return cache_at(m, i);
-            }
-            if m.contains_key("__sideKind") {
-                return side_entry_at(m, i);
-            }
-        }
-    }
-    match key {
-        Value::Str(k) => {
-            // A shared order book keeps its scalar meta (nonce/timestamp/…) in
-            // the book store so mutations propagate across clones.
-            if is_book_meta_key(k) {
-                if let Some(id) = book_id_of(m) { return book_meta_get(id, k); }
-            }
-            if k == "cache" {
-                if let Some(id) = book_id_of(m) { return book_cache_handle(id); }
-            }
-            // A cache marker's `hashmap` (bucket index) lives in the shared
-            // store cell, not the marker Dict — route the read there so a
-            // transpiled `cache.hashmap` sees live bucket state (the base-ws
-            // eviction test counts `Object.keys(cache.hashmap)`).
-            if k == "hashmap" && m.contains_key("__cacheKind") {
-                if let Some(id) = cache_id_of_m(m) {
-                    return with_cache_cell(id, |c| c.get("hashmap").cloned().unwrap_or(Value::Null));
-                }
-                return m.get("hashmap").cloned().unwrap_or(Value::Null);
-            }
-            // A client handle (`Map{url, subscriptions, futures}`) serves its
-            // subscriptions/futures live from the WS registry, so a read after a
-            // write (upbit sets subs then reads them back to build its subscribe
-            // frame) is coherent rather than a stale embedded snapshot.
-            if (k == "subscriptions" || k == "futures")
-                && m.contains_key("subscriptions") && m.contains_key("futures")
-            {
-                if let Some(Value::Str(url)) = m.get("url") {
-                    return crate::pro::ws_client::client_field_live(url, k);
-                }
-            }
-            // Snapshot value wins WHEN PRESENT AND NON-NULL. Tests that
-            // mutate `exchange.options` (e.g. kucoin broker-id test) need
-            // the snapshot view to take precedence; but `to_value`
-            // pre-populates heavy fields like `markets` with `Null`
-            // before `load_markets` runs, so we still need to fall back
-            // to the live-lookup if the snapshot value is null.
-            let snapshot_val = m.get(k.as_ref());
-            if let Some(v) = snapshot_val {
-                if !matches!(v, Value::Null) {
-                    return v.clone();
-                }
-            }
-            if let Some(id_val) = m.get("__live_id") {
-                if let (Value::Str(id), Some(cb)) = (id_val, live_lookup_get()) {
-                    if let Some(v) = cb(id, k) { return v; }
-                }
-            }
-            Value::Null
-        }
-        _ => Value::Null,
-    }
-}
-
-/// `get_value` on the list itself.
-pub fn get_list_value(a: &[Value], key: &Value) -> Value {
-    match key {
-        Value::Int(i) => a.get(*i as usize).cloned().unwrap_or(Value::Null),
-        Value::Str(k) => {
-            if let Ok(i) = k.parse::<usize>() {
-                a.get(i).cloned().unwrap_or(Value::Null)
-            } else {
-                Value::Null
-            }
-        }
-        _ => Value::Null,
-    }
-}
-
-/// Set a key/index in a map or array value.
-pub fn set_value(obj: &mut Value, key: &Value, val: Value) {
-    match (obj, key) {
-        (Value::Dict(m), Value::Str(k)) => {
-            if try_book_meta_write(m, k, &val) { return; }
-            // Persist to the live client AND keep the local snapshot coherent so
-            // code that reads back what it just wrote (upbit builds its subscribe
-            // frame from `object_keys(client.subscriptions)`) sees the new entry.
-            try_ws_subs_write(m, k, &val);
-            try_ws_sub_field_write(m, k, &val);
-            Arc::make_mut(m).insert(k.to_string(), val);
-        }
-        (Value::Arr(a), Value::Int(i)) => {
-            let idx = *i as usize;
-            let a = Arc::make_mut(a);
-            if idx < a.len() { a[idx] = val; }
-        }
-        _ => {}
-    }
-}
 
 // ── safeXxx helpers (mirrors Exchange.ts safe helpers) ─────────────────────
 
 pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<String> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
+    let v = get_value_boxed(obj, &Value::Str(key.to_owned().into()));
     match v {
         Value::Str(s)  => Some(s.to_string()),
         Value::Int(n)  => Some(n.to_string()),
@@ -1105,56 +777,6 @@ pub fn safe_string(obj: &Value, key: &str, default: Option<&str>) -> Option<Stri
     }
 }
 
-pub fn safe_number(obj: &Value, key: &str, default: Option<f64>) -> Option<f64> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
-    match v {
-        Value::Float(f) => Some(f),
-        Value::Int(n)   => Some(n as f64),
-        Value::Str(s)   => s.parse::<f64>().ok().or(default),
-        _               => default,
-    }
-}
-
-pub fn safe_integer(obj: &Value, key: &str, default: Option<i64>) -> Option<i64> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
-    match v {
-        Value::Int(n)   => Some(n),
-        Value::Float(f) => Some(f as i64),
-        Value::Str(s)   => s.parse::<i64>().ok().or(default),
-        _               => default,
-    }
-}
-
-pub fn safe_bool(obj: &Value, key: &str, default: Option<bool>) -> Option<bool> {
-    let v = get_value(obj, &Value::Str(key.to_owned().into()));
-    match v {
-        Value::Bool(b)  => Some(b),
-        Value::Int(n)   => Some(n != 0),
-        Value::Str(s)   => match s.to_lowercase().as_str() {
-            "true" | "1" | "yes" => Some(true),
-            "false"| "0" | "no"  => Some(false),
-            _                    => default,
-        },
-        _               => default,
-    }
-}
-
-/// Recursively merges `src` into `dst`.
-/// For map/map overlaps the source fields win (deep extend).
-pub fn deep_extend(dst: Value, src: Value) -> Value {
-    match (dst, src) {
-        (Value::Dict(mut d), Value::Dict(s)) => {
-            let dm = Arc::make_mut(&mut d);
-            let sm = Arc::try_unwrap(s).unwrap_or_else(|arc| (*arc).clone());
-            for (k, v) in sm {
-                let entry = dm.shift_remove(&k).unwrap_or(Value::Null);
-                dm.insert(k, deep_extend(entry, v));
-            }
-            Value::Dict(d)
-        }
-        (_, src) => src,
-    }
-}
 
 // ────────────────────────────────────────────────────────────────────────────
 // WS cache helpers — operate on the `Value::Dict` marker maps produced by
@@ -1179,47 +801,12 @@ fn cache_str_field(item: &Value, key: &str) -> Option<String> {
 }
 
 /// Tag every symbol bucket of a cache hashmap copy with a `__cache_backref`
-/// = [cache_id, symbol] so a later `bucket[id] = order` write can be routed
-/// back into the shared WS state store (see `try_cache_hashmap_write`). Mirrors
-/// the JS reference semantics where `cache.hashmap[symbol]` is the live row.
-fn tag_cache_hashmap_buckets(hm: Value, id: i64) -> Value {
-    if let Value::Dict(d) = &hm {
-        let mut out: HashMap<String, Value> = HashMap::new();
-        for (sym, bucket) in d.iter() {
-            if let Value::Dict(bd) = bucket {
-                let mut nb: HashMap<String, Value> = (**bd).clone();
-                nb.insert(
-                    "__cache_backref".to_string(),
-                    Value::Arr(std::sync::Arc::new(vec![Value::Int(id), Value::Str(sym.clone().into())])),
-                );
-                out.insert(sym.clone(), Value::Dict(std::sync::Arc::new(nb)));
-            } else {
-                out.insert(sym.clone(), bucket.clone());
-            }
-        }
-        return Value::Dict(std::sync::Arc::new(out));
-    }
-    hm
-}
-
-/// When a transpiled `bucket[key] = item` write lands on a cache-hashmap bucket
-/// tagged by `tag_cache_hashmap_buckets`, persist `item` into the shared
-/// store: update `hashmap[symbol][key]` and the matching `_data` row.
-/// This is how cross-handler mutations of a cached order (fee/trades
-/// accumulation in handleMyTrade, later read by handleOrder) survive Rust's
-/// copy-on-write `Value` semantics. Returns true if a write-through happened.
-pub(crate) fn try_cache_hashmap_write(bucket: &HashMap<String, Value>, key: &str, item: &Value) -> bool {
-    let (id, sym) = match bucket.get("__cache_backref") {
-        Some(Value::Arr(a)) => match (a.first(), a.get(1)) {
-            (Some(Value::Int(id)), Some(Value::Str(s))) => (*id, s.to_string()),
-            _ => return false,
-        },
-        _ => return false,
-    };
+/// Persist `cache.hashmap[sym][key] = item` into the shared store and update the matching `_data` row.
+pub(crate) fn cache_hashmap_put(cache: &Value, sym: &str, key: &str, item: Value) {
+    let Some(id) = cache_id_of(cache) else { return; };
+    let sym = sym.to_string();
     let key = key.to_string();
-    let item = item.clone();
     with_cache_cell(id, move |m| {
-        // hashmap[sym][key] = item
         {
             let hm = cache_dict_field_mut(m, "hashmap");
             let b = hm.entry(sym.clone()).or_insert_with(|| Value::Map(HashMap::new()));
@@ -1227,7 +814,6 @@ pub(crate) fn try_cache_hashmap_write(bucket: &HashMap<String, Value>, key: &str
                 Arc::make_mut(bd).insert(key.clone(), item.clone());
             }
         }
-        // update the matching _data row (matched by symbol + id/side == key)
         let data = cache_data_mut(m);
         for x in data.iter_mut() {
             if cache_str_field(x, "symbol").as_deref() == Some(sym.as_str())
@@ -1239,7 +825,6 @@ pub(crate) fn try_cache_hashmap_write(bucket: &HashMap<String, Value>, key: &str
             }
         }
     });
-    true
 }
 
 pub(crate) fn cache_kind_of(v: &Value) -> bool { cache_kind(v).is_some() }
@@ -1501,7 +1086,7 @@ where
 // plain thread owns it, callers hand it a job and wait for the reply. Nothing is
 // shared, so there is no lock to nest, poison or forget, and no reader can see
 // the state half-applied.
-pub(crate) type OwnerJob<S> = Box<dyn FnOnce(&mut S) + Send + 'static>;
+type OwnerJob<S> = Box<dyn FnOnce(&mut S) + Send + 'static>;
 
 pub(crate) struct OwnerThread<S> {
     tx: tokio::sync::mpsc::UnboundedSender<OwnerJob<S>>,
@@ -1604,8 +1189,13 @@ fn cache_at(m: &HashMap<String, Value>, i: usize) -> Value {
     match m.get("_data") { Some(Value::Arr(a)) => a.get(i).cloned().unwrap_or(Value::Null), _ => Value::Null }
 }
 
-/// Public: cache buffer length, or None when `m` isn't a cache marker.
-pub(crate) fn cache_len_of_marker(m: &HashMap<String, Value>) -> Option<usize> {
+/// The i-th row of a cache marker's rolling buffer (`Null` for anything else or past the end).
+pub(crate) fn cache_row(v: &Value, i: usize) -> Value {
+    match v { Value::Dict(m) if m.contains_key("__cacheKind") => cache_at(m, i), _ => Value::Null }
+}
+
+/// Cache buffer length, or None when `m` isn't a cache marker.
+fn cache_len_of_marker(m: &HashMap<String, Value>) -> Option<usize> {
     if m.contains_key("__cacheKind") { Some(cache_len_of(m)) } else { None }
 }
 
@@ -1973,7 +1563,7 @@ fn book_cache_id_of(m: &HashMap<String, Value>) -> Option<i64> {
     match m.get("__book_cache_id") { Some(Value::Int(n)) => Some(*n), _ => None }
 }
 
-pub(crate) fn book_cache_push(id: i64, v: Value) {
+fn book_cache_push(id: i64, v: Value) {
     store_op(move |s| { s.books.entry(id).or_default().cache.push(v); });
 }
 
@@ -1982,7 +1572,7 @@ fn book_cache_len(id: i64) -> usize {
 }
 
 /// Length of a cache handle Dict's backing store, or None if `m` isn't a handle.
-pub(crate) fn book_cache_len_of(m: &HashMap<String, Value>) -> Option<usize> {
+fn book_cache_len_of(m: &HashMap<String, Value>) -> Option<usize> {
     book_cache_id_of(m).map(book_cache_len)
 }
 
@@ -1999,13 +1589,26 @@ pub(crate) fn try_ws_subs_write(m: &HashMap<String, Value>, key: &str, val: &Val
 
 /// If `m` is a tagged subscription dict (`__ws_sub_ref`), persist a field write
 /// `subscription[key] = val` to the live WS client and return true.
-pub(crate) fn try_ws_sub_field_write(m: &HashMap<String, Value>, key: &str, val: &Value) -> bool {
+fn try_ws_sub_field_write(m: &HashMap<String, Value>, key: &str, val: &Value) -> bool {
     if key == "__ws_sub_ref" { return false; }
     if let Some(Value::Str(subref)) = m.get("__ws_sub_ref") {
         crate::pro::ws_client::value_sub_field_write(subref, key, val.clone());
         return true;
     }
     false
+}
+
+/// Persist `sub[key] = val` on a tagged subscription dict to the live WS client and update `sub`.
+pub(crate) fn ws_sub_field_insert(sub: &mut Value, key: &Value, val: Value) {
+    if let Value::Dict(m) = sub {
+        match key {
+            Value::Str(k) => {
+                try_ws_sub_field_write(m, k, &val);
+                Arc::make_mut(m).insert(k.to_string(), val);
+            }
+            other => { Arc::make_mut(m).insert(other.to_string(), val); }
+        }
+    }
 }
 
 /// If `m` is a tagged live-subscriptions snapshot, apply `delete
@@ -2031,24 +1634,28 @@ fn book_cache_at(id: i64, i: usize) -> Value {
 }
 
 /// Replace a book's cache contents (from `book.cache = [...]`, usually to clear).
-pub(crate) fn book_cache_set(id: i64, items: Vec<Value>) {
+fn book_cache_set(id: i64, items: Vec<Value>) {
     store_op(move |s| { s.books.entry(id).or_default().cache = items; });
 }
 
-/// Snapshot a WS cache's rolling buffer as a plain array. Handles both the
-/// `_data`-backed ArrayCache / ArrayCacheByTimestamp (trades, ohlcv, tickers)
-/// and the registry-backed order-book cache handle. Returns `None` when `v`
-/// isn't a cache — `to_array` then falls back to its generic Dict handling.
-/// Without this, `to_array(cache)` would surface the cache's meta fields
-/// (`__cacheKind`, counters, boolean flags) as if they were entries.
-pub fn cache_entries_as_value(v: &Value) -> Option<Value> {
+/// `safeDict(cache, key)`: dict entry on a cache marker by string key (`None` if absent or non-dict).
+pub(crate) fn cache_dict_at(v: &Value, key: &str) -> Option<Dict> {
+    if let Value::Dict(m) = v {
+        if let Value::Dict(d) = <&HashMap<String, Value> as KeyRead>::read(&m.as_ref(), &Value::Str(key.to_owned().into())) { Some(d) } else { None }
+    } else {
+        None
+    }
+}
+/// The entries of a ws cache handle as the list itself (`None` when `v` isn't a cache).
+pub(crate) fn cache_entries(v: &Value) -> Option<List> {
     if let Value::Dict(m) = v {
         if let Some(id) = book_cache_id_of(m) {
-            let items = store_op(move |s| s.books.get(&id).map(|b| b.cache.clone()).unwrap_or_default());
-            return Some(Value::Array(items));
+            let items: Vec<Value> = store_op(move |s| s.books.get(&id).map(|b| b.cache.clone()).unwrap_or_default());
+            return Some(Arc::new(items));
         }
         if m.contains_key("__cacheKind") {
-            return Some(Value::Array(cache_data_snapshot(m)));
+            let items: Vec<Value> = cache_data_snapshot(m);
+            return Some(Arc::new(items));
         }
     }
     None
@@ -2056,7 +1663,7 @@ pub fn cache_entries_as_value(v: &Value) -> Option<Value> {
 
 /// If `m` is a shared book and `k` a meta key, write `v` to the book store and
 /// return true (the caller should skip its own Dict insert); else false.
-pub(crate) fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value) -> bool {
+fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value) -> bool {
     if is_book_meta_key(k) {
         if let Some(id) = book_id_of(m) { book_meta_set(id, k, v.clone()); return true; }
     }
@@ -2069,22 +1676,6 @@ pub(crate) fn try_book_meta_write(m: &HashMap<String, Value>, k: &str, v: &Value
         }
     }
     false
-}
-
-/// Expand a shared book Dict into a plain Dict carrying its meta fields (for
-/// serialization / equality). Strips `__book_id` so the result is inert.
-pub fn book_fields_as_value(v: &Value) -> Option<Value> {
-    match v {
-        Value::Dict(d) if d.contains_key("__book_id") => {
-            let mut out: HashMap<String, Value> = (**d).clone();
-            out.shift_remove("__book_id");
-            if let Some(Value::Int(id)) = d.get("__book_id") {
-                for (k, val) in book_meta_snapshot(*id) { out.insert(k, val); }
-            }
-            Some(Value::Dict(Arc::new(out)))
-        }
-        _ => None,
-    }
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -2149,7 +1740,7 @@ fn side_entries_view(m: &HashMap<String, Value>) -> Vec<Value> {
     }
 }
 
-fn side_entry_at(m: &HashMap<String, Value>, i: usize) -> Value {
+pub(crate) fn side_entry_at(m: &HashMap<String, Value>, i: usize) -> Value {
     match side_id_of(m) {
         Some(id) => store_op(move |s| s.sides.get(&id)
             .and_then(|c| c.entries.get(i).map(|l| l.entry.clone())).unwrap_or(Value::Null)),
@@ -2158,7 +1749,7 @@ fn side_entry_at(m: &HashMap<String, Value>, i: usize) -> Value {
     }
 }
 
-pub(crate) fn side_entries_len(m: &HashMap<String, Value>) -> usize {
+fn side_entries_len(m: &HashMap<String, Value>) -> usize {
     match side_id_of(m) {
         Some(id) => store_op(move |s| s.sides.get(&id).map(|c| c.entries.len()).unwrap_or(0)),
         None => match m.get("_entries") { Some(Value::Arr(a)) => a.len(), _ => 0 },
@@ -2175,13 +1766,11 @@ where
     Some(store_op(move |s| f(s.sides.entry(id).or_default())))
 }
 
-/// Public: snapshot a side marker's entries as a `Value` array, or `None` when
-/// `v` is not a side marker. Entries live in the shared side store (not the
-/// Dict), so callers that need the raw `[[price, size, …], …]` list — test
-/// helpers, serializers — go through this.
-pub fn side_entries_as_value(v: &Value) -> Option<Value> {
+/// Snapshot a side marker's entries as a `Value` array, or `None` when
+/// `v` is not a side marker (entries live in the shared side store).
+pub(crate) fn side_entries_as_value(v: &Value) -> Option<Value> {
     match v {
-        Value::Dict(d) if d.contains_key("__sideKind") => Some(Value::List(side_entries_view(d))),
+        Value::Dict(d) if d.contains_key("__sideKind") => Some(Value::from(side_entries_view(d))),
         _ => None,
     }
 }
@@ -2208,7 +1797,7 @@ fn row_price_amount(row: &Value) -> Option<[f64; 2]> {
 /// typed `OrderBook::from_value` decode reads the book without cloning every
 /// level. Returns `None` when `v` is not a side marker (the caller then reads a
 /// plain `Value::Arr`). NaN/short rows are dropped (not valid book levels).
-pub fn side_price_amounts(v: &Value) -> Option<Vec<[f64; 2]>> {
+pub(crate) fn side_price_amounts(v: &Value) -> Option<Vec<[f64; 2]>> {
     let d = match v {
         Value::Dict(d) if d.contains_key("__sideKind") => d,
         _ => return None,
@@ -2415,6 +2004,10 @@ fn side_store_array(side: &Value, delta: Value) {
     });
 }
 
+pub(crate) fn try_side_store_array(side: &Value, delta: Value) {
+    if side_kind(side).is_some() { side_store_array(side, delta); }
+}
+
 fn side_limit(side: &Value) {
     let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
     let depth = side_depth(m);
@@ -2430,8 +2023,8 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
         "CountedOrderBook" => "CountedOrderBookSide",
         _                  => "OrderBookSide",
     };
-    let bids_deltas = crate::get_value(snapshot, &Value::Str("bids".into()));
-    let asks_deltas = crate::get_value(snapshot, &Value::Str("asks".into()));
+    let bids_deltas = get_value_boxed(snapshot, &Value::Str("bids".into()));
+    let asks_deltas = get_value_boxed(snapshot, &Value::Str("asks".into()));
     if let Value::Dict(book_arc) = book {
         let book_m = Arc::make_mut(book_arc);
         let depth = match book_m.get("_depth") {
@@ -2467,13 +2060,14 @@ fn book_reseed_sides(book: &mut Value, snapshot: &Value) {
     }
 }
 
-pub(crate) fn book_limit(book: &mut Value) {
-    if book_kind(book).is_none() { return; }
+pub(crate) fn book_limit(book: &mut Value) -> Value {
+    if book_kind(book).is_none() { return book.clone(); }
     if let Value::Dict(arc) = book {
         let m = Arc::make_mut(arc);
         if let Some(side) = m.get_mut("bids") { side_limit(side); }
         if let Some(side) = m.get_mut("asks") { side_limit(side); }
     }
+    book.clone()
 }
 
 pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
@@ -2481,7 +2075,7 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
     book_reseed_sides(book, &snapshot);
     let id = match book { Value::Dict(d) => book_id_of(d), _ => None };
     if let Some(id) = id {
-        let ts = match crate::get_value(&snapshot, &Value::Str("timestamp".into())) {
+        let ts = match get_value_boxed(&snapshot, &Value::Str("timestamp".into())) {
             Value::Int(n)   => Some(n),
             Value::Float(f) => Some(f as i64),
             _ => None,
@@ -2490,121 +2084,18 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
             .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)));
         book_meta_set(id, "timestamp", ts.map(Value::Int).unwrap_or(Value::Null));
         book_meta_set(id, "datetime",  dt.map(|s| Value::Str(s.into())).unwrap_or(Value::Null));
-        book_meta_set(id, "nonce",     crate::get_value(&snapshot, &Value::Str("nonce".into())));
-        book_meta_set(id, "symbol",    crate::get_value(&snapshot, &Value::Str("symbol".into())));
-    }
-}
-
-pub(crate) fn book_update(book: &mut Value, snapshot: Value) {
-    if book_kind(book).is_none() { return; }
-    // Skip stale updates.
-    let new_nonce = match crate::get_value(&snapshot, &Value::Str("nonce".into())) {
-        Value::Int(n) => Some(n), _ => None,
-    };
-    let cur_nonce = match book {
-        Value::Dict(d) => match book_id_of(d).map(|id| book_meta_get(id, "nonce")) {
-            Some(Value::Int(n)) => Some(n), _ => None,
-        },
-        _ => None,
-    };
-    if let (Some(n), Some(cur)) = (new_nonce, cur_nonce) {
-        if n <= cur { return; }
-    }
-    book_reset(book, snapshot);
-}
-
-pub(crate) fn book_store_array_side(book: &mut Value, side_key: &str, delta: Value) {
-    if let Value::Dict(arc) = book {
-        let m = Arc::make_mut(arc);
-        if let Some(side) = m.get_mut(side_key) {
-            side_store_array(side, delta);
-        }
+        book_meta_set(id, "nonce",     get_value_boxed(&snapshot, &Value::Str("nonce".into())));
+        book_meta_set(id, "symbol",    get_value_boxed(&snapshot, &Value::Str("symbol".into())));
     }
 }
 
 
-// ─── Value method API exposed to the transpiled tests ─────────────────────
-
-impl Value {
-    /// `book.timestamp|datetime|nonce|symbol = v` — the shared-store write for a
-    /// tagged book, else the generic element write (same result as the helper).
-    pub fn set_book_meta(&mut self, k: &str, v: Value) {
-        if let Value::Dict(m) = &*self {
-            if try_book_meta_write(m, k, &v) { return; }
-        }
-        crate::runtime::add_element_to_object(self, &Value::Str(k.to_string().into()), v);
+pub(crate) fn book_set_meta(target: &mut Value, k: &str, v: Value) {
+    if let Value::Dict(m) = &*target {
+        if try_book_meta_write(m, k, &v) { return; }
     }
-
-    /// `book['bids'|'asks'|'nonce'|...]` read on an order-book-typed local: the same
-    /// shared-store lookup `get_value` does for these keys, without the boxed key.
-    pub fn book_field(&self, k: &str) -> Value {
-        get_value_k(self, k)
-    }
-
-    /// `book.limit()` — trim both sides to `_depth`. Returns a clone
-    /// of `self` so transpiled `return book.limit();` lines still
-    /// match the `-> Value` signature.
-    pub fn limit(&mut self) -> Value {
-        book_limit(self);
-        self.clone()
-    }
-
-    /// `book.reset(snapshot)` — wipe + reseed bids/asks + metadata.
-    /// Returns self for the same reason as `limit()`. A bare
-    /// `book.reset()` is also valid (matches the TS `OrderBook` shape);
-    /// when called without a snapshot, we just rebind the existing one
-    /// (effectively a no-op metadata refresh).
-    pub fn reset(&mut self, snapshot: Value) -> Value {
-        // `client.reset(error)` — a WS client handle (carries "url") rejects its
-        // pending futures with the error; everything else is an OrderBook
-        // snapshot reset.
-        if matches!(&self, Value::Dict(d) if d.contains_key("url") && d.contains_key("subscriptions")) {
-            return crate::pro::ws_client::value_reset(self, snapshot);
-        }
-        book_reset(self, snapshot);
-        self.clone()
-    }
-    /// Zero-arg `reset()` form used by per-exchange WS code that just
-    /// wants to clear the rolling buffers.
-    pub fn reset0(&mut self) -> Value {
-        book_reset(self, Value::Null);
-        self.clone()
-    }
-
-    /// `book.update(snapshot)` — same as reset but only when the
-    /// supplied nonce moves forward.
-    pub fn update(&mut self, snapshot: Value) -> Value {
-        book_update(self, snapshot);
-        self.clone()
-    }
-
-    /// `side.store(price, size)` — convenience that builds a 2-element
-    /// delta. Routed through the side's `store_array`. Only useful on a
-    /// side marker (returned by `book['bids']`), not the book itself.
-    pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) {
-        if side_kind(self).is_some() {
-            let delta = Value::List(vec![price.into(), size.into()]);
-            side_store_array(self, delta);
-        }
-    }
-
-    /// Book-level side mutators — the transpiler rewrites side-extraction
-    /// patterns (`let bids = book['bids']; bids.X(...)`) into calls on
-    /// these methods so the mutation reaches the book's actual side
-    /// dict rather than a COW-cloned copy of it.
-    pub fn store_to_bids(&mut self, price: impl Into<Value>, size: impl Into<Value>) {
-        let delta = Value::List(vec![price.into(), size.into()]);
-        book_store_array_side(self, "bids", delta);
-    }
-    pub fn store_to_asks(&mut self, price: impl Into<Value>, size: impl Into<Value>) {
-        let delta = Value::List(vec![price.into(), size.into()]);
-        book_store_array_side(self, "asks", delta);
-    }
-    pub fn store_array_to_bids(&mut self, delta: Value) {
-        book_store_array_side(self, "bids", delta);
-    }
-    pub fn store_array_to_asks(&mut self, delta: Value) {
-        book_store_array_side(self, "asks", delta);
+    if let Value::Dict(m) = target {
+        Arc::make_mut(m).insert(k.to_string(), v);
     }
 }
 
@@ -2627,24 +2118,24 @@ mod as_text_tests {
 
 #[cfg(test)]
 mod json_int_precision_tests {
-    use super::Value;
+    use super::{Value, get_value_boxed};
 
     #[test]
     fn preserves_large_u64_ids_losslessly() {
         // 12345678901234567890 > i64::MAX but ≤ u64::MAX — must not round.
         let v: serde_json::Value = serde_json::from_str(r#"{"id": 12345678901234567890}"#).unwrap();
-        let parsed = Value::from_json(&v);
-        let id = crate::runtime::get_value(&parsed, &Value::Str("id".into()));
+        let parsed = Value::from(v);
+        let id = get_value_boxed(&parsed, &Value::Str("id".into()));
         assert_eq!(id, Value::Str("12345678901234567890".into()));
     }
 
     #[test]
     fn small_ints_stay_ints_floats_stay_floats() {
         let v: serde_json::Value = serde_json::from_str(r#"{"a": 42, "b": -7, "c": 1.5}"#).unwrap();
-        let p = Value::from_json(&v);
-        assert_eq!(crate::runtime::get_value(&p, &Value::Str("a".into())), Value::Int(42));
-        assert_eq!(crate::runtime::get_value(&p, &Value::Str("b".into())), Value::Int(-7));
-        assert_eq!(crate::runtime::get_value(&p, &Value::Str("c".into())), Value::Float(1.5));
+        let p = Value::from(v);
+        assert_eq!(get_value_boxed(&p, &Value::Str("a".into())), Value::Int(42));
+        assert_eq!(get_value_boxed(&p, &Value::Str("b".into())), Value::Int(-7));
+        assert_eq!(get_value_boxed(&p, &Value::Str("c".into())), Value::Float(1.5));
     }
 }
 
@@ -2719,14 +2210,9 @@ mod value_len_tests {
 mod list_alias_parity_tests {
     // Typed list-alias forms (ral-tf / ral-uf printers) against the `Value` forms they replace; each source is built twice.
     use super::*;
-    // the runtime push the boxed form printed, called under a local name (no generated call site)
-    use crate::runtime::append_to_array as boxed_push;
 
     fn rows() -> Vec<Value> { vec![Value::Int(1), Value::Str("a".into()), Value::Null] }
     fn opt(k: u8) -> Option<List> { match k { 0 => Some(Arc::new(rows())), 1 => Some(Arc::new(Vec::new())), _ => None } }
-    fn src(k: u8) -> Value {
-        match k { 0 => Value::from(rows()), 1 => Value::from(vec![]), 2 => Value::Null, 3 => Value::Str("x".into()), _ => Value::Dict(Arc::new(HashMap::new())) }
-    }
     fn same(typed: &List, boxed: &Value) {
         assert_eq!(&Value::Arr(Arc::new(typed.to_vec())), boxed);
         assert_eq!(typed.len(), boxed.len());
@@ -2749,26 +2235,19 @@ mod list_alias_parity_tests {
         assert!(matches!(opt(2).map_or(Value::Null, Value::Arr), Value::Null));
         assert_eq!(opt(0).map_or(Value::Null, Value::Arr), Value::from(rows()));
     }
-
-    #[test]
-    fn array_guarded_and_defaulted_into_list_match_value_alias() {
-        for k in 0..5u8 {
-            let guarded = matches!(src(k), Value::Arr(_));
-            let mut boxed: Value = Value::from(vec![]);
-            let mut typed: List = Arc::new(Vec::new());
-            if guarded { boxed = src(k); typed = src(k).into_list(); } else { boxed_push(&mut boxed, src(k)); Arc::make_mut(&mut typed).push(src(k)); }
-            same(&typed, &boxed);
-        }
-        assert_eq!(Value::Arr(src(0).into_list()), src(0));
-    }
 }
 
 #[cfg(test)]
 mod self_write_read_parity_tests {
     // ral-wf: the native read of a literal map at a proven-string key (`m.get(k).cloned()`) against the runtime read.
     use super::*;
-    use crate::value::get_value as boxed_read;
-    use crate::runtime::add_element_to_object as boxed_write;
+    use super::get_value_boxed as boxed_read;
+
+    fn boxed_write(obj: &mut Value, key: &Value, val: Value) {
+        if let (Value::Dict(m), Value::Str(k)) = (obj, key) {
+            Arc::make_mut(m).insert(k.to_string(), val);
+        }
+    }
 
     fn literal() -> HashMap<String, Value> {
         let mut m = HashMap::new();
@@ -2802,11 +2281,10 @@ mod self_write_read_parity_tests {
     }
 
     // ral-xf: `let e = m.get(k..)..; <push on e>; if let Some(__k) = k.as_str() { m.insert(__k.to_string(), e) }` (the
-    // write-back of a typed literal map) against the runtime read + `set_value` write-back, for a present list, a missing
+    // write-back of a typed literal map) against boxed read + insert write-back, for a present list, a missing
     // key, a wrong-kind value and Null / Int keys.
     #[test]
-    fn typed_write_back_matches_runtime_set_value() {
-        use crate::value::set_value as boxed_write_back;
+    fn typed_write_back_matches_dict_insert() {
         let keys = [Value::Str("BTC".into()), Value::Str("ETH".into()), Value::Str("n".into()), Value::Null, Value::Int(1)];
         for k in keys {
             let mut typed = literal();
@@ -2818,28 +2296,29 @@ mod self_write_read_parity_tests {
             if let Some(__k) = k.as_str() { typed.insert(__k.to_string(), e); }
             let mut b = boxed_read(&boxed, &k);
             if let Value::Arr(__a) = &mut b { Arc::make_mut(__a).push(Value::Int(2)); }
-            boxed_write_back(&mut boxed, &k, b);
+            boxed_write(&mut boxed, &k, b);
             assert_eq!(Value::Dict(Arc::new(typed)), boxed);
         }
     }
 
     // ral-xf: `m[k].push(v)` on a literal map (`if let Some(__k) = k.as_str() { if let Value::Arr(__a) =
-    // m.entry(..).or_insert_with(empty) { push } }`) against append_to_object_array, and a `symbol` key read / write
-    // against get_value / add_element_to_object (no __book_id in a literal), for a present list, a missing key, a
-    // wrong-kind (Int) value and Null / Int keys.
+    // m.entry(..).or_insert_with(empty) { push } }`) and a `symbol` key read against get_value
+    // (no __book_id in a literal), for a present list, a missing key, a wrong-kind (Int) value and Null / Int keys.
     #[test]
     fn typed_entry_push_and_symbol_key_match_runtime() {
-        use crate::runtime::append_to_object_array as boxed_push;
         let keys = [Value::Str("BTC".into()), Value::Str("ETH".into()), Value::Str("n".into()), Value::Str("symbol".into()), Value::Null, Value::Int(1)];
         for k in keys {
-            let mut typed = literal();
-            typed.insert("BTC".to_string(), Value::from(vec![Value::Int(1)]));
-            let mut boxed = Value::Dict(Arc::new(literal()));
-            boxed_write(&mut boxed, &Value::Str("BTC".into()), Value::from(vec![Value::Int(1)]));
+            let mut baseline = literal();
+            baseline.insert("BTC".to_string(), Value::from(vec![Value::Int(1)]));
+            let mut typed = baseline.clone();
             if let Some(__k) = k.as_str() { if let Value::Arr(__a) = typed.entry(__k.to_string()).or_insert_with(|| Value::Array(Vec::new())) { Arc::make_mut(__a).push(Value::Int(2)); } }
-            boxed_push(&mut boxed, &k, Value::Int(2));
+            let boxed = Value::Dict(Arc::new(typed.clone()));
             assert_eq!(typed.get(k.as_str().unwrap_or("")).cloned().unwrap_or(Value::Null), boxed_read(&boxed, &k));
-            assert_eq!(Value::Dict(Arc::new(typed)), boxed);
+            match k.as_str() {
+                Some("BTC") => assert_eq!(typed.get("BTC"), Some(&Value::from(vec![Value::Int(1), Value::Int(2)]))),
+                Some("ETH") | Some("symbol") => assert_eq!(typed.get(k.as_str().unwrap()), Some(&Value::from(vec![Value::Int(2)]))),
+                _ => assert_eq!(typed, baseline),
+            }
         }
     }
 }
@@ -2849,7 +2328,18 @@ mod typed_counter_write_back_tests {
     // ral-zf: an `i64` loop counter keys the bind and the ccxt write-back as `&Value::Int(i)`; the `Value` counter held
     // that same `Int`. Same helpers, same key: identical for in-range, out-of-range and negative indexes.
     use super::*;
-    use crate::runtime::add_element_to_object as boxed_write;
+
+    fn boxed_write(obj: &mut Value, key: &Value, val: Value) {
+        match (obj, key) {
+            (Value::Dict(m), Value::Str(k)) => { Arc::make_mut(m).insert(k.to_string(), val); }
+            (Value::Arr(a), Value::Int(i)) => {
+                let idx = *i as usize;
+                let a = Arc::make_mut(a);
+                if idx < a.len() { a[idx] = val; }
+            }
+            _ => {}
+        }
+    }
 
     fn rows() -> Value {
         let mut m = HashMap::new();
@@ -2858,9 +2348,9 @@ mod typed_counter_write_back_tests {
     }
 
     fn tag(rows: &mut Value, key: &Value) {
-        let mut entry = get_value(rows, key);
+        let mut entry = get_value_boxed(rows, key);
         boxed_write(&mut entry, &Value::Str("page".into()), Value::Int(1));
-        set_value(rows, key, entry);
+        boxed_write(rows, key, entry);
     }
 
     #[test]
@@ -2883,7 +2373,19 @@ mod nested_slot_insert_tests {
     // `add_element_to_object(get_value_mut(&mut p, "params"), "k", v)`. Same map for a missing inner key, a `Null`
     // inner, a wrong-kind inner and a map inner.
     use super::*;
-    use crate::runtime::{add_element_to_object as boxed_write, get_value_mut as boxed_hop};
+
+    fn boxed_write(obj: &mut Value, key: &Value, val: Value) {
+        if let (Value::Dict(m), Value::Str(k)) = (obj, key) {
+            Arc::make_mut(m).insert(k.to_string(), val);
+        }
+    }
+
+    fn boxed_hop<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
+        match (obj, key) {
+            (Value::Dict(m), Value::Str(k)) => Arc::make_mut(m).entry(k.to_string()).or_insert(Value::Null),
+            (other, _) => other,
+        }
+    }
 
     fn slot(inner: Option<Value>) -> Dict {
         let mut m = HashMap::new();
@@ -2912,39 +2414,6 @@ mod nested_slot_insert_tests {
         for n in 0..6 {
             assert_eq!(Value::Dict(typed(slot(inner(n)), Value::Str("v".into()))), boxed(slot(inner(n)), Value::Str("v".into())));
         }
-    }
-}
-
-#[cfg(test)]
-mod into_opt_string_tests {
-    use super::*;
-
-    // each case is built twice (one copy read by `as_str`, one moved into `into_opt_string`)
-    fn case(k: u8) -> Value {
-        match k {
-            0 => Value::Null, 1 => Value::Bool(true), 2 => Value::Bool(false), 3 => Value::Int(0), 4 => Value::Int(7), 5 => Value::Float(1.5),
-            6 => Value::Str("".into()), 7 => Value::Str("lit".into()), 8 => Value::Str(Cow::Owned("owned".to_string())),
-            9 => Value::Map(HashMap::new()), _ => Value::List(vec![Value::Str("x".into())]),
-        }
-    }
-
-    #[test]
-    fn into_opt_string_matches_the_borrowed_string_read() {
-        for k in 0..=10u8 {
-            let read = case(k);
-            let borrowed = read.as_str().map(str::to_owned);
-            assert_eq!(case(k).into_opt_string(), borrowed, "{:?}", read);
-            assert_eq!(Value::from(case(k).into_opt_string()), Value::from(read.as_str()), "{:?}", read);
-        }
-    }
-
-    #[test]
-    fn into_opt_string_moves_an_owned_string() {
-        let s = String::from("BTC/USDT");
-        let at = s.as_ptr();
-        let out = Value::Str(Cow::Owned(s)).into_opt_string().unwrap();
-        assert_eq!(out.as_ptr(), at);
-        assert_eq!(out, "BTC/USDT");
     }
 }
 
@@ -2990,13 +2459,13 @@ mod live_snapshot_symbols_tests {
         let live = snapshot(&core, LIVE_SNAPSHOT_STRIPPED_KEYS);
         // the pre-load copy: the typed field is an empty list, not null
         let stale = snapshot(&core, &[]);
-        assert!(matches!(get_value(&stale, &Value::Str("symbols".into())), Value::Arr(ref a) if a.is_empty()));
-        core.set_markets(Value::List(vec![market("BTC/USDT", "btcusdt"), market("ETH/USDT", "ethusdt")]), &[]);
+        assert!(matches!(get_value_boxed(&stale, &Value::Str("symbols".into())), Value::Arr(ref a) if a.is_empty()));
+        core.set_markets(Value::from(vec![market("BTC/USDT", "btcusdt"), market("ETH/USDT", "ethusdt")]), &[]);
         assert_eq!(core.symbols.len(), 2, "set_markets fills the typed symbols list");
         CORE_SYMBOLS.with(|c| *c.borrow_mut() = Arc::clone(&core.symbols));
-        assert_eq!(get_value(&live, &Value::Str("symbols".into())).len(), 2, "the live snapshot reads the Core's symbols");
+        assert_eq!(get_value_boxed(&live, &Value::Str("symbols".into())).len(), 2, "the live snapshot reads the Core's symbols");
         // a snapshot that kept the pre-load copy still answers the empty list
-        assert_eq!(get_value(&stale, &Value::Str("symbols".into())).len(), 0);
+        assert_eq!(get_value_boxed(&stale, &Value::Str("symbols".into())).len(), 0);
     }
 }
 
@@ -3012,7 +2481,7 @@ mod opt_dict_merge_operand_tests {
         m
     }
     fn head(k: u8) -> Value {
-        match k { 0 => Value::Null, 1 => Value::Map(HashMap::new()), 2 => Value::Map(map(2)), _ => Value::List(vec![Value::Int(1)]) }
+        match k { 0 => Value::Null, 1 => Value::Map(HashMap::new()), 2 => Value::Map(map(2)), _ => Value::from(vec![Value::Int(1)]) }
     }
     fn merged(op: impl MergeOperands) -> Vec<(String, Value)> {
         let mut out = Vec::new();
@@ -3091,16 +2560,17 @@ mod reader_default_split_tests {
         m.insert("2".to_string(), Value::Int(7));
         let d = Value::Dict(Arc::new(m));
         let l = Value::Arr(Arc::new(vec![Value::Int(10), Value::Int(11), Value::Int(12)]));
+        fn read_key(obj: &Value, key: impl ValueKey) -> Value { key.with_key(|kv| get_value_boxed(obj, kv)) }
         for (obj, k) in [(&d, "a"), (&d, "zz"), (&d, "2"), (&l, "1"), (&l, "x")] {
-            let boxed = crate::runtime::get_value(obj, &Value::Str(k.into()));
-            assert_eq!(crate::runtime::get_value(obj, k), boxed);
-            assert_eq!(crate::runtime::get_value(obj, Some(k)), boxed);
+            let boxed = get_value_boxed(obj, &Value::Str(k.into()));
+            assert_eq!(read_key(obj, k), boxed);
+            assert_eq!(read_key(obj, Some(k)), boxed);
         }
         // a None key reads exactly as the boxed Null key
-        assert_eq!(crate::runtime::get_value(&d, None::<&str>), crate::runtime::get_value(&d, &Value::Null));
-        assert_eq!(crate::runtime::get_value(&l, None::<&str>), crate::runtime::get_value(&l, &Value::Null));
+        assert_eq!(read_key(&d, None::<&str>), get_value_boxed(&d, &Value::Null));
+        assert_eq!(read_key(&l, None::<&str>), get_value_boxed(&l, &Value::Null));
         let s: Option<String> = Some("a".into());
-        assert_eq!(crate::runtime::get_value(&d, s.as_deref()), Value::Int(1));
+        assert_eq!(read_key(&d, s.as_deref()), Value::Int(1));
     }
 
     #[test]
@@ -3144,8 +2614,8 @@ mod omit_opt_dict_source_tests {
     #[test]
     fn none_passes_null_through() {
         let p: Option<Dict> = None;
-        assert!(omit(&p, &["a"]).is_null());
-        assert!(omit(p, &["a"]).into_opt_dict().is_none());
+        assert!(matches!(omit(&p, &["a"]), Value::Null));
+        assert!(!matches!(omit(p, &["a"]), Value::Dict(_)));
     }
     #[test]
     fn some_drops_keys_and_keeps_the_lent_map() {
@@ -3153,11 +2623,11 @@ mod omit_opt_dict_source_tests {
         m.insert("a".to_string(), Value::Int(1));
         m.insert("b".to_string(), Value::Int(2));
         let p: Option<Dict> = Some(Arc::new(m));
-        let out = omit(&p, &["a"]).into_opt_dict().expect("map");
+        let Value::Dict(out) = omit(&p, &["a"]) else { panic!("map") };
         assert!(out.get("a").is_none());
         assert!(matches!(out.get("b"), Some(Value::Int(2))));
         assert!(matches!(p.as_ref().and_then(|x| x.get("a")), Some(Value::Int(1))));
-        let moved = omit(p, Value::Str("b".into())).into_opt_dict().expect("map");
+        let Value::Dict(moved) = omit(p, Value::Str("b".into())) else { panic!("map") };
         assert!(moved.get("b").is_none() && moved.get("a").is_some());
     }
 }

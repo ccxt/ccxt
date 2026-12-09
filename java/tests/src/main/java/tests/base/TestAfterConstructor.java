@@ -1,6 +1,5 @@
 package tests.base;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 
 
@@ -16,52 +15,56 @@ public class TestAfterConstructor extends BaseTest
                 put( "rateLimit", 10.8 );
             }});
             // todo: Assert (exchange.MAX_VALUE !== undefined);
-            Object tokenBucket = exchange.getProperty(exchange, "tokenBucket"); // trick for uncamelcase transpilation
-            if (Helpers.isTrue(Helpers.isEqual(tokenBucket, null)))
-            {
-                tokenBucket = exchange.getProperty(exchange, "TokenBucket");
-            }
-            Assert(!Helpers.isEqual(tokenBucket, null));
+            java.util.Map<String, Object> tokenBucket = exchange.tokenBucket;
+            Assert(tokenBucket != null);
             Assert("GO_SKIP_START");
-            Object rateLimit = exchange.getProperty(exchange, "rateLimit");
-            Assert(Helpers.isEqual(rateLimit, 10.8));
-            Assert(Helpers.isEqual(Helpers.GetValue(tokenBucket, "delay"), 0.001));
-            Assert(Helpers.isEqual(Helpers.GetValue(tokenBucket, "refillRate"), Helpers.divide(1, rateLimit)));
+            double rateLimit = exchange.rateLimit;
+            Assert(rateLimit == 10.8);
+            Assert(java.util.Objects.equals(tokenBucket.get("delay"), 0.001));
+            Assert(java.util.Objects.equals(tokenBucket.get("refillRate"), 1.0 / rateLimit));
             Assert("GO_SKIP_END");
             // fix decimal/integer issues across langs
-            Assert(exchange.inArray(Helpers.GetValue(tokenBucket, "capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
+            Assert(exchange.inArray(tokenBucket.get("capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
             Object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
-            Assert(!Helpers.isTrue((Helpers.inOp(tokenBucket, "maxCapacity"))) || Helpers.isTrue(exchange.inArray(Helpers.GetValue(tokenBucket, "maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000)))));
+            Assert(!(tokenBucket != null && tokenBucket.containsKey("maxCapacity")) || exchange.inArray(tokenBucket.get("maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000))));
         }
-        public void helperTestSandboxState(Exchange exchange, Object... optionalArgs)
+        public void helperTestSandboxState(Exchange exchange)
         {
-            Object shouldBeEnabled = Helpers.getArg(optionalArgs, 0, true);
-            Assert(!Helpers.isEqual(exchange.urls, null));
-            Assert(Helpers.inOp(exchange.urls, "test"));
+            helperTestSandboxState(exchange, true);
+        }
+        public void helperTestSandboxState(Exchange exchange, boolean shouldBeEnabled)
+        {
+            Assert(exchange.urls != null);
+            Assert(exchange.urls != null && exchange.urls.containsKey("test"));
             Assert("GO_SKIP_START");
             Object isSandboxModeEnabled = exchange.getProperty(exchange, "isSandboxModeEnabled");
-            if (Helpers.isTrue(shouldBeEnabled))
+            if (shouldBeEnabled)
             {
                 Assert(isSandboxModeEnabled);
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.org"));
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
+                java.util.Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new java.util.HashMap<String, Object>() {{}});
+                java.util.Map<String, Object> apiBackupUrls = exchange.safeDict(exchange.urls, "apiBackup", new java.util.HashMap<String, Object>() {{}});
+                Assert(java.util.Objects.equals(apiUrls.get("public"), "https://example.org"));
+                Assert(java.util.Objects.equals(apiBackupUrls.get("public"), "https://example.com"));
             } else
             {
-                Assert(!Helpers.isTrue(isSandboxModeEnabled));
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://example.com"));
-                Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(exchange.urls, "test"), "public"), "https://example.org"));
+                Assert(!Boolean.TRUE.equals(isSandboxModeEnabled));
+                java.util.Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new java.util.HashMap<String, Object>() {{}});
+                java.util.Map<String, Object> testUrls = exchange.safeDict(exchange.urls, "test", new java.util.HashMap<String, Object>() {{}});
+                Assert(java.util.Objects.equals(apiUrls.get("public"), "https://example.com"));
+                Assert(java.util.Objects.equals(testUrls.get("public"), "https://example.org"));
             }
             Assert("GO_SKIP_END");
         }
         public void helperTestInitSandbox()
         {
             // todo: sandbox for real exchanges
-            Object opts = new java.util.HashMap<String, Object>() {{
+            java.util.Map<String, Object> sandboxOptions = new java.util.HashMap<String, Object>() {{
+                put( "sandbox", false );
+            }};
+            java.util.Map<String, Object> opts = new java.util.HashMap<String, Object>() {{
                 put( "id", "sampleexchange" );
-                put( "options", new java.util.HashMap<String, Object>() {{
-                    put( "sandbox", false );
-                }} );
+                put( "options", sandboxOptions );
                 put( "urls", new java.util.HashMap<String, Object>() {{
                     put( "api", new java.util.HashMap<String, Object>() {{
                         put( "public", "https://example.com" );
@@ -81,7 +84,7 @@ public class TestAfterConstructor extends BaseTest
             //
             // CASE B: when sandbox is enabled
             //
-            Helpers.addElementToObject(Helpers.GetValue(opts, "options"), "sandbox", true);
+            sandboxOptions.put("sandbox", true);
             var exchange4 = new Exchange(opts);
             helperTestSandboxState(exchange4, true);
             exchange4.setSandboxMode(false);
@@ -106,7 +109,7 @@ public class TestAfterConstructor extends BaseTest
                     put( "BTC/USD", sampleMarket );
                 }} );
             }});
-            Assert(!Helpers.isEqual(Helpers.GetValue(exchange2.markets, "BTC/USD"), null));
+            Assert(!java.util.Objects.equals((exchange2.markets == null ? null : exchange2.markets.get("BTC/USD")), null));
         }
         public void testAfterConstructor()
         {

@@ -5,7 +5,7 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.luno import ImplicitAPI
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, DepositWithdrawFee
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, DepositWithdrawFee
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -493,21 +493,50 @@ class luno(Exchange, ImplicitAPI):
         #
         currenciesData = self.safe_list(response, 'data', [])
         grouped = self.group_by(currenciesData, 'native_currency')
-        values = list(grouped.values())
-        return self.parse_currencies(values)
-
-    def parse_currency(self, rawCurrency: list[dict]) -> CurrencyInterface:
-        id = self.safe_string(self.safe_dict(rawCurrency, 0), 'native_currency')  # first item is guaranteed
-        code = self.safe_currency_code(id)
-        networks = {}
-        for i in range(0, len(rawCurrency)):
-            networkEntry = self.safe_dict(rawCurrency, i)
-            networkId = self.safe_string(networkEntry, 'name')
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(grouped.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = grouped[key]
+            id = self.safe_string(self.safe_dict(chains, 0), 'native_currency')  # first item is guaranteed
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(chains)):
+                networkEntry = self.safe_dict(chains, j)
+                networkId = self.safe_string(networkEntry, 'name')
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': None,
+                                'max': None,
+                            },
+                            'deposit': {
+                                'min': None,
+                                'max': None,
+                            },
+                        },
+                        'active': None,
+                        'deposit': None,
+                        'withdraw': None,
+                        'fee': None,
+                        'precision': None,
+                        'info': networkEntry,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'id': id,
+                    'code': code,
+                    'precision': None,
+                    'type': None,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
                     'limits': {
                         'withdraw': {
                             'min': None,
@@ -518,36 +547,10 @@ class luno(Exchange, ImplicitAPI):
                             'max': None,
                         },
                     },
-                    'active': None,
-                    'deposit': None,
-                    'withdraw': None,
-                    'fee': None,
-                    'precision': None,
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'precision': None,
-            'type': None,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'limits': {
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        })
+                    'networks': networks,
+                    'info': chains,
+                })
+        return result
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -980,9 +983,8 @@ class luno(Exchange, ImplicitAPI):
         for i in range(0, len(ids)):
             id = ids[i]
             market = self.safe_market(id)
-            symbol = market['symbol']
-            ticker = tickers[id]
-            result[symbol] = self.parse_ticker(ticker, market)
+            symbol = self.safe_string(market, 'symbol', '')
+            result[symbol] = self.parse_ticker(self.safe_dict(tickers, id, {}), market)
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -1297,6 +1299,7 @@ class luno(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = self.safe_string(market, 'symbol', '')
         request = {
             'pair': market['id'],
         }
@@ -1306,13 +1309,13 @@ class luno(Exchange, ImplicitAPI):
             request['type'] = side.upper()
             # todo add createMarketBuyOrderRequires price logic as it is implemented in the other exchanges
             if side == 'buy':
-                request['counter_volume'] = self.amount_to_precision(market['symbol'], amount)
+                request['counter_volume'] = self.amount_to_precision(precisionSymbol, amount)
             else:
-                request['base_volume'] = self.amount_to_precision(market['symbol'], amount)
+                request['base_volume'] = self.amount_to_precision(precisionSymbol, amount)
             response = self.privatePostMarketorder(self.extend(request, params))
         else:
-            request['volume'] = self.amount_to_precision(market['symbol'], amount)
-            request['price'] = self.price_to_precision(market['symbol'], price)
+            request['volume'] = self.amount_to_precision(precisionSymbol, amount)
+            request['price'] = self.price_to_precision(precisionSymbol, price)
             request['type'] = 'BID' if (side == 'buy') else 'ASK'
             response = self.privatePostPostorder(self.extend(request, params))
         if response is None:
@@ -1654,7 +1657,7 @@ class luno(Exchange, ImplicitAPI):
         headersResolved = requestHeaders
         return {'url': url, 'method': method, 'body': None, 'headers': headersResolved}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         error = self.safe_string(response, 'error')
