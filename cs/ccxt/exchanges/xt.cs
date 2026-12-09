@@ -4736,7 +4736,7 @@ public partial class xt : Exchange
         string? marketId = this.safeString(order, "symbol");
         string? resultId = this.safeString(order, "result");
         string? orderPositionSide = this.safeString(order, "positionSide");
-        string marketType = ((resultId != null)) || ((orderPositionSide != null)) ? "contract" : "spot";
+        string marketType = (((resultId != null)) || ((orderPositionSide != null))) ? "contract" : "spot";
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null,marketType);
         string? symbol = this.safeSymbol(marketId, marketResolved, null, marketType);
         Int64? timestamp = this.safeInteger2(order, "time", "createdTime");
