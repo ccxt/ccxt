@@ -60,6 +60,15 @@
         ],
         "fetchL3OrderBook": [
             {
+                "description": "default",
+                "method": "fetchL3OrderBook",
+                "url": "https://api-pub.bitfinex.com/v2/book/tBTCUST/R0",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "output": null
+            },
+            {
                 "description": "Spot l3",
                 "method": "fetchL3OrderBook",
                 "url": "https://api-pub.bitfinex.com/v2/book/tBTCUST/R0",
