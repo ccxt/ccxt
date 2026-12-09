@@ -87,7 +87,7 @@ func (this *Nado) Describe() map[string]any {
 }
 func (this *Nado) RequestId() int64 {
 	var requestId int64 = *this.SafeInteger(this.Options, "requestId", 0) + 1
-	this.Options["requestId"] = requestId
+	this.Options.Store("requestId", requestId)
 	return requestId
 }
 
@@ -314,7 +314,7 @@ func (this *Nado) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	var market map[string]any = this.Market(&symbol)
 	messageHashStr := "orderbook:" + market["symbol"].(string)
 	var messageHash *string = &messageHashStr
-	if !(this.Orderbooks[market["symbol"].(string)] != nil) {
+	if !(this.Orderbooks.Get(market["symbol"].(string)) != nil) {
 
 		r1 := <-this.FetchOrderBookAsync(symbol, limit)
 		if r1.Err != nil {
@@ -322,7 +322,7 @@ func (this *Nado) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 		}
 		var snapshot map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OrderBookToMap)
 		if wsKey, ok := market["symbol"].(string); ok {
-			this.Orderbooks[wsKey] = this.OrderBook(snapshot, limit)
+			this.Orderbooks.Store(wsKey, this.OrderBook(snapshot, limit))
 		}
 	}
 
@@ -410,7 +410,7 @@ func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 		var messageHash *string = &messageHashStr
 		markets = append(markets, market)
 		messageHashes = append(messageHashes, messageHash)
-		if !(this.Orderbooks[market["symbol"].(string)] != nil) {
+		if !(this.Orderbooks.Get(market["symbol"].(string)) != nil) {
 
 			r1 := <-this.FetchOrderBookAsync(symbol, limit)
 			if r1.Err != nil {
@@ -418,7 +418,7 @@ func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 			}
 			var snapshot map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OrderBookToMap)
 			if wsKey, ok := market["symbol"].(string); ok {
-				this.Orderbooks[wsKey] = this.OrderBook(snapshot, limit)
+				this.Orderbooks.Store(wsKey, this.OrderBook(snapshot, limit))
 			}
 		}
 	}
@@ -820,7 +820,7 @@ func (this *Nado) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
 	return nil
 }
 
@@ -933,7 +933,7 @@ func (this *Nado) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsNormalized)}
 	return nil
 }
 
@@ -2323,11 +2323,11 @@ func (this *Nado) HandleTrade(client ccxt.ClientInterface, message map[string]an
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "trade:" + symbol
-	var trades ccxt.WsArrayCache = this.Trades[symbol]
+	var trades ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if trades == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		trades = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = trades
+		this.Trades.Store(symbol, trades)
 	}
 	var trade map[string]any = this.ParseWsTrade(message, market)
 	trades.Append(trade)
@@ -2366,16 +2366,16 @@ func (this *Nado) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	if timeframe == nil {
 		return
 	}
-	if _, ok := this.Ohlcvs[*symbol]; !ok {
-		this.Ohlcvs[*symbol] = map[string]any{}
+	if _, ok := this.Ohlcvs.Load(*symbol); !ok {
+		this.Ohlcvs.Store(*symbol, map[string]any{})
 	}
 	var stored ccxt.WsArrayCache
-	stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+	stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored = ccxt.NewArrayCacheByTimestamp(limit)
-		if this.Ohlcvs[*symbol] != nil {
-			this.Ohlcvs[*symbol][*timeframe] = stored
+		if this.Ohlcvs.Get(*symbol) != nil {
+			this.Ohlcvs.Get(*symbol)[*timeframe] = stored
 		}
 	}
 	var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(message, market))
@@ -2595,8 +2595,8 @@ func (this *Nado) HandleBidAsk(client ccxt.ClientInterface, message map[string]a
 	if symbol == nil {
 		return
 	}
-	this.Bidsasks[*symbol] = ccxt.TickerFromMap(ticker)
-	this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
+	this.Bidsasks.Store(*symbol, ccxt.TickerFromMap(ticker))
+	this.Tickers.Store(*symbol, ccxt.TickerFromMap(ticker))
 	var tickers map[string]any = map[string]any{}
 	tickers[*symbol] = ticker
 	client.Resolve(ticker, "bidask:"+*symbol)
@@ -2662,8 +2662,8 @@ func (this *Nado) HandleAllBidsAsks(client ccxt.ClientInterface, message map[str
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
 		var ticker any = tickers[symbol]
-		this.Bidsasks[symbol] = ccxt.TickerFromMap(ticker)
-		this.Tickers[symbol] = ccxt.TickerFromMap(ticker)
+		this.Bidsasks.Store(symbol, ccxt.TickerFromMap(ticker))
+		this.Tickers.Store(symbol, ccxt.TickerFromMap(ticker))
 		client.Resolve(ticker, "bidask:"+symbol)
 		client.Resolve(ticker, "ticker:"+symbol)
 	}
@@ -2692,10 +2692,10 @@ func (this *Nado) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	if market.Symbol != "" {
 		symbol = &market.Symbol
 	}
-	if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
+	if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) {
 		return
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	var messageHash string = "orderbook:" + *symbol
 	var maxTimestamp *string = this.SafeString(orderbook, "maxTimestamp")
 	var lastMaxTimestamp *string = this.SafeString(message, "last_max_timestamp")
@@ -2715,7 +2715,7 @@ func (this *Nado) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 			client.SubscriptionDel(messageHash)
 		}
 		if symbol != nil {
-			delete(this.Orderbooks, *symbol)
+			this.Orderbooks.Delete(*symbol)
 		}
 		error := ccxt.InvalidNonce(this.Id + " watchOrderBook received invalid nonce")
 		client.Reject(error, messageHash)
@@ -2820,46 +2820,46 @@ func (this *Nado) HandleUnsubscription(client ccxt.ClientInterface, message map[
 func (this *Nado) HandleUnsubscriptionCache(messageHash string) {
 	if strings.Index(messageHash, "trade:") == 0 {
 		var symbol string = strings.Replace(messageHash, "trade:", "", 1)
-		if _, ok := this.Trades[symbol]; ok {
-			delete(this.Trades, symbol)
+		if _, ok := this.Trades.Load(symbol); ok {
+			this.Trades.Delete(symbol)
 		}
 	} else if strings.Index(messageHash, "orderbook:") == 0 {
 		var symbol string = strings.Replace(messageHash, "orderbook:", "", 1)
-		if this.Orderbooks[symbol] != nil {
-			delete(this.Orderbooks, symbol)
+		if this.Orderbooks.Get(symbol) != nil {
+			this.Orderbooks.Delete(symbol)
 		}
 	} else if strings.Index(messageHash, "ohlcv:") == 0 {
 		var parts []string = strings.Split(messageHash, ":")
 		var timeframe *string = this.SafeString(parts, 1)
 		var symbol *string = this.SafeString(parts, 2)
 		if (symbol != nil) && (timeframe != nil) {
-			if _, ok := this.Ohlcvs[*symbol]; ok {
-				if _, ok := this.Ohlcvs[*symbol][*timeframe]; ok {
-					delete(this.Ohlcvs[*symbol], *timeframe)
+			if _, ok := this.Ohlcvs.Load(*symbol); ok {
+				if _, ok := this.Ohlcvs.Get(*symbol)[*timeframe]; ok {
+					delete(this.Ohlcvs.Get(*symbol), *timeframe)
 				}
 			}
 		}
 	} else if strings.Index(messageHash, "ticker:") == 0 {
 		var symbol string = strings.Replace(messageHash, "ticker:", "", 1)
-		if _, ok := this.Tickers[symbol]; ok {
-			delete(this.Tickers, symbol)
+		if _, ok := this.Tickers.Load(symbol); ok {
+			this.Tickers.Delete(symbol)
 		}
 	} else if messageHash == "ticker" {
-		var symbols []string = slices.Collect(maps.Keys(this.Tickers))
+		var symbols []string = slices.Collect(maps.Keys(this.Tickers.ToMap()))
 		for i := 0; i < len(symbols); i++ {
 			var tickerSymbol string = symbols[i]
-			delete(this.Tickers, tickerSymbol)
+			this.Tickers.Delete(tickerSymbol)
 		}
 	} else if strings.Index(messageHash, "bidask:") == 0 {
 		var symbol string = strings.Replace(messageHash, "bidask:", "", 1)
-		if _, ok := this.Bidsasks[symbol]; ok {
-			delete(this.Bidsasks, symbol)
+		if _, ok := this.Bidsasks.Load(symbol); ok {
+			this.Bidsasks.Delete(symbol)
 		}
 	} else if messageHash == "bidask" {
-		var symbols []string = slices.Collect(maps.Keys(this.Bidsasks))
+		var symbols []string = slices.Collect(maps.Keys(this.Bidsasks.ToMap()))
 		for i := 0; i < len(symbols); i++ {
 			var bidaskSymbol string = symbols[i]
-			delete(this.Bidsasks, bidaskSymbol)
+			this.Bidsasks.Delete(bidaskSymbol)
 		}
 	} else if strings.Index(messageHash, "orders") == 0 {
 		this.Orders = nil

@@ -490,8 +490,8 @@ func (this *Binance) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 	var eventId *string = this.SafeString(paramsOmitted, "eventId")
 	var l1Category *string = this.SafeString(paramsOmitted, "l1Category")
 	var l2Category *string = this.SafeString(paramsOmitted, "l2Category")
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var rawTopics []any = []any{}
 	if allQueriesLength > 0 {
@@ -2103,7 +2103,7 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var cachedWallet, _ = this.Options["wallet"].(map[string]any)
+	var cachedWallet, _ = ccxt.SafeMapGet(this.Options, "wallet").(map[string]any)
 	if cachedWallet != nil {
 
 		ch <- ccxt.AsyncResult[map[string]any]{Value: cachedWallet}
@@ -2129,9 +2129,9 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	//
 	var wallets, _ = response["wallets"].([]any)
 	if walletAddress == nil {
-		this.Options["wallet"] = this.SafeDict(wallets, 0)
+		this.Options.Store("wallet", this.SafeDict(wallets, 0))
 
-		optionsDict, _ := this.Options["wallet"].(map[string]any)
+		optionsDict, _ := ccxt.SafeMapGet(this.Options, "wallet").(map[string]any)
 		ch <- ccxt.AsyncResult[map[string]any]{Value: optionsDict}
 		return nil
 	}
@@ -2139,9 +2139,9 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	for i := 0; i < walletLength; i++ {
 		var w *string = this.SafeString(wallets[i], "walletAddress", "")
 		if w != nil && *w == *walletAddress {
-			this.Options["wallet"] = wallets[i]
+			this.Options.Store("wallet", wallets[i])
 
-			optionsDict0, _ := this.Options["wallet"].(map[string]any)
+			optionsDict0, _ := ccxt.SafeMapGet(this.Options, "wallet").(map[string]any)
 			ch <- ccxt.AsyncResult[map[string]any]{Value: optionsDict0}
 			return nil
 		}

@@ -147,7 +147,7 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]
 		}
 		this.ExtendExchangeOptions(defaultOptions)
 		var wsOptions map[string]any
-		wsOptions, _ = this.Options["ws"].(map[string]any)
+		wsOptions, _ = ccxt.SafeMapGet(this.Options, "ws").(map[string]any)
 		if wsOptions == nil {
 			wsOptions = map[string]any{}
 		}
@@ -164,14 +164,14 @@ func (this *Interactivebrokers) ibkrConnectBody(ch chan ccxt.AsyncResult[string]
 			"Cookie":     cookie,
 			"User-Agent": userAgent,
 		})
-		this.Options["ws"] = this.Extend(wsOptions, map[string]any{
+		this.Options.Store("ws", this.Extend(wsOptions, map[string]any{
 			"options": this.Extend(this.SafeDict(wsOptions, "options"), map[string]any{
 				"headers": headers,
 			}),
-		})
+		}))
 		// instantiate client
 		var newClient ccxt.ClientInterface = this.Client(url)
-		this.Options["ws"] = wsOptions
+		this.Options.Store("ws", wsOptions)
 		var tickleInterval *int64 = this.SafeInteger(this.Options, "tickleInterval", 240000)
 		this.Delay(tickleInterval, this.IbkrKeepAliveSessionAsync, newClient)
 	}
@@ -455,7 +455,7 @@ func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.Async
 func (this *Interactivebrokers) IbkrMarketDataRequest(marketId string, optionalArgs ...any) (string, map[string]any) {
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var options, _ = this.Options["watchTickers"].(map[string]any)
+	var options, _ = ccxt.SafeMapGet(this.Options, "watchTickers").(map[string]any)
 	var defaultFields, _ = options["fields"].([]any)
 	var fields any = this.SafeList(params, "fields", defaultFields)
 	var query map[string]any = this.Extend(map[string]any{}, this.Omit(params, "fields"))
@@ -502,7 +502,7 @@ func (this *Interactivebrokers) watchTickersBody(ch chan ccxt.AsyncResult[map[st
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbols)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbols)}
 	return nil
 }
 
@@ -542,7 +542,7 @@ func (this *Interactivebrokers) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[s
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbols)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbols)}
 	return nil
 }
 
@@ -760,9 +760,9 @@ func (this *Interactivebrokers) HandleTicker(client ccxt.ClientInterface, messag
 	var symbol string = *this.SafeString(market, "symbol", "")
 	// the updates are deltas (only the changed fields are sent), they are merged into the previous raw ticker,
 	// the bidsasks cache is the fallback in case the tickers cache was cleaned by unWatchTickers
-	var previous map[string]any = ccxt.TickerToMap(this.Tickers[symbol])
+	var previous map[string]any = ccxt.TickerToMap(this.Tickers.Get(symbol))
 	if previous == nil {
-		previous = ccxt.TickerToMap(this.Bidsasks[symbol])
+		previous = ccxt.TickerToMap(this.Bidsasks.Get(symbol))
 	}
 	var previousInfo map[string]any
 	previousInfo, _ = previous["info"].(map[string]any)
@@ -774,7 +774,7 @@ func (this *Interactivebrokers) HandleTicker(client ccxt.ClientInterface, messag
 		merged["_updated"] = this.Milliseconds()
 	}
 	var ticker map[string]any = ccxt.TickerToMap(this.ParseTicker(merged, market))
-	this.Tickers[symbol] = ccxt.TickerFromMap(ticker)
+	this.Tickers.Store(symbol, ccxt.TickerFromMap(ticker))
 	client.Resolve(ticker, "ticker::"+symbol)
 	// a delta without bid/ask fields (e.g. only the mark price 7635) does not change the best bid and ask,
 	// and nothing is emitted to watchBidsAsks until a bid or an ask has been received
@@ -795,7 +795,7 @@ func (this *Interactivebrokers) HandleTicker(client ccxt.ClientInterface, messag
 			"askVolume": this.SafeString(ticker, "askVolume"),
 			"info":      merged,
 		}, market))
-		this.Bidsasks[symbol] = ccxt.TickerFromMap(bidAsk)
+		this.Bidsasks.Store(symbol, ccxt.TickerFromMap(bidAsk))
 		client.Resolve(bidAsk, "bidask::"+symbol)
 	}
 	this.IbkrUpdateOHLCVs(client, symbol, message)
@@ -864,16 +864,16 @@ func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.O
 	// the history, it seeds the candles
 	var historyHash string = "smh::" + historyMarketId + "::" + timeframe
 	if !(client.SubscriptionHas(historyHash)) {
-		if _, ok := this.Ohlcvs[unifiedSymbol]; !ok {
-			this.Ohlcvs[unifiedSymbol] = map[string]any{}
+		if _, ok := this.Ohlcvs.Load(unifiedSymbol); !ok {
+			this.Ohlcvs.Store(unifiedSymbol, map[string]any{})
 		}
 		var ohlcvLimit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
-		if _, ok := this.Ohlcvs[unifiedSymbol][timeframe]; !ok {
-			if this.Ohlcvs[unifiedSymbol] != nil {
-				this.Ohlcvs[unifiedSymbol][timeframe] = ccxt.NewArrayCacheByTimestamp(ohlcvLimit)
+		if _, ok := this.Ohlcvs.Get(unifiedSymbol)[timeframe]; !ok {
+			if this.Ohlcvs.Get(unifiedSymbol) != nil {
+				this.Ohlcvs.Get(unifiedSymbol)[timeframe] = ccxt.NewArrayCacheByTimestamp(ohlcvLimit)
 			}
 		}
-		var options, _ = this.Options["watchOHLCV"].(map[string]any)
+		var options, _ = ccxt.SafeMapGet(this.Options, "watchOHLCV").(map[string]any)
 		var duration int64 = this.ParseTimeframe(timeframe)
 		var historyLimit int64 = 100
 		if limit != nil {
@@ -1019,7 +1019,7 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	var market map[string]any = this.SafeMarket(marketId)
 	var stored ccxt.WsArrayCache
 	if symbol != nil && timeframe != nil {
-		stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	if stored == nil {
 		return
@@ -1061,12 +1061,12 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 	}
 	var sorted []any = this.SortBy(bars, 0)
 	var ohlcvLimit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
-	if symbol != nil && timeframe != nil && this.Ohlcvs[*symbol] != nil {
-		this.Ohlcvs[*symbol][*timeframe] = ccxt.NewArrayCacheByTimestamp(ohlcvLimit)
+	if symbol != nil && timeframe != nil && this.Ohlcvs.Get(*symbol) != nil {
+		this.Ohlcvs.Get(*symbol)[*timeframe] = ccxt.NewArrayCacheByTimestamp(ohlcvLimit)
 	}
 	var cache ccxt.WsArrayCache
 	if symbol != nil && timeframe != nil {
-		cache, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+		cache, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	for i := 0; i < len(sorted); i++ {
 		cache.Append(sorted[i])
@@ -1157,7 +1157,7 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 		return
 	}
 	var ohlcvsBySymbol map[string]any
-	ohlcvsBySymbol = this.Ohlcvs[symbol]
+	ohlcvsBySymbol = this.Ohlcvs.Get(symbol)
 	if ohlcvsBySymbol == nil {
 		return
 	}
@@ -1454,7 +1454,7 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 	// the first filled ladders carry only the best bid and ask, the deeper sizes arrive a few seconds later,
 	// the top-of-book-only ladders are skipped until a deeper level arrives or skipFirstItemTimeout elapses
 	if !(emitted != nil && *emitted) {
-		var options, _ = this.Options["watchOrderBook"].(map[string]any)
+		var options, _ = ccxt.SafeMapGet(this.Options, "watchOrderBook").(map[string]any)
 		var skipFirstItem *bool = this.SafeBool(options, "skipFirstItem", true)
 		var isTopOfBookOnly bool = (bidsLength <= 1) && (asksLength <= 1)
 		if (skipFirstItem != nil && *skipFirstItem) && isTopOfBookOnly {
@@ -1479,11 +1479,11 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		"bids": bids,
 		"asks": asks,
 	}, symbol, timestamp)
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if orderbook == nil {
 		orderbook = this.OrderBook(map[string]any{})
 		if symbol != nil {
-			this.Orderbooks[*symbol] = orderbook
+			this.Orderbooks.Store(*symbol, orderbook)
 		}
 	}
 	orderbook.Reset(snapshot)
@@ -1527,7 +1527,7 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 	var messageHash string = "orders"
 	var unifiedSymbol *string = nil
 	if symbol != nil {
-		var watchOrdersOptions, _ = this.Options["watchOrders"].(map[string]any)
+		var watchOrdersOptions, _ = ccxt.SafeMapGet(this.Options, "watchOrders").(map[string]any)
 		var warnIfWithoutSymbol *bool = this.SafeBool(watchOrdersOptions, "warnIfWithoutSymbol", true)
 		if warnIfWithoutSymbol != nil && *warnIfWithoutSymbol {
 			panic(ccxt.ExchangeError(this.Id + " watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can " +
@@ -1549,7 +1549,7 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 	// the full raw orders are seeded from the rest snapshot, the updates are merged into them by orderId
 	var rawOrders map[string]any = map[string]any{}
 	if !(client.SubscriptionHas("sor")) {
-		var options, _ = this.Options["watchOrders"].(map[string]any)
+		var options, _ = ccxt.SafeMapGet(this.Options, "watchOrders").(map[string]any)
 		var fetchOrdersSnapshot *bool = this.SafeBool(options, "fetchOrdersSnapshot", true)
 		if fetchOrdersSnapshot != nil && *fetchOrdersSnapshot {
 
@@ -1775,7 +1775,7 @@ func (this *Interactivebrokers) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccx
 	var client ccxt.ClientInterface = this.Client(url)
 	// reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
 	var future *ccxt.Future = client.ReusableFuture(messageHash)
-	var options, _ = this.Options["watchMyTrades"].(map[string]any)
+	var options, _ = ccxt.SafeMapGet(this.Options, "watchMyTrades").(map[string]any)
 	var realtimeUpdatesOnly *bool = this.SafeBool(params, "realtimeUpdatesOnly", this.SafeBool(options, "realtimeUpdatesOnly", true))
 	// the server handles realtimeUpdatesOnly=true unreliably, sometimes it replays the executions of the last days anyway,
 	// sometimes it sends no executions at all (not even the new ones), so the stream is always requested with
@@ -1895,7 +1895,7 @@ func (this *Interactivebrokers) HandleMyTrades(client ccxt.ClientInterface, mess
 	}
 	// the same execution can be sent several times, first without the commission, then with it, then again unchanged,
 	// an execution identical to the cached one with the same id is not emitted again
-	var options, _ = this.Options["watchMyTrades"].(map[string]any)
+	var options, _ = ccxt.SafeMapGet(this.Options, "watchMyTrades").(map[string]any)
 	var skipDuplicates *bool = this.SafeBool(options, "skipDuplicates", true)
 	var symbols map[string]any = map[string]any{}
 	for i := 0; i < len(args); i++ {
@@ -1990,7 +1990,7 @@ func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.B
 	var messageHash string = "balance"
 	var subscribeHash string = "sld::" + accountId
 	if !(client.SubscriptionHas(subscribeHash)) {
-		var options, _ = this.Options["watchBalance"].(map[string]any)
+		var options, _ = ccxt.SafeMapGet(this.Options, "watchBalance").(map[string]any)
 		var fetchBalanceSnapshot *bool = this.SafeBool(options, "fetchBalanceSnapshot", true)
 		if fetchBalanceSnapshot != nil && *fetchBalanceSnapshot {
 			var snapshotRequest map[string]any = map[string]any{
@@ -2004,7 +2004,7 @@ func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.B
 			var snapshot map[string]any = ccxt.StructResultMap(r2.Value, ccxt.BalancesToMap)
 			// typed copy: the statically typed ports keep this.balance as a dictionary
 			var emptyBalance map[string]any = map[string]any{}
-			this.Balance = this.Extend(emptyBalance, snapshot)
+			ccxt.SafeMapReplace(this.Balance, this.Extend(emptyBalance, snapshot))
 		}
 	}
 	// reusableFuture (), not watch () - the connection is already open (ibkrConnect), and go's watch () yields a channel
@@ -2060,7 +2060,7 @@ func (this *Interactivebrokers) unWatchBalanceBody(ch chan ccxt.AsyncResult[bool
 	}
 	var url string = r.Value
 	var client ccxt.ClientInterface = this.Client(url)
-	this.Balance = map[string]any{}
+	ccxt.SafeMapReplace(this.Balance, map[string]any{})
 	var emptyArgs string = "{}" // a separate literal, the php transpiler turns '+{}' into '+array()'
 	ledgerHashStr := "sld::" + accountId
 	var ledgerHash *string = &ledgerHashStr
@@ -2101,7 +2101,7 @@ func (this *Interactivebrokers) HandleBalance(client ccxt.ClientInterface, messa
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any
 		if code != nil {
-			account, _ = this.Balance[*code].(map[string]any)
+			account, _ = ccxt.SafeMapGet(this.Balance, *code).(map[string]any)
 		}
 		if account == nil {
 			account = this.Account()
@@ -2109,26 +2109,26 @@ func (this *Interactivebrokers) HandleBalance(client ccxt.ClientInterface, messa
 		account["total"] = *cash
 		account["free"] = nil // recomputed from total - used
 		if code != nil {
-			this.Balance[*code] = account
+			this.Balance.Store(*code, account)
 		}
 		changed = true
 	}
-	if _, ok := this.Balance["info"]; !changed && ok {
+	if _, ok := this.Balance.Load("info"); !changed && ok {
 		return
 	}
-	this.Balance["info"] = message
+	this.Balance.Store("info", message)
 	if timestamp != nil {
-		this.Balance["timestamp"] = *timestamp
+		this.Balance.Store("timestamp", *timestamp)
 	} else {
-		this.Balance["timestamp"] = nil
+		this.Balance.Store("timestamp", nil)
 	}
 	if ptrValue := this.Iso8601(timestamp); ptrValue != nil {
-		this.Balance["datetime"] = *ptrValue
+		this.Balance.Store("datetime", *ptrValue)
 	} else {
-		this.Balance["datetime"] = nil
+		this.Balance.Store("datetime", nil)
 	}
-	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
-	client.Resolve(this.Balance, "balance")
+	ccxt.SafeMapReplace(this.Balance, this.SafeBalance(ccxt.SafeMapToMap(this.Balance)))
+	client.Resolve(ccxt.SafeMapToMap(this.Balance), "balance")
 }
 func (this *Interactivebrokers) HandleSessionStatus(client ccxt.ClientInterface, message map[string]any) {
 	//

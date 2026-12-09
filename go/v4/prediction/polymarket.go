@@ -1336,8 +1336,8 @@ func (this *Polymarket) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 		}
 		var rawMarketsLength int = len(rawMarkets)
 		if rawMarketsLength > 0 {
-			if this.Markets == nil {
-				this.Markets = map[string]any{}
+			if ccxt.SafeMapIsNil(this.Markets) {
+				ccxt.SafeMapReplace(this.Markets, map[string]any{})
 			}
 			var ccxtMarkets []any = this.ParseEventToMarkets(map[string]any{
 				"markets": rawMarkets,
@@ -1398,8 +1398,8 @@ func (this *Polymarket) fetchOutcomesBody(ch chan ccxt.AsyncResult[map[string]cc
 	}
 	var tokenIdsLength int = len(tokenIds)
 	if tokenIdsLength > 0 {
-		if this.Markets == nil {
-			this.Markets = map[string]any{}
+		if ccxt.SafeMapIsNil(this.Markets) {
+			ccxt.SafeMapReplace(this.Markets, map[string]any{})
 		}
 		// token ids are ~78 chars each, so cap the batch to keep the URL under common limits
 		var chunkSize *int64 = this.SafeInteger(this.Options, "fetchOutcomesBatchSize", 50)
@@ -4677,8 +4677,8 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if this.Events == nil {
 		this.Events = map[string]any{}
 	}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var result []any = []any{}
 	for rei := 0; rei < len(rawEvents); rei++ {
@@ -5378,9 +5378,9 @@ func (this *Polymarket) SetApiCredentials(response any) map[string]any {
 	}
 	// cache in options rather than the typed apiKey/secret/password fields so the
 	// assignment is valid in the struct-based languages (C#/Go/Java)
-	this.Options["l2ApiKey"] = creds["apiKey"]
-	this.Options["l2Secret"] = creds["secret"]
-	this.Options["l2Passphrase"] = creds["passphrase"]
+	this.Options.Store("l2ApiKey", creds["apiKey"])
+	this.Options.Store("l2Secret", creds["secret"])
+	this.Options.Store("l2Passphrase", creds["passphrase"])
 	return creds
 }
 
@@ -5485,11 +5485,11 @@ func (this *Polymarket) HandleOrderBookSnapshot(client ccxt.ClientInterface, eve
 	if outcome == nil {
 		return
 	}
-	if !(this.Orderbooks[*outcome] != nil) {
+	if !(this.Orderbooks.Get(*outcome) != nil) {
 		var seededBook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
-		this.Orderbooks[*outcome] = seededBook
+		this.Orderbooks.Store(*outcome, seededBook)
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcome]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcome)
 	var timestamp *int64 = this.ParsePolyTimestamp(this.SafeString(event, "timestamp"))
 	var rawBids, _ = event["bids"].([]any)
 	var rawAsks, _ = event["asks"].([]any)
@@ -5524,10 +5524,10 @@ func (this *Polymarket) HandleOrderBookDelta(client ccxt.ClientInterface, event 
 		var change, _ = changes[i].(map[string]any)
 		var tokenId *string = this.SafeString(change, "asset_id")
 		var outcome *string = this.TokenIdToSymbol(tokenId)
-		if (outcome == nil) || !(outcome != nil && this.Orderbooks[*outcome] != nil) {
+		if (outcome == nil) || !(outcome != nil && this.Orderbooks.Get(*outcome) != nil) {
 			continue
 		}
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcome]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcome)
 		var price *float64 = this.SafeNumber(change, "price")
 		var size *float64 = this.SafeNumber(change, "size")
 		var isBuy bool = (this.SafeStringUpper(change, "side", "") != nil && *this.SafeStringUpper(change, "side", "") == "BUY")
@@ -5553,7 +5553,7 @@ func (this *Polymarket) HandleOrderBookDelta(client ccxt.ClientInterface, event 
 	}
 	for k := 0; k < len(updatedSymbols); k++ {
 		var outcome string = updatedSymbols[k]
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[outcome]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(outcome)
 		client.Resolve(orderbook, "orderbook::"+outcome)
 		client.Resolve(orderbook, "ticker::"+outcome)
 	}
@@ -5586,14 +5586,14 @@ func (this *Polymarket) HandleTrade(client ccxt.ClientInterface, event map[strin
 		"cost":         nil,
 		"fee":          nil,
 	}, market)
-	if this.Trades == nil {
-		this.Trades = map[string]ccxt.WsArrayCache{}
+	if this.Trades.IsNil() {
+		this.Trades.Replace(map[string]ccxt.WsArrayCache{})
 	}
-	var stored ccxt.WsArrayCache = this.Trades[*outcome]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*outcome)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[*outcome] = stored
+		this.Trades.Store(*outcome, stored)
 	}
 	stored.Append(trade)
 	client.Resolve(stored, "trades::"+*outcome)
@@ -5731,10 +5731,10 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		"assets_ids": []any{tokenId},
 		"type":       "market",
 	}
-	if !(this.Orderbooks[*outcomeValue] != nil) {
+	if !(this.Orderbooks.Get(*outcomeValue) != nil) {
 		var seededBook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
 		if outcomeValue != nil {
-			this.Orderbooks[*outcomeValue] = seededBook
+			this.Orderbooks.Store(*outcomeValue, seededBook)
 		}
 	}
 	var url any = this.UrlsApi["ws"]
@@ -5744,7 +5744,7 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		panic(r1.Err)
 	}
 	// the watch resolves with the book cached under this outcome
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcomeValue]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcomeValue)
 	var bids ccxt.IOrderBookSide = orderbook.GetBids()
 	var asks ccxt.IOrderBookSide = orderbook.GetAsks()
 	var bestBid *float64 = nil
@@ -6012,7 +6012,7 @@ func (this *Polymarket) TokenIdToSymbol(tokenId *string) *string {
 	}
 	// safe dict/string access: a bare marketsById[tokenId] / market['market'] is undefined in JS
 	// but raises KeyError in Python when the token isn't a market id (the ws trade path hits this)
-	var market, _ = this.Markets_by_id[*tokenId].(map[string]any)
+	var market, _ = ccxt.SafeMapGet(this.Markets_by_id, *tokenId).(map[string]any)
 	return this.SafeString2(market, "market", "symbol")
 }
 func (this *Polymarket) ParsePolyTimestamp(raw *string) *int64 {

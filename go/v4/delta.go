@@ -533,9 +533,9 @@ func (this *Delta) SafeMarket(optionalArgs ...any) map[string]any {
 	var isOption bool = (marketId != nil) && ((strings.HasSuffix(*marketId, "-C")) || (strings.HasSuffix(*marketId, "-P")) || (strings.HasPrefix(*marketId, "C-")) || (strings.HasPrefix(*marketId, "P-")))
 	var marketIdKnown bool
 	if marketId != nil {
-		_, marketIdKnown = this.Markets_by_id[*marketId]
+		_, marketIdKnown = this.Markets_by_id.Load(*marketId)
 	}
-	if (marketId != nil) && isOption && ((this.Markets_by_id == nil) || !marketIdKnown) {
+	if (marketId != nil) && isOption && ((SafeMapIsNil(this.Markets_by_id)) || !marketIdKnown) {
 		// handle expired option contracts
 		return this.CreateExpiredOptionMarket(*marketId)
 	}
@@ -819,13 +819,13 @@ func (this *Delta) loadMarketsBody(ch chan AsyncResult[map[string]any], reload b
 		panic(r.Err)
 	}
 	var markets map[string]any = r.Value
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	if (currenciesByNumericId == nil) || reload {
-		this.Options["currenciesByNumericId"] = this.IndexByStringifiedNumericId(this.Currencies)
+		this.Options.Store("currenciesByNumericId", this.IndexByStringifiedNumericId(SafeMapView(this.Currencies)))
 	}
-	var marketsByNumericId, _ = this.Options["marketsByNumericId"].(map[string]any)
+	var marketsByNumericId, _ = SafeMapGet(this.Options, "marketsByNumericId").(map[string]any)
 	if (marketsByNumericId == nil) || reload {
-		this.Options["marketsByNumericId"] = this.IndexByStringifiedNumericId(this.Markets)
+		this.Options.Store("marketsByNumericId", this.IndexByStringifiedNumericId(SafeMapView(this.Markets)))
 	}
 
 	ch <- AsyncResult[map[string]any]{Value: markets}
@@ -2083,7 +2083,7 @@ func (this *Delta) ParseBalance(response map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	for i := 0; i < len(balances); i++ {
 		var balance, _ = balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "asset_id")
@@ -2435,7 +2435,7 @@ func (this *Delta) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 		}
 	}
 	var marketId *string = this.SafeString(order, "product_id")
-	var marketsByNumericId, _ = this.Options["marketsByNumericId"].(map[string]any)
+	var marketsByNumericId, _ = SafeMapGet(this.Options, "marketsByNumericId").(map[string]any)
 	var marketValue map[string]any
 	if marketId != nil {
 		marketValue, _ = marketsByNumericId[*marketId].(map[string]any)
@@ -3290,7 +3290,7 @@ func (this *Delta) ParseLedgerEntry(item map[string]any, optionalArgs ...any) Le
 	}
 	typeVar = this.ParseLedgerEntryType(typeVar)
 	var currencyId *string = this.SafeString(item, "asset_id")
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	var currencyValue any = this.SafeValue(currenciesByNumericId, currencyId, currency)
 	var code *string = this.SafeString(currencyValue, "code")
 	var amount *string = this.SafeString(item, "amount")

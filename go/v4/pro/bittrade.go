@@ -76,7 +76,7 @@ func (this *Bittrade) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -150,7 +150,7 @@ func (this *Bittrade) HandleTicker(client ccxt.ClientInterface, message map[stri
 	ticker["datetime"] = this.Iso8601(timestamp)
 	var symbol *string = this.SafeString(ticker, "symbol")
 	if symbol != nil {
-		this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
+		this.Tickers.Store(*symbol, ccxt.TickerFromMap(ticker))
 	}
 	client.Resolve(ticker, ch)
 	return message
@@ -180,7 +180,7 @@ func (this *Bittrade) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -259,11 +259,11 @@ func (this *Bittrade) HandleTrades(client ccxt.ClientInterface, message map[stri
 	var marketId *string = this.SafeString(parts, 1)
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
-	var tradesCache ccxt.WsArrayCache = this.Trades[symbol]
+	var tradesCache ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if tradesCache == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		tradesCache = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = tradesCache
+		this.Trades.Store(symbol, tradesCache)
 	}
 	for i := 0; i < len(data); i++ {
 		var trade map[string]any = ccxt.TradeToMap(this.ParseTrade(this.SafeDict(data, i, map[string]any{}), market))
@@ -300,7 +300,7 @@ func (this *Bittrade) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -376,18 +376,18 @@ func (this *Bittrade) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var interval *string = this.SafeString(parts, 3)
 	var timeframe *string = this.FindTimeframe(interval)
-	if this.Ohlcvs[symbol] == nil {
-		this.Ohlcvs[symbol] = map[string]any{}
+	if this.Ohlcvs.Get(symbol) == nil {
+		this.Ohlcvs.Store(symbol, map[string]any{})
 	}
 	var stored ccxt.WsArrayCache
 	if timeframe != nil {
-		stored, _ = this.Ohlcvs[symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored = ccxt.NewArrayCacheByTimestamp(limit)
-		if timeframe != nil && this.Ohlcvs[symbol] != nil {
-			this.Ohlcvs[symbol][*timeframe] = stored
+		if timeframe != nil && this.Ohlcvs.Get(symbol) != nil {
+			this.Ohlcvs.Get(symbol)[*timeframe] = stored
 		}
 	}
 	var tick, _ = message["tick"].(map[string]any)
@@ -420,7 +420,7 @@ func (this *Bittrade) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	if (limit != nil) && (limit == nil || *limit != 150) {
 		panic(ccxt.ExchangeError(this.Id + " watchOrderBook accepts limit = 150 only"))
 	}
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -492,7 +492,7 @@ func (this *Bittrade) HandleOrderBookSnapshot(client ccxt.ClientInterface, messa
 	var symbol *string = this.SafeString(subscription, "symbol")
 	var messageHash *string = this.SafeString(subscription, "messageHash")
 	var timestamp *int64 = this.SafeInteger(message, "ts")
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if orderbook == nil {
 		// the book was removed (unwatch/cleanCache) before the snapshot arrived
 		return
@@ -513,7 +513,7 @@ func (this *Bittrade) HandleOrderBookSnapshot(client ccxt.ClientInterface, messa
 		this.HandleOrderBookMessage(client, messageItem, orderbook)
 	}
 	if symbol != nil {
-		this.Orderbooks[*symbol] = orderbook
+		this.Orderbooks.Store(*symbol, orderbook)
 	}
 	client.Resolve(orderbook, messageHash)
 }
@@ -675,7 +675,7 @@ func (this *Bittrade) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	var parts []string = strings.Split(*ch, ".")
 	var marketId *string = this.SafeString(parts, 1)
 	var symbol *string = this.SafeSymbol(marketId)
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if orderbook == nil {
 		// no active subscription holds a book for this symbol, drop the delta
 		return
@@ -693,11 +693,11 @@ func (this *Bittrade) HandleOrderBookSubscription(client ccxt.ClientInterface, m
 		return
 	}
 	var limit *int64 = this.SafeInteger(subscription, "limit")
-	if !(this.Orderbooks[*symbol] != nil) {
-		this.Orderbooks[*symbol] = this.OrderBook(map[string]any{}, limit)
+	if !(this.Orderbooks.Get(*symbol) != nil) {
+		this.Orderbooks.Store(*symbol, this.OrderBook(map[string]any{}, limit))
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
-	orderbook.Fields().Nonce = nil
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
+	orderbook.ClearNonce()
 	orderbook.SetCache([]any{})
 	// watch the snapshot in a separate async call
 	this.Spawn(this.WatchOrderBookSnapshotAsync, client, message, subscription)

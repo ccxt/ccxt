@@ -761,7 +761,7 @@ func (this *Kraken) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	//     }
 	//
 	var markets, _ = assetsResponse["result"].(map[string]any)
-	var cachedCurrencies, _ = this.Options["cachedCurrencies"].(map[string]any)
+	var cachedCurrencies, _ = SafeMapGet(this.Options, "cachedCurrencies").(map[string]any)
 	var keys []string = nil
 	if markets != nil {
 		keys = make([]string, 0, len(markets))
@@ -886,7 +886,7 @@ func (this *Kraken) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 			"info":    market,
 		})
 	}
-	this.Options["marketsByAltname"] = this.IndexBy(result, "altname")
+	this.Options.Store("marketsByAltname", this.IndexBy(result, "altname"))
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
 	return nil
@@ -1144,7 +1144,7 @@ func (this *Kraken) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1250,7 +1250,7 @@ func (this *Kraken) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1384,7 +1384,7 @@ func (this *Kraken) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1455,7 +1455,7 @@ func (this *Kraken) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1529,7 +1529,7 @@ func (this *Kraken) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1695,7 +1695,7 @@ func (this *Kraken) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1770,7 +1770,7 @@ func (this *Kraken) fetchLedgerEntriesByIdsBody(ch chan AsyncResult[[]LedgerEntr
 	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2060,7 +2060,7 @@ func (this *Kraken) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2164,7 +2164,7 @@ func (this *Kraken) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2218,7 +2218,7 @@ func (this *Kraken) createMarketOrderWithCostBody(ch chan AsyncResult[Order], sy
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2258,7 +2258,7 @@ func (this *Kraken) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order],
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2309,7 +2309,7 @@ func (this *Kraken) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2377,7 +2377,7 @@ func (this *Kraken) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2458,7 +2458,7 @@ func (this *Kraken) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 	return nil
 }
 func (this *Kraken) FindMarketByAltnameOrId(id *string) map[string]any {
-	var marketsByAltname, _ = this.Options["marketsByAltname"].(map[string]any)
+	var marketsByAltname, _ = SafeMapGet(this.Options, "marketsByAltname").(map[string]any)
 	if id != nil {
 		if _, ok := marketsByAltname[*id]; ok {
 			var found map[string]any
@@ -2490,7 +2490,7 @@ func (this *Kraken) GetDelistedMarketById(id *string) map[string]any {
 		return nil
 	}
 	var delistedMarketsByIdDict map[string]any
-	delistedMarketsByIdDict, _ = this.Options["delistedMarketsById"].(map[string]any)
+	delistedMarketsByIdDict, _ = SafeMapGet(this.Options, "delistedMarketsById").(map[string]any)
 	if delistedMarketsByIdDict == nil {
 		delistedMarketsByIdDict = map[string]any{}
 	}
@@ -2531,7 +2531,7 @@ func (this *Kraken) GetDelistedMarketById(id *string) map[string]any {
 		"quoteId": quoteId,
 	}
 	delistedMarketsByIdDict[*id] = delistedMarket
-	this.Options["delistedMarketsById"] = delistedMarketsByIdDict
+	this.Options.Store("delistedMarketsById", delistedMarketsByIdDict)
 	return delistedMarket
 }
 func (this *Kraken) ParseOrderStatus(status *string) *string {
@@ -3067,7 +3067,7 @@ func (this *Kraken) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3160,7 +3160,7 @@ func (this *Kraken) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3273,7 +3273,7 @@ func (this *Kraken) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
 			}
 		}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3287,22 +3287,24 @@ func (this *Kraken) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
 	} else {
 		symbolResolved = symbol
 	}
-	var options, _ = this.Options["fetchOrderTrades"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchOrderTrades").(map[string]any)
 	var batchSize int64 = *this.SafeInteger(options, "batchSize", 20)
 	var numTradeIds int = len(tradeIds)
 	// full batches of batchSize ids, then the remainder (an empty one when the ids divide evenly)
-	var batches []any = []any{}
+	var batches []string = []string{}
 	var batch []string = []string{}
 	for i := 0; i < numTradeIds; i++ {
 		var tradeId string = *this.SafeString(tradeIds, i, "")
 		batch = append(batch, tradeId)
 		var batchLength int = len(batch)
 		if int64(batchLength) >= batchSize {
-			batches = append(batches, strings.Join(batch, ","))
+			var fullBatch string = strings.Join(batch, ",")
+			batches = append(batches, fullBatch)
 			batch = []string{}
 		}
 	}
-	batches = append(batches, strings.Join(batch, ","))
+	var lastBatch string = strings.Join(batch, ",")
+	batches = append(batches, lastBatch)
 	var result []any = []any{}
 	for j := 0; j < len(batches); j++ {
 		var request map[string]any = map[string]any{
@@ -3381,7 +3383,7 @@ func (this *Kraken) fetchOrdersByIdsBody(ch chan AsyncResult[[]Order], ids []str
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3443,7 +3445,7 @@ func (this *Kraken) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *stri
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3549,7 +3551,7 @@ func (this *Kraken) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3678,7 +3680,7 @@ func (this *Kraken) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3731,7 +3733,7 @@ func (this *Kraken) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any]
 	if timeout > 86400000 {
 		panic(BadRequest(this.Id + " cancelAllOrdersAfter timeout should be less than 86400000 milliseconds"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3794,7 +3796,7 @@ func (this *Kraken) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *st
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3914,7 +3916,7 @@ func (this *Kraken) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4024,7 +4026,7 @@ func (this *Kraken) ParseTransactionStatus(status *string) *string {
 	return this.SafeString(statuses, status, status)
 }
 func (this *Kraken) ParseNetwork(network *string) *string {
-	var withdrawMethods, _ = this.Options["withdrawMethods"].(map[string]any)
+	var withdrawMethods, _ = SafeMapGet(this.Options, "withdrawMethods").(map[string]any)
 	return this.SafeString(withdrawMethods, network, network)
 }
 func (this *Kraken) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
@@ -4187,7 +4189,7 @@ func (this *Kraken) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4316,7 +4318,7 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4333,11 +4335,11 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes324119 []any = r1.Value
-		if retRes324119 == nil {
+		var retRes324319 []any = r1.Value
+		if retRes324319 == nil {
 			ch <- AsyncResult[[]Transaction]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes324119)}
+			ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes324319)}
 		}
 		return nil
 	}
@@ -4415,11 +4417,11 @@ func (this *Kraken) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactionsByType("withdrawal", resultList, code, since, limit))}
 		return nil
 	}
-	responseDict330165, _ := response["result"].(map[string]any)
-	if responseDict330165 == nil {
-		responseDict330165 = map[string]any{}
+	responseDict330365, _ := response["result"].(map[string]any)
+	if responseDict330365 == nil {
+		responseDict330365 = map[string]any{}
 	}
-	var rawWithdrawals []any = this.AddPaginationCursorToResult(responseDict330165)
+	var rawWithdrawals []any = this.AddPaginationCursorToResult(responseDict330365)
 
 	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactionsByType("withdrawal", rawWithdrawals, code, since, limit))}
 	return nil
@@ -4490,7 +4492,7 @@ func (this *Kraken) fetchDepositMethodsBody(ch chan AsyncResult[[]map[string]any
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4562,7 +4564,7 @@ func (this *Kraken) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4579,7 +4581,7 @@ func (this *Kraken) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	if (code == "USDT") && (network != nil && *network == "TRC20") {
 		codeResolved = code + "-" + *network
 	}
-	var defaultDepositMethods, _ = this.Options["depositMethods"].(map[string]any)
+	var defaultDepositMethods, _ = SafeMapGet(this.Options, "depositMethods").(map[string]any)
 	var defaultDepositMethod *string = this.SafeString(defaultDepositMethods, codeResolved)
 	var depositMethod *string = this.SafeString(paramsOmitted, "method", defaultDepositMethod)
 	// if the user has specified an exchange-specific method in params
@@ -4758,7 +4760,7 @@ func (this *Kraken) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4941,7 +4943,7 @@ func (this *Kraken) transferBody(ch chan AsyncResult[TransferEntry], code string
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

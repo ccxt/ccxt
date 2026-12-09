@@ -56,7 +56,7 @@ func HelperTestHandleMarketTypeAndParams() {
 	//
 	// case #6, should prevail: spot (because hardcoded in base)
 	//
-	exchange.Options["defaultType"] = nil
+	exchange.Options.Store("defaultType", nil)
 	marketType6, params6 := exchange.HandleMarketTypeAndParams("fetchY", nil, map[string]any{}, nil)
 	Assert((marketType6 != nil && *marketType6 == "spot"))
 	// fake assertion to avoid unused vars

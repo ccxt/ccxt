@@ -1007,9 +1007,9 @@ func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], reloa
 		panic(r.Err)
 	}
 	var markets map[string]any = r.Value
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	if (currenciesByNumericId == nil) || reload {
-		this.Options["currenciesByNumericId"] = this.IndexBy(this.Currencies, "numericId")
+		this.Options.Store("currenciesByNumericId", this.IndexBy(SafeMapView(this.Currencies), "numericId"))
 	}
 
 	ch <- AsyncResult[map[string]any]{Value: markets}
@@ -3698,7 +3698,7 @@ func (this *Poloniex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	//     }
 	//
 	var result map[string]any = map[string]any{}
-	var symbols []string = this.Symbols
+	var symbols []string = this.Symbols.Get()
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
 		result[symbol] = map[string]any{
@@ -4126,7 +4126,7 @@ func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 func (this *Poloniex) PrepareRequestForDepositAddress(code string, optionalArgs ...any) map[string]any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if _, ok := this.Currencies[code]; !ok {
+	if _, ok := this.Currencies.Load(code); !ok {
 		panic(BadSymbol(this.Id + " fetchDepositAddress(): can not recognize " + code + " currency, you might try using unified currency-code and add provide specific \"network\" parameter, like: fetchDepositAddress(\"USDT\", { \"network\": \"TRC20\" })"))
 	}
 	var currency map[string]any = this.Currency(&code)
@@ -4211,7 +4211,7 @@ func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 		panic(r.Err)
 	}
 	var currency map[string]any = this.Currency(&code)
-	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
+	var accountsByType, _ = SafeMapGet(this.Options, "accountsByType").(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
 	var amountToPrecision *string = this.CurrencyToPrecision(&code, amount)
@@ -4396,7 +4396,7 @@ func (this *Poloniex) ParseTransfer(transfer map[string]any, optionalArgs ...any
 	var timestamp *int64 = this.SafeInteger(transfer, "createTime")
 	var fromAccountId *string = this.SafeString(transfer, "fromAccount")
 	var toAccountId *string = this.SafeString(transfer, "toAccount")
-	var accountIds, _ = this.Options["accountsById"].(map[string]any)
+	var accountIds, _ = SafeMapGet(this.Options, "accountsById").(map[string]any)
 	return TransferEntryFromMap(map[string]any{
 		"info":        transfer,
 		"id":          this.SafeString2(transfer, "id", "transferId"),

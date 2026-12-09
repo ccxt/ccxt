@@ -1548,7 +1548,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var outcomeObj map[string]any = this.Outcome(&outcome)
 	var info, _ = outcomeObj["info"].(map[string]any)
 	var networkId *string = this.SafeString(info, "networkId")
-	var chains, _ = this.Options["chains"].(map[string]any)
+	var chains, _ = ccxt.SafeMapGet(this.Options, "chains").(map[string]any)
 	var chainConfig map[string]any
 	if networkId != nil {
 		chainConfig, _ = chains[*networkId].(map[string]any)
@@ -1665,7 +1665,7 @@ func (this *Myriad) createMarketBuyOrderWithCostBody(ch chan ccxt.AsyncResult[cc
  * @returns {string} the hex signature
  */
 func (this *Myriad) SignOrderbookTypedData(types map[string]any, message map[string]any, networkId string) string {
-	var chains, _ = this.Options["chains"].(map[string]any)
+	var chains, _ = ccxt.SafeMapGet(this.Options, "chains").(map[string]any)
 	var chainConfig, _ = chains[networkId].(map[string]any)
 	var exchangeAddress *string = this.SafeString(chainConfig, "obExchangeAddress")
 	if exchangeAddress == nil {
@@ -2856,7 +2856,7 @@ func (this *Myriad) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var networkId *string = this.SafeString2(params, "network_id", "network", this.SafeString(this.Options, "defaultNetworkId", "56"))
-	var chains, _ = this.Options["chains"].(map[string]any)
+	var chains, _ = ccxt.SafeMapGet(this.Options, "chains").(map[string]any)
 	var chainConfig map[string]any
 	if networkId != nil {
 		chainConfig, _ = chains[*networkId].(map[string]any)
@@ -4284,8 +4284,8 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 			}
 		}
 	}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var seenMarketHandles map[string]any = map[string]any{}
 	var result []any = []any{}
@@ -4400,10 +4400,10 @@ func (this *Myriad) ParseEvent(rawEvent map[string]any) map[string]any {
 func (this *Myriad) RequestId(url *string) int64 {
 	var existing bool = this.SafeValue(this.Options, "requestId") != nil
 	if !existing {
-		this.Options["requestId"] = this.CreateSafeDictionary()
+		this.Options.Store("requestId", this.CreateSafeDictionary())
 	}
 	var options map[string]any
-	options, _ = this.Options["requestId"].(map[string]any)
+	options, _ = ccxt.SafeMapGet(this.Options, "requestId").(map[string]any)
 	if options == nil {
 		options = map[string]any{}
 	}
@@ -4411,7 +4411,7 @@ func (this *Myriad) RequestId(url *string) int64 {
 	var newValue int64 = previousValue + 1
 	if url != nil {
 		options[*url] = newValue
-		this.Options["requestId"] = options
+		this.Options.Store("requestId", options)
 	}
 	return newValue
 }
@@ -4443,7 +4443,7 @@ func (this *Myriad) connectCentrifugoBody(ch chan ccxt.AsyncResult[bool], url *s
 	// clears client.(*ccxt.WSClient).Subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
 	var client ccxt.ClientInterface = this.Client(url)
 	if !(client.SubscriptionHas("connect")) {
-		this.Options["wsConnected"] = false
+		this.Options.Store("wsConnected", false)
 		var requestId int64 = this.RequestId(url)
 		// give the anonymous connect a name so the params object is non-empty (PHP serialises an
 		// empty array as a JSON array, which Centrifugo rejects)
@@ -4580,7 +4580,7 @@ func (this *Myriad) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[s
 	var connectReply, _ = msg["connect"].(map[string]any)
 	if connectReply != nil {
 		// connect acknowledged — unblock connectCentrifugo so channel subscribes can be sent
-		this.Options["wsConnected"] = true
+		this.Options.Store("wsConnected", true)
 		client.Resolve(true, "centrifugoConnected")
 		return
 	}
@@ -4682,7 +4682,7 @@ func (this *Myriad) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	var future any = this.Watch(url, messageHash, subscribeMsg, channel)
 	if isNewSubscription {
 		// return the freshly-seeded book immediately instead of blocking until the next delta
-		client.Resolve(this.Orderbooks[*sym], messageHash)
+		client.Resolve(this.Orderbooks.Get(*sym), messageHash)
 	}
 
 	r3 := <-future.(*ccxt.Future).Await()
@@ -4714,7 +4714,7 @@ func (this *Myriad) seedOrderBookBody(ch chan ccxt.AsyncResult[bool], outcome st
 	var orderbook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
 	orderbook.Reset(snapshot)
 	if sym != nil {
-		this.Orderbooks[*sym] = orderbook
+		this.Orderbooks.Store(*sym, orderbook)
 	}
 	return nil
 }
@@ -4732,10 +4732,10 @@ func (this *Myriad) HandleOrderBook(client ccxt.ClientInterface, data map[string
 		if sym == nil {
 			continue
 		}
-		if this.Orderbooks[*sym] == nil {
+		if this.Orderbooks.Get(*sym) == nil {
 			continue
 		}
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*sym]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*sym)
 		var price *float64 = this.FromWei(this.SafeString(change, "price"))
 		var amount *float64 = this.FromWei(this.SafeString(change, "amount"))
 		var sideStr *string = this.SafeString(change, "side")
@@ -4760,7 +4760,7 @@ func (this *Myriad) HandleOrderBook(client ccxt.ClientInterface, data map[string
 	var updatedLength int = len(updatedSymbols)
 	for k := 0; k < updatedLength; k++ {
 		var sym string = updatedSymbols[k]
-		client.Resolve(this.Orderbooks[sym], "orderbook::"+sym)
+		client.Resolve(this.Orderbooks.Get(sym), "orderbook::"+sym)
 	}
 }
 
@@ -4921,14 +4921,14 @@ func (this *Myriad) HandleTrades(client ccxt.ClientInterface, data map[string]an
 			"currency": this.SafeString(market, "quote"),
 		},
 	}, market)
-	if this.Trades == nil {
-		this.Trades = map[string]ccxt.WsArrayCache{}
+	if this.Trades.IsNil() {
+		this.Trades.Replace(map[string]ccxt.WsArrayCache{})
 	}
-	if this.Trades[*sym] == nil {
+	if this.Trades.Get(*sym) == nil {
 		var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-		this.Trades[*sym] = ccxt.NewArrayCache(tradesLimit)
+		this.Trades.Store(*sym, ccxt.NewArrayCache(tradesLimit))
 	}
-	var stored ccxt.WsArrayCache = this.Trades[*sym]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*sym)
 	stored.Append(trade)
 	client.Resolve(stored, "trades::"+*sym)
 	// also surface the wallet's own fills (taker or maker leg) with their real execution prices
@@ -5176,7 +5176,7 @@ func (this *Myriad) HandleTicker(client ccxt.ClientInterface, data map[string]an
 	var outcomes []map[string]any = this.SafeListMapsTyped(data, "outcomes")
 	var outcomesLength int = len(outcomes)
 	var cachedTickers map[string]any
-	cachedTickers, _ = this.Options["wsTickers"].(map[string]any)
+	cachedTickers, _ = ccxt.SafeMapGet(this.Options, "wsTickers").(map[string]any)
 	if cachedTickers == nil {
 		cachedTickers = map[string]any{}
 	}
@@ -5218,7 +5218,7 @@ func (this *Myriad) HandleTicker(client ccxt.ClientInterface, data map[string]an
 		cachedTickers[*sym] = ticker
 		client.Resolve(ticker, "ticker::"+*sym)
 	}
-	this.Options["wsTickers"] = cachedTickers
+	this.Options.Store("wsTickers", cachedTickers)
 	client.Resolve(cachedTickers, "tickers")
 }
 
@@ -5444,7 +5444,7 @@ func (this *Myriad) seedPositionBalancesBody(ch chan ccxt.AsyncResult[bool], tra
 			}
 		}
 	}
-	this.Options["positionBalances"] = balances
+	this.Options.Store("positionBalances", balances)
 	return nil
 }
 func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]any) {
@@ -5483,7 +5483,7 @@ func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]
 		posIdStr := *networkId + ":" + *marketId + "/" + *outcomeId
 		posId = &posIdStr
 		var balances map[string]any
-		balances, _ = this.Options["positionBalances"].(map[string]any)
+		balances, _ = ccxt.SafeMapGet(this.Options, "positionBalances").(map[string]any)
 		if balances == nil {
 			balances = map[string]any{}
 		}
@@ -5496,7 +5496,7 @@ func (this *Myriad) HandlePosition(client ccxt.ClientInterface, data map[string]
 				balances[*posId] = nil
 			}
 		}
-		this.Options["positionBalances"] = balances
+		this.Options.Store("positionBalances", balances)
 		contracts = this.ParseNumber(updated)
 	}
 	var parsed map[string]any = this.SafePredictionPosition(map[string]any{

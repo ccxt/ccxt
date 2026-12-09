@@ -415,8 +415,8 @@ func (this *Predictfun) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	}
 	var slug *string = this.SafeString2(paramsValue, "slug", "eventId")
 	var rest map[string]any = this.OmitDict(paramsValue, []any{"status", "limit", "sort", "eventId", "slug", "tags", "marketVariant"})
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var rawTopics []any = []any{}
 	if slug != nil {
@@ -2027,13 +2027,13 @@ func (this *Predictfun) SetSandboxMode(enable bool) {
 	this.BaseExchange.SetSandboxMode(enable)
 	// the testnet is a different chain, so the EIP-712 chainId and every verifying contract
 	// change with it - and the venue serves the testnet without an api key
-	this.Options["sandboxMode"] = enable
-	this.Options["chainId"] = func() int {
+	this.Options.Store("sandboxMode", enable)
+	this.Options.Store("chainId", func() int {
 		if enable {
 			return 97
 		}
 		return 56
-	}()
+	}())
 	this.RequiredCredentials["apiKey"] = !enable
 	if wasSandbox == nil || *wasSandbox != enable {
 		// a token minted for one host is not valid on the other, so the live one is set aside
@@ -2041,30 +2041,30 @@ func (this *Predictfun) SetSandboxMode(enable bool) {
 		// costs no re-authentication. the sandbox token is not kept: it dies with the switch
 		if enable {
 			if accessed := this.SafeString(this.Options, "jwtToken"); accessed != nil {
-				this.Options["backupJwtToken"] = *accessed
+				this.Options.Store("backupJwtToken", *accessed)
 			} else {
-				this.Options["backupJwtToken"] = nil
+				this.Options.Store("backupJwtToken", nil)
 			}
 			if accessed := this.SafeInteger(this.Options, "jwtTokenExpiresAt", 0); accessed != nil {
-				this.Options["backupJwtTokenExpiresAt"] = *accessed
+				this.Options.Store("backupJwtTokenExpiresAt", *accessed)
 			} else {
-				this.Options["backupJwtTokenExpiresAt"] = nil
+				this.Options.Store("backupJwtTokenExpiresAt", nil)
 			}
-			this.Options["jwtToken"] = nil
-			this.Options["jwtTokenExpiresAt"] = 0
+			this.Options.Store("jwtToken", nil)
+			this.Options.Store("jwtTokenExpiresAt", 0)
 		} else {
 			if accessed := this.SafeString(this.Options, "backupJwtToken"); accessed != nil {
-				this.Options["jwtToken"] = *accessed
+				this.Options.Store("jwtToken", *accessed)
 			} else {
-				this.Options["jwtToken"] = nil
+				this.Options.Store("jwtToken", nil)
 			}
 			if accessed := this.SafeInteger(this.Options, "backupJwtTokenExpiresAt", 0); accessed != nil {
-				this.Options["jwtTokenExpiresAt"] = *accessed
+				this.Options.Store("jwtTokenExpiresAt", *accessed)
 			} else {
-				this.Options["jwtTokenExpiresAt"] = nil
+				this.Options.Store("jwtTokenExpiresAt", nil)
 			}
-			this.Options["backupJwtToken"] = nil
-			this.Options["backupJwtTokenExpiresAt"] = 0
+			this.Options.Store("backupJwtToken", nil)
+			this.Options.Store("backupJwtTokenExpiresAt", 0)
 		}
 	}
 }
@@ -2177,14 +2177,14 @@ func (this *Predictfun) authenticateBody(ch chan ccxt.AsyncResult[*string], opti
 		panic(ccxt.AuthenticationError(this.Id + " authenticate() did not return a token"))
 	}
 	if token != nil {
-		this.Options["jwtToken"] = *token
+		this.Options.Store("jwtToken", *token)
 	} else {
-		this.Options["jwtToken"] = nil
+		this.Options.Store("jwtToken", nil)
 	}
 	// measured from before the round trip, so the cached window closes a little early rather
 	// than a little late
 	var tokenExpiresIn int64 = *this.SafeInteger(this.Options, "tokenExpiresIn", 86400000)
-	this.Options["jwtTokenExpiresAt"] = now + tokenExpiresIn
+	this.Options.Store("jwtTokenExpiresAt", now+tokenExpiresIn)
 
 	ch <- ccxt.AsyncResult[*string]{Value: token}
 	return nil
@@ -2377,7 +2377,7 @@ func (this *Predictfun) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var marketSymbol *string = this.SafeString(outcomeObj, "market")
 	var marketObj map[string]any
 	if marketSymbol != nil {
-		marketObj, _ = this.Markets[*marketSymbol].(map[string]any)
+		marketObj, _ = ccxt.SafeMapGet(this.Markets, *marketSymbol).(map[string]any)
 	}
 	var marketRow, _ = marketObj["info"].(map[string]any)
 	var marketFeeRateBps *string = this.SafeString(marketRow, "feeRateBps", "200") // should be at least 200
@@ -3349,8 +3349,8 @@ func (this *Predictfun) HandleErrors(code int64, reason string, url string, meth
 	// means the credential itself was refused. drop the cached JWT, otherwise a token revoked
 	// or aged out before its window closes is replayed for the life of the process
 	if code == 401 {
-		this.Options["jwtToken"] = nil
-		this.Options["jwtTokenExpiresAt"] = 0
+		this.Options.Store("jwtToken", nil)
+		this.Options.Store("jwtTokenExpiresAt", 0)
 	}
 	var error *string = this.SafeString(response, "error")
 	this.ThrowExactlyMatchedException(this.ExceptionsExact, error, feedback)
@@ -3373,7 +3373,7 @@ func (this *Predictfun) HandleErrors(code int64, reason string, url string, meth
  */
 func (this *Predictfun) ExchangeAddress(isNegRisk bool, isYieldBearing bool) *string {
 	var chainIdValue *int64 = this.SafeInteger(this.Options, "chainId", 56)
-	var exchanges, _ = this.Options["exchanges"].(map[string]any)
+	var exchanges, _ = ccxt.SafeMapGet(this.Options, "exchanges").(map[string]any)
 	var byChain map[string]any
 	if k := this.NumberToString(chainIdValue); k != nil {
 		byChain, _ = exchanges[*k].(map[string]any)
@@ -3400,7 +3400,7 @@ func (this *Predictfun) ExchangeAddress(isNegRisk bool, isYieldBearing bool) *st
  */
 func (this *Predictfun) ConditionalTokensAddress(isNegRisk bool, isYieldBearing bool) *string {
 	var chainIdValue *int64 = this.SafeInteger(this.Options, "chainId", 56)
-	var tokens, _ = this.Options["conditionalTokens"].(map[string]any)
+	var tokens, _ = ccxt.SafeMapGet(this.Options, "conditionalTokens").(map[string]any)
 	var byChain map[string]any
 	if k := this.NumberToString(chainIdValue); k != nil {
 		byChain, _ = tokens[*k].(map[string]any)
@@ -3426,7 +3426,7 @@ func (this *Predictfun) ConditionalTokensAddress(isNegRisk bool, isYieldBearing 
  */
 func (this *Predictfun) AdapterAddress(isYieldBearing bool) *string {
 	var chainIdValue *int64 = this.SafeInteger(this.Options, "chainId", 56)
-	var adapters, _ = this.Options["adapters"].(map[string]any)
+	var adapters, _ = ccxt.SafeMapGet(this.Options, "adapters").(map[string]any)
 	var byChain map[string]any
 	if k := this.NumberToString(chainIdValue); k != nil {
 		byChain, _ = adapters[*k].(map[string]any)
@@ -3505,7 +3505,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 	var side string = *this.SafeStringLower(params, "side", "buy")
 	var chainId *int64 = this.SafeInteger(this.Options, "chainId", 56)
 	var chainKey *string = this.NumberToString(chainId)
-	var rpcUrls, _ = this.Options["rpcUrls"].(map[string]any)
+	var rpcUrls, _ = ccxt.SafeMapGet(this.Options, "rpcUrls").(map[string]any)
 	var rpcUrl *string = this.SafeString(params, "rpcUrl", this.SafeString(rpcUrls, chainKey))
 	var owner *string = this.SafeString(params, "owner", this.WalletAddress)
 	if owner == nil {
@@ -3527,7 +3527,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 		var marketSymbol *string = this.SafeString(outcomeObj, "market")
 		var marketObj map[string]any
 		if marketSymbol != nil {
-			marketObj, _ = this.Markets[*marketSymbol].(map[string]any)
+			marketObj, _ = ccxt.SafeMapGet(this.Markets, *marketSymbol).(map[string]any)
 		}
 		var marketRow, _ = marketObj["info"].(map[string]any)
 		isNegRisk = (this.SafeBool(marketRow, "isNegRisk", false) != nil && *this.SafeBool(marketRow, "isNegRisk", false) == true)
@@ -3587,7 +3587,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 		ch <- ccxt.AsyncResult[any]{Value: receipts}
 		return nil
 	}
-	var collaterals, _ = this.Options["collateral"].(map[string]any)
+	var collaterals, _ = ccxt.SafeMapGet(this.Options, "collateral").(map[string]any)
 	var token *string = this.SafeString(params, "token", this.SafeString(collaterals, chainKey))
 	var spender *string = this.SafeString(params, "spender")
 	if spender == nil {
@@ -4443,10 +4443,10 @@ func (this *Predictfun) HandleOrderBook(client ccxt.ClientInterface, message map
 		var isYesOutcome bool = (this.SafeInteger(outcomeInfo, "indexSet") != nil && *this.SafeInteger(outcomeInfo, "indexSet") == 1)
 		var outcomeHandle *string = this.SafeString(outcomeObj, "outcome")
 		if outcomeHandle != nil {
-			if !(outcomeHandle != nil && this.Orderbooks[*outcomeHandle] != nil) {
-				this.Orderbooks[*outcomeHandle] = this.OrderBook(map[string]any{})
+			if !(outcomeHandle != nil && this.Orderbooks.Get(*outcomeHandle) != nil) {
+				this.Orderbooks.Store(*outcomeHandle, this.OrderBook(map[string]any{}))
 			}
-			var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcomeHandle]
+			var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcomeHandle)
 			var bids []any = yesBids
 			var asks []any = yesAsks
 			if !isYesOutcome {

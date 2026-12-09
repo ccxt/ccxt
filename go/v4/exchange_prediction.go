@@ -114,7 +114,7 @@ func (this *PredictionExchange) RequireEventQuery(optionalArgs ...any) any {
 	if (query != nil) || (queriesLength > 0) || (tagsLength > 0) || (eventId != nil) || (slug != nil) {
 		return nil
 	}
-	var extraScopeParams, _ = this.Options["eventScopeParams"].([]any)
+	var extraScopeParams, _ = SafeMapGet(this.Options, "eventScopeParams").([]any)
 	var extraScopeParamsLength int = len(extraScopeParams)
 	var extraNames string = ""
 	for i := 0; i < extraScopeParamsLength; i++ {
@@ -801,18 +801,18 @@ func (this *PredictionExchange) PopulateOutcomes() {
 	// eventId/slug-only fetchEvents path)
 	this.Outcomes = map[string]any{}
 	this.Outcomes_by_id = map[string]any{}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 		return
 	}
 	var marketKeys []string = nil
-	if this.Markets != nil {
-		marketKeys = make([]string, 0, len(this.Markets))
-		for objectKey := range this.Markets {
+	if !SafeMapIsNil(this.Markets) {
+		marketKeys = make([]string, 0, SafeMapLen(this.Markets))
+		for objectKey := range SafeMapView(this.Markets) {
 			marketKeys = append(marketKeys, objectKey)
 		}
 	}
 	for i := 0; i < len(marketKeys); i++ {
-		this.IndexMarketOutcomes(this.Markets[marketKeys[i]])
+		this.IndexMarketOutcomes(SafeMapGet(this.Markets, marketKeys[i]))
 	}
 }
 func (this *PredictionExchange) IndexEventOutcomes(event any) {
@@ -821,8 +821,8 @@ func (this *PredictionExchange) IndexEventOutcomes(event any) {
 	// createOrder, ...). without this, on a cold instance or a loadAllOutcomes:false venue
 	// such as kalshi, the returned handles are unusable — fetchTicker(ev.markets[0].outcomes[0].outcome)
 	// BadSymbols because the outcome was never cached
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if SafeMapIsNil(this.Markets) {
+		SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var markets []any
 	if eventMap, ok := event.(map[string]any); ok {
@@ -964,7 +964,7 @@ func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOu
 		// if markets are already loaded (offline-injected, or loaded by loadMarkets/fetchEvents)
 		// but the outcome cache is cold, index them for free before hitting the network — this
 		// makes cold-cache resolution consistent across languages regardless of loadAllOutcomes
-		if !wasWarm && (this.Markets != nil) && !this.IsEmpty(this.Markets) {
+		if !wasWarm && (!SafeMapIsNil(this.Markets)) && !this.IsEmpty(SafeMapView(this.Markets)) {
 			this.PopulateOutcomes()
 			if this.HasOutcome(outcomeSymbol) {
 

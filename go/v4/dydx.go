@@ -845,7 +845,7 @@ func (this *Dydx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -941,7 +941,7 @@ func (this *Dydx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1042,7 +1042,7 @@ func (this *Dydx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchFundingRateHistory() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1218,7 +1218,7 @@ func (this *Dydx) fetchOrderBody(ch chan AsyncResult[Order], id string, optional
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1265,7 +1265,7 @@ func (this *Dydx) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, 
 	}
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchOrders", params)
 	subAccountNumber, paramsSubAccountNumber := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchOrders", "subAccountNumber", "0")
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1522,7 +1522,7 @@ func (this *Dydx) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 	_ = params
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchPositions", params)
 	subAccountNumber, paramsSubAccountNumber := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchPositions", "subAccountNumber", "0")
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1623,7 +1623,7 @@ func (this *Dydx) SignDydxTx(privateKey string, message any, memo *string, chain
 func (this *Dydx) RetrieveCredentials() map[string]any {
 	var credentials any = this.SafeDict(this.Options, "dydxCredentials")
 	if credentials != nil {
-		if res, ok := this.Options["dydxCredentials"].(map[string]any); ok {
+		if res, ok := SafeMapGet(this.Options, "dydxCredentials").(map[string]any); ok {
 			return res
 		}
 		return map[string]any{}
@@ -1640,8 +1640,8 @@ func (this *Dydx) RetrieveCredentials() map[string]any {
 		"privateKey": this.BinaryToBase16(derived["privateKey"]),
 		"publicKey":  this.BinaryToBase16(derived["publicKey"]),
 	}
-	this.Options["dydxCredentials"] = credentials
-	if res, ok := this.Options["dydxCredentials"].(map[string]any); ok {
+	this.Options.Store("dydxCredentials", credentials)
+	if res, ok := SafeMapGet(this.Options, "dydxCredentials").(map[string]any); ok {
 		return res
 	}
 	return map[string]any{}
@@ -1660,10 +1660,10 @@ func (this *Dydx) fetchDydxAccountBody(ch chan AsyncResult[map[string]any]) any 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var dydxAccount, _ = this.Options["dydxAccount"].(map[string]any)
+	var dydxAccount, _ = SafeMapGet(this.Options, "dydxAccount").(map[string]any)
 	if dydxAccount != nil {
 
-		optionsDict, _ := this.Options["dydxAccount"].(map[string]any)
+		optionsDict, _ := SafeMapGet(this.Options, "dydxAccount").(map[string]any)
 		if optionsDict == nil {
 			optionsDict = map[string]any{}
 		}
@@ -1708,9 +1708,9 @@ func (this *Dydx) fetchDydxAccountBody(ch chan AsyncResult[map[string]any]) any 
 	account["pub_key"] = map[string]any{
 		"key": pubKey["key"],
 	}
-	this.Options["dydxAccount"] = account
+	this.Options.Store("dydxAccount", account)
 
-	optionsDict0, _ := this.Options["dydxAccount"].(map[string]any)
+	optionsDict0, _ := SafeMapGet(this.Options, "dydxAccount").(map[string]any)
 	if optionsDict0 == nil {
 		optionsDict0 = map[string]any{}
 	}
@@ -2009,7 +2009,7 @@ func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2109,7 +2109,7 @@ func (this *Dydx) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	if (!(isTrigger != nil && *isTrigger)) && (symbol == nil) {
 		panic(ArgumentsRequired(this.Id + " cancelOrder() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2251,7 +2251,7 @@ func (this *Dydx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2356,7 +2356,7 @@ func (this *Dydx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2493,7 +2493,7 @@ func (this *Dydx) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2555,7 +2555,7 @@ func (this *Dydx) estimateTxFeeBody(ch chan AsyncResult[map[string]any], message
 	}
 	var defaultFeeDenom *string = this.SafeString(this.Options, "defaultFeeDenom")
 	var defaultFeeMultiplier *string = this.SafeString(this.Options, "defaultFeeMultiplier")
-	var feeDenom, _ = this.Options["feeDenom"].(map[string]any)
+	var feeDenom, _ = SafeMapGet(this.Options, "feeDenom").(map[string]any)
 	var gasPrice *string = nil
 	var denom *string = nil
 	if defaultFeeDenom != nil && *defaultFeeDenom == "uusdc" {
@@ -2620,7 +2620,7 @@ func (this *Dydx) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 	if code != "USDC" {
 		panic(NotSupported(this.Id + " transfer() only support USDC"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2797,7 +2797,7 @@ func (this *Dydx) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2906,7 +2906,7 @@ func (this *Dydx) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 	if code != "USDC" {
 		panic(NotSupported(this.Id + " withdraw() only support USDC"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3011,7 +3011,7 @@ func (this *Dydx) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3066,7 +3066,7 @@ func (this *Dydx) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optional
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3121,7 +3121,7 @@ func (this *Dydx) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3318,7 +3318,7 @@ func (this *Dydx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs .
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3426,7 +3426,7 @@ func (this *Dydx) GetWalletAddress() string {
 	if this.WalletAddress != "" {
 		return this.WalletAddress
 	}
-	var dydxAccount, _ = this.Options["dydxAccount"].(map[string]any)
+	var dydxAccount, _ = SafeMapGet(this.Options, "dydxAccount").(map[string]any)
 	if dydxAccount != nil {
 		// return dydxAccount;
 		var wallet string = *this.SafeString(dydxAccount, "address", "")
@@ -3506,15 +3506,15 @@ func (this *Dydx) HandleErrors(code int64, reason string, url string, method str
 func (this *Dydx) SetSandboxMode(enable bool) {
 	this.Exchange.SetSandboxMode(enable)
 	// rewrite testnet parameters
-	this.Options["chainName"] = "dydx-testnet-4"
-	this.Options["chainId"] = 11155111
+	this.Options.Store("chainName", "dydx-testnet-4")
+	this.Options.Store("chainId", 11155111)
 	var feeDenomDict map[string]any
-	feeDenomDict, _ = this.Options["feeDenom"].(map[string]any)
+	feeDenomDict, _ = SafeMapGet(this.Options, "feeDenom").(map[string]any)
 	if feeDenomDict == nil {
 		feeDenomDict = map[string]any{}
 	}
 	feeDenomDict["CHAINTOKEN_DENOM"] = "adv4tnt"
-	this.Options["feeDenom"] = feeDenomDict
+	this.Options.Store("feeDenom", feeDenomDict)
 }
 
 func NewDydx(userConfig map[string]any) *Dydx {

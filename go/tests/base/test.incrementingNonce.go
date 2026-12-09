@@ -14,7 +14,7 @@ func TestIncrementingNonce() {
 	// seed lastNonce above the current clock so two successive calls land in the same
 	// tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
 	var seed int64 = 9999999999999
-	exchange.Options["lastNonce"] = seed
+	exchange.Options.Store("lastNonce", seed)
 	var first int64 = exchange.IncrementingNonce()
 	var second int64 = exchange.IncrementingNonce()
 	assert((first > seed), "incrementingNonce should bump past the stored lastNonce")

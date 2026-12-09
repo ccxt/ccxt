@@ -42,7 +42,7 @@ func (this *Ndax) Describe() map[string]any {
 }
 func (this *Ndax) RequestId() int64 {
 	var requestId int64 = *this.SafeInteger(this.Options, "requestId", 0) + 1
-	this.Options["requestId"] = requestId
+	this.Options.Store("requestId", requestId)
 	return requestId
 }
 
@@ -66,7 +66,7 @@ func (this *Ndax) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var omsId *int64 = this.SafeInteger(this.Options, "omsId", 1)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -133,7 +133,7 @@ func (this *Ndax) HandleTicker(client ccxt.ClientInterface, message map[string]a
 	var symbol *string = this.SafeString(ticker, "symbol")
 	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(symbol))
 	if symbol != nil {
-		this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
+		this.Tickers.Store(*symbol, ccxt.TickerFromMap(ticker))
 	}
 	var marketId string = ""
 	if market.Id != nil {
@@ -170,7 +170,7 @@ func (this *Ndax) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var omsId *int64 = this.SafeInteger(this.Options, "omsId", 1)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -240,7 +240,7 @@ func (this *Ndax) HandleTrades(client ccxt.ClientInterface, message map[string]a
 		if symbol == nil {
 			tradesArray = nil
 		} else {
-			tradesArray = this.Trades[*symbol]
+			tradesArray = this.Trades.Get(*symbol)
 		}
 		if tradesArray == nil {
 			var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
@@ -248,7 +248,7 @@ func (this *Ndax) HandleTrades(client ccxt.ClientInterface, message map[string]a
 		}
 		tradesArray.Append(trade)
 		if symbol != nil {
-			this.Trades[*symbol] = tradesArray
+			this.Trades.Store(*symbol, tradesArray)
 		}
 		if symbol != nil {
 			updates[*symbol] = true
@@ -269,7 +269,7 @@ func (this *Ndax) HandleTrades(client ccxt.ClientInterface, message map[string]a
 			marketId = *market.Id
 		}
 		var messageHash string = name + ":" + marketId
-		var symbolTrades ccxt.WsArrayCache = this.Trades[symbol]
+		var symbolTrades ccxt.WsArrayCache = this.Trades.Get(symbol)
 		client.Resolve(symbolTrades, messageHash)
 	}
 }
@@ -303,7 +303,7 @@ func (this *Ndax) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 	var omsId *int64 = this.SafeInteger(this.Options, "omsId", 1)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -377,8 +377,8 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 		var market map[string]any = this.SafeMarket(marketId)
 		var symbol *string = this.SafeString(market, "symbol", "")
 		var marketUpdates map[string]any = map[string]any{}
-		if this.Ohlcvs[*symbol] == nil {
-			this.Ohlcvs[*symbol] = map[string]any{}
+		if this.Ohlcvs.Get(*symbol) == nil {
+			this.Ohlcvs.Store(*symbol, map[string]any{})
 		}
 		var keys []string = nil
 		if this.Timeframes != nil {
@@ -398,12 +398,12 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 			var candleTimestamp int64 = this.ParseToInt(float64(*timestamp)/float64(duration)) * duration
 			var parsed []any = []any{candleTimestamp, this.SafeFloat(ohlcv, 3), this.SafeFloat(ohlcv, 1), this.SafeFloat(ohlcv, 2), this.SafeFloat(ohlcv, 4), this.SafeFloat(ohlcv, 5)}
 			var stored ccxt.WsArrayCache
-			stored, _ = this.Ohlcvs[*symbol][timeframe].(ccxt.WsArrayCache)
+			stored, _ = this.Ohlcvs.Get(*symbol)[timeframe].(ccxt.WsArrayCache)
 			if stored == nil {
 				var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 				stored = ccxt.NewArrayCacheByTimestamp(limit)
-				if this.Ohlcvs[*symbol] != nil {
-					this.Ohlcvs[*symbol][timeframe] = stored
+				if this.Ohlcvs.Get(*symbol) != nil {
+					this.Ohlcvs.Get(*symbol)[timeframe] = stored
 				}
 			}
 			var length int = len(stored.ToArray())
@@ -472,7 +472,7 @@ func (this *Ndax) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 			var market map[string]any = this.SafeMarket(marketId)
 			var symbol *string = this.SafeString(market, "symbol", "")
 			var symbolOhlcv ccxt.WsArrayCache
-			symbolOhlcv, _ = this.Ohlcvs[*symbol][timeframe].(ccxt.WsArrayCache)
+			symbolOhlcv, _ = this.Ohlcvs.Get(*symbol)[timeframe].(ccxt.WsArrayCache)
 			client.Resolve(symbolOhlcv, messageHash)
 		}
 	}
@@ -501,7 +501,7 @@ func (this *Ndax) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var omsId *int64 = this.SafeInteger(this.Options, "omsId", 1)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -587,7 +587,7 @@ func (this *Ndax) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	}
 	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(marketId))
 	var symbol string = market.Symbol
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	if orderbook == nil {
 		return
 	}
@@ -638,7 +638,7 @@ func (this *Ndax) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	orderbook.SetDatetime(this.Iso8601(timestamp))
 	var name string = "SubscribeLevel2"
 	var messageHash string = name + ":" + *marketId
-	this.Orderbooks[symbol] = orderbook
+	this.Orderbooks.Store(symbol, orderbook)
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Ndax) HandleOrderBookSubscription(client ccxt.ClientInterface, message map[string]any, subscription map[string]any) {
@@ -680,10 +680,10 @@ func (this *Ndax) HandleOrderBookSubscription(client ccxt.ClientInterface, messa
 	// reset the existing orderbook instead of replacing it: a consumer
 	// holds a reference to the old object and would never see updates
 	// after a re-subscription snapshot
-	if !(this.Orderbooks[*symbol] != nil) {
-		this.Orderbooks[*symbol] = this.OrderBook(map[string]any{}, limit)
+	if !(this.Orderbooks.Get(*symbol) != nil) {
+		this.Orderbooks.Store(*symbol, this.OrderBook(map[string]any{}, limit))
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	orderbook.Reset(snapshot)
 	var messageHash *string = this.SafeString(subscription, "messageHash")
 	client.Resolve(orderbook, messageHash)

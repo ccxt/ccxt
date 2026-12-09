@@ -2260,7 +2260,7 @@ func (this *Bit2me) transferBody(ch chan AsyncResult[TransferEntry], code string
 		panic(r.Err)
 	}
 	var currency map[string]any = this.Currency(&code)
-	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
+	var accountsByType, _ = SafeMapGet(this.Options, "accountsByType").(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
 	var request map[string]any = map[string]any{
@@ -2412,7 +2412,7 @@ func (this *Bit2me) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 	_ = currency
 	var currencyId *string = this.SafeString(transfer, "currency")
 	var movementType *string = this.SafeString(transfer, "movementType")
-	var accountsById, _ = this.Options["accountsById"].(map[string]any)
+	var accountsById, _ = SafeMapGet(this.Options, "accountsById").(map[string]any)
 	var fromAccount *string = nil
 	var toAccount *string = nil
 	var id *string = nil
