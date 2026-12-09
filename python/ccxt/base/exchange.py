@@ -406,8 +406,9 @@ class BaseExchange(object):
                 if camelcase is None:
                     parts = name.split('_')
                     # fetch_ohlcv → fetchOHLCV (not fetchOhlcv!)
-                    exceptions = {'ohlcv': 'OHLCV', 'le': 'LE', 'be': 'BE', 'adl': 'ADL', 'uta': 'UTA'}
-                    camelcase = parts[0] + ''.join(exceptions.get(i, self.capitalize(i)) for i in parts[1:])
+                    exceptions = {'ohlcv': 'OHLCV', 'le': 'LE', 'be': 'BE', 'adl': 'ADL'}
+                    # is_uta_enabled → isUTAEnabled (only this name, other *_uta_* methods stay fetchUtaBalance etc.)
+                    camelcase = 'isUTAEnabled' if name == 'is_uta_enabled' else parts[0] + ''.join(exceptions.get(i, self.capitalize(i)) for i in parts[1:])
                     camelcase_cache[name] = camelcase
                 attr = getattr(self, name)
                 if isinstance(attr, types.MethodType):
