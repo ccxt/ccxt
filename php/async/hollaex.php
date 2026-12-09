@@ -50,6 +50,7 @@ class hollaex extends Exchange {
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
                 'fetchClosedOrders' => true,
+                'fetchConvertQuote' => true,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchCurrencies' => true,
@@ -83,6 +84,7 @@ class hollaex extends Exchange {
                 'fetchPositions' => false,
                 'fetchPositionsRisk' => false,
                 'fetchPremiumIndexOHLCV' => false,
+                'fetchStatus' => true,
                 'fetchTicker' => true,
                 'fetchTickers' => true,
                 'fetchTrades' => true,
@@ -302,6 +304,39 @@ class hollaex extends Exchange {
         ));
     }
 
+    public function fetch_status($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_status(...))($params);
+    }
+
+    private function do_fetch_status($params = array()) {
+        /**
+         * the latest known information on the availability of the exchange API
+         *
+         * @see https://apidocs.hollaex.com/#health
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         */
+        $response = Async\await($this->publicGetHealth($params));
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return array(
+            'status' => 'ok',
+            'updated' => null,
+            'eta' => null,
+            'url' => null,
+            'info' => $response,
+        );
+    }
+
     public function fetch_markets($params = array()): PromiseInterface {
         return Async\async(self::do_fetch_markets(...))($params);
     }
@@ -368,8 +403,10 @@ class hollaex extends Exchange {
             $market = $this->safe_dict($pairs, $key);
             $baseId = $this->safe_string($market, 'pair_base');
             $quoteId = $this->safe_string($market, 'pair_2');
-            $baseCode = $this->common_currency_code(strtoupper($baseId));
-            $quoteCode = $this->common_currency_code(strtoupper($quoteId));
+            $upperBaseId = strtoupper($baseId);
+            $upperQuoteId = strtoupper($quoteId);
+            $baseCode = $this->common_currency_code($upperBaseId);
+            $quoteCode = $this->common_currency_code($upperQuoteId);
             $result[] = array(
                 'id' => $this->safe_string($market, 'name'),
                 'symbol' => $baseCode . '/' . $quoteCode,
@@ -722,13 +759,14 @@ class hollaex extends Exchange {
 
     public function parse_tickers(mixed $tickers, ?array $symbols = null, $params = array()): array {
         $result = array();
-        $keys = is_array($tickers) ? array_keys($tickers) : array();
+        $tickersDict = $this->extend(array(), $tickers);
+        $keys = is_array($tickersDict) ? array_keys($tickersDict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $ticker = $this->safe_dict($tickers, $key, array());
             $marketId = $this->safe_string($ticker, 'symbol', $key);
             $market = $this->safe_market($marketId, null, '-');
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $result[$symbol] = $this->extend($this->parse_ticker($ticker, $market), $params);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbols);
@@ -763,7 +801,7 @@ class hollaex extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->parse8601($this->safe_string_2($ticker, 'time', 'timestamp'));
         $close = $this->safe_string($ticker, 'close');
         return $this->safe_ticker(array(
@@ -856,7 +894,7 @@ class hollaex extends Exchange {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $datetime = $this->safe_string($trade, 'timestamp');
         $timestamp = $this->parse8601($datetime);
         $side = $this->safe_string($trade, 'side');
@@ -1064,6 +1102,66 @@ class hollaex extends Exchange {
         return $this->safe_balance($result);
     }
 
+    public function fetch_convert_quote(string $fromCode, string $toCode, ?float $amount = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_convert_quote(...))($fromCode, $toCode, $amount, $params);
+    }
+
+    private function do_fetch_convert_quote(string $fromCode, string $toCode, ?float $amount = null, $params = array()) {
+        /**
+         * fetch a quote for converting from one currency to another
+         *
+         * @see https://apidocs.hollaex.com/#convert-quote
+         *
+         * @param {string} $fromCode the currency that you want to sell and convert from
+         * @param {string} $toCode the currency that you want to buy and convert into
+         * @param {float} [$amount] how much you want to trade in units of the from currency
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params->receiving_amount] the $amount to receive in units of the to currency, instead of $amount
+         * @return {array} a ~@link https://docs.ccxt.com/?id=conversion-structure conversion structure~
+         */
+        Async\await($this->load_markets());
+        $fromCurrency = $this->currency($fromCode);
+        $toCurrency = $this->currency($toCode);
+        $request = array(
+            'spending_currency' => $fromCurrency['id'],
+            'receiving_currency' => $toCurrency['id'],
+        );
+        if ($amount !== null) {
+            $request['spending_amount'] = $this->number_to_string($amount);
+        }
+        $response = Async\await($this->publicGetQuickTrade($this->extend($request, $params)));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return $this->parse_conversion($response, $fromCurrency, $toCurrency);
+    }
+
+    public function parse_conversion(array $conversion, ?array $fromCurrency = null, ?array $toCurrency = null): array {
+        $timestamp = $this->parse8601($this->safe_string($conversion, 'expiry'));
+        $fromCoin = $this->safe_string($conversion, 'spending_currency');
+        $toCoin = $this->safe_string($conversion, 'receiving_currency');
+        return array(
+            'info' => $conversion,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'id' => null,
+            'fromCurrency' => $this->safe_currency_code($fromCoin, $fromCurrency),
+            'fromAmount' => $this->safe_number($conversion, 'spending_amount'),
+            'toCurrency' => $this->safe_currency_code($toCoin, $toCurrency),
+            'toAmount' => $this->safe_number($conversion, 'receiving_amount'),
+            'price' => null,
+            'fee' => null,
+        );
+    }
+
     public function fetch_balance($params = array()): PromiseInterface {
         return Async\async(self::do_fetch_balance(...))($params);
     }
@@ -1236,7 +1334,7 @@ class hollaex extends Exchange {
         if ($response === null) {
             throw new OrderNotFound($this->id . ' fetchOrder() could not find order id ' . $id);
         }
-        return $this->parse_order($response);
+        return $this->parse_order($this->extend(array(), $response));
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1427,7 +1525,7 @@ class hollaex extends Exchange {
         $meta = $this->safe_dict($params, 'meta', array());
         $exchangeSpecificParam = $this->safe_bool($meta, 'post_only', false);
         $isMarketOrder = $type === 'market';
-        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificParam, $params);
+        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificParam === true, $params);
         if (!$isMarketOrder) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1702,12 +1800,10 @@ class hollaex extends Exchange {
         //     }
         //
         $wallet = $this->safe_list($response, 'wallet', array());
-        $addresses = null;
         if ($network === null) {
-            $addresses = $wallet;
-        } else {
-            $addresses = $this->filter_by($wallet, 'network', $this->network_code_to_id($network));
+            return $this->parse_deposit_addresses($wallet, $codes, false);
         }
+        $addresses = $this->filter_by($wallet, 'network', $this->network_code_to_id($network));
         return $this->parse_deposit_addresses($addresses, $codes, false);
     }
 
@@ -1940,10 +2036,8 @@ class hollaex extends Exchange {
         $amount = $this->safe_number($transaction, 'amount');
         $address = $this->safe_string($transaction, 'address');
         $addressTo = null;
-        $addressFrom = null;
         $tag = null;
         $tagTo = null;
-        $tagFrom = null;
         if ($address !== null) {
             $parts = explode(':', $address);
             $address = $this->safe_string($parts, 0);
@@ -1983,10 +2077,10 @@ class hollaex extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'network' => null,
-            'addressFrom' => $addressFrom,
+            'addressFrom' => null,
             'address' => $address,
             'addressTo' => $addressTo,
-            'tagFrom' => $tagFrom,
+            'tagFrom' => null,
             'tag' => $tag,
             'tagTo' => $tagTo,
             'type' => $type,
@@ -2218,7 +2312,7 @@ class hollaex extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // { "message": "Invalid token" }
         if ($response === null) {
             return null;

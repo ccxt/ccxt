@@ -581,6 +581,7 @@ create a trade order
 | params.trailingPercent | <code>float</code> | No | *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order |
 | params.trailingAmount | <code>float</code> | No | *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order |
 | params.trailingTriggerPrice | <code>float</code> | No | *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -606,7 +607,7 @@ create a trade order that is executed as a TWAP order over a specified duration.
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.randomize | <code>bool</code> | No | whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals) |
 | params.reduceOnly | <code>bool</code> | No | true or false whether the order is reduce-only |
-| params.expiresAfter | <code>int</code> | No | time in ms after which the twap order expires |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 
 
@@ -634,6 +635,7 @@ create a list of trade orders
 | orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.priorityFee | <code>int</code> | No | the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -685,6 +687,7 @@ cancels an open order
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
 | params.twap | <code>boolean</code> | No | whether the order to cancel is a twap order, (default is false) |
 | params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false) |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -715,6 +718,7 @@ cancel multiple orders
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
 | params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false) |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -737,7 +741,7 @@ cancels a running twap order
 | id | <code>string</code> | Yes | order id |
 | symbol | <code>string</code> | Yes | unified symbol of the market the order was made in |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.expiresAfter | <code>int</code> | No | time in ms after which the twap order expires |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 
 
@@ -794,6 +798,7 @@ cancel multiple orders for multiple symbols
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
 | params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false) |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -816,6 +821,7 @@ dead man's switch, cancel all orders after the given timeout
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -849,6 +855,7 @@ edit a trade order
 | params.clientOrderId | <code>string</code> | No | client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef) |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -870,6 +877,7 @@ edit a list of trade orders
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -1192,6 +1200,7 @@ set margin mode (symbol)
 | params.leverage | <code>string</code> | No | the rate of leverage, is required if setting trade mode (symbol) |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -1262,6 +1271,7 @@ set the level of leverage for a market
 | symbol | <code>string</code> | Yes | unified market symbol |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.marginMode | <code>string</code> | No | margin mode must be either [isolated, cross], default is cross |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -1286,6 +1296,7 @@ add margin
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
@@ -1310,6 +1321,7 @@ remove margin from a position
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript

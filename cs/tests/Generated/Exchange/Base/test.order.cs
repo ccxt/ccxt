@@ -7,10 +7,10 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testOrder(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol, object now)
+    public static void testOrder(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol, object now)
     {
         // prediction-market orders are keyed by an outcome handle, not a `symbol`
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             skippedProperties = exchange.extend(new Dictionary<string, object>() {
                 { "symbol", true },
@@ -57,18 +57,19 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", exchange.safeString(entry, "remaining"));
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", exchange.safeString(entry, "filled"));
-        if (!(inOp(skippedProperties, "trades")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("trades"))))
         {
             Dictionary<string, object> skippedNew = exchange.deepExtend(skippedProperties, new Dictionary<string, object>() {
                 { "timestamp", true },
                 { "datetime", true },
                 { "side", true },
             });
-            if (!(getValue(entry, "trades") == null))
+            List<object> trades = exchange.safeList(entry, "trades");
+            if ((trades != null))
             {
-                for (int i = 0; i < getArrayLength(getValue(entry, "trades")); i++)
+                for (int i = 0; i < (trades?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedNew, method, getValue(getValue(entry, "trades"), i), symbol, now, false);
+                    testTrade(exchange, skippedNew, method, trades[i], symbol, now, false);
                 }
             }
         }

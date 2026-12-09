@@ -23,36 +23,25 @@ public class Throttler
 {
     private ThrottlerConfig config = new ThrottlerConfig();
 
-    //  Callers post a request and park on its completion; the owner thread below drains
-    //  the channel in arrival order and is the only reader or writer of the pending
-    //  order, the tokens and the timestamps. The channel is the whole hand-off.
-    private readonly Handoff arrivals = new Handoff();
+    //  Callers post a request and await its completion; one drain loop at a time (the
+    //  owner) grants requests in arrival order and is the only reader or writer of the
+    //  tokens and the timestamps. The owner is started by the first request that finds
+    //  none running and ends when the queue is empty, so an idle throttler holds no
+    //  thread and nothing keeps an unused instance alive.
+    private readonly ConcurrentQueue<ThrottleRequest> arrivals = new ConcurrentQueue<ThrottleRequest>();
+
+    //  1 while an owner is draining, 0 otherwise; only changed through Interlocked
+    private int running = 0;
+
+    //  rate-limit state, kept on the instance so it outlives each owner
+    private double tokens;
+    private long lastTimestamp;
+    private readonly List<(long timestamp, double cost)> timestamps = new List<(long timestamp, double cost)>();
 
     private sealed class ThrottleRequest
     {
         public double cost;
         public readonly TaskCompletionSource<bool> completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    //  in-box netstandard2.0 channel: producers never block, the owner parks in Take()
-    private sealed class Handoff
-    {
-        private readonly BlockingCollection<ThrottleRequest> queue = new BlockingCollection<ThrottleRequest>();
-
-        public void post(ThrottleRequest item)
-        {
-            this.queue.Add(item);
-        }
-
-        public ThrottleRequest next()
-        {
-            return this.queue.Take();
-        }
-
-        public bool tryNext(out ThrottleRequest item)
-        {
-            return this.queue.TryTake(out item);
-        }
     }
 
     public Throttler(Dictionary<string, object> configInput)
@@ -72,116 +61,119 @@ public class Throttler
                 this.config.MaxWeight = this.config.WindowSize / this.config.RateLimit;
             }
         }
-        //  The owner runs for the lifetime of the instance, parked on the channel.
-        Task.Factory.StartNew(this.loop, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        this.tokens = this.config.Tokens;
+        this.lastTimestamp = milliseconds();
     }
 
     /// <summary>
-    /// Moves everything handed over so far into the owner's own pending order. Only the
-    /// owner thread calls this, so the queue is drained by its single reader.
+    /// Gives the owner the request at the head of the queue, or ends its ownership when
+    /// the queue is empty. Returns false when the calling loop must stop.
     /// </summary>
-    private void fillPending(Queue<ThrottleRequest> pending)
+    private bool nextRequest(out ThrottleRequest first)
     {
-        pending.Enqueue(this.arrivals.next());
-        ThrottleRequest arrived;
-        while (this.arrivals.tryNext(out arrived))
+        while (true)
         {
-            pending.Enqueue(arrived);
+            if (this.arrivals.TryPeek(out first))
+            {
+                return true;
+            }
+            //  Interlocked, not Volatile.Write: the release must be visible to callers before
+            //  the queue is read again below. A plain store can still sit in the CPU's store
+            //  buffer (x86/x64) while that read runs, and a caller posting in between would
+            //  see an owner, start none, and have its request stranded.
+            Interlocked.Exchange(ref this.running, 0);
+            //  a request posted after the peek above and before the release saw an owner
+            //  and started none, so look again; whoever wins the flag drains it
+            if (this.arrivals.IsEmpty || Interlocked.CompareExchange(ref this.running, 1, 0) != 0)
+            {
+                return false;
+            }
         }
     }
 
-    private void leakyBucketLoop()
+    private void grant(ThrottleRequest request)
     {
-        var pending = new Queue<ThrottleRequest>();
-        var lastTimestamp = milliseconds();
-        var tokens = this.config.Tokens;
-        while (true)
+        ThrottleRequest granted;
+        this.arrivals.TryDequeue(out granted);
+        request.completion.TrySetResult(true);
+    }
+
+    private async Task leakyBucketLoop()
+    {
+        ThrottleRequest first;
+        while (this.nextRequest(out first))
         {
-            if (pending.Count == 0)
+            if (this.tokens >= 0)
             {
-                this.fillPending(pending);
-            }
-            var first = pending.Peek();
-            var cost = first.cost;
-            if (tokens >= 0)
-            {
-                tokens = tokens - cost;
-                first.completion.TrySetResult(true);
-                pending.Dequeue();
+                this.tokens = this.tokens - first.cost;
+                this.grant(first);
             }
             else
             {
-                Thread.Sleep((int)(this.config.Delay * 1000));
+                await Task.Delay((int)(this.config.Delay * 1000)).ConfigureAwait(false);
                 var current = milliseconds();
-                var elapsed = current - lastTimestamp;
-                lastTimestamp = current;
-                tokens = Math.Min(tokens + ((double)this.config.RefillRate * elapsed), (double)this.config.Capacity);
+                var elapsed = current - this.lastTimestamp;
+                this.lastTimestamp = current;
+                this.tokens = Math.Min(this.tokens + ((double)this.config.RefillRate * elapsed), (double)this.config.Capacity);
             }
         }
     }
 
-    private void rollingWindowLoop()
+    private async Task rollingWindowLoop()
     {
-        var pending = new Queue<ThrottleRequest>();
-        var timestamps = new List<(long timestamp, double cost)>();
-        while (true)
+        ThrottleRequest first;
+        while (this.nextRequest(out first))
         {
-            if (pending.Count == 0)
-            {
-                this.fillPending(pending);
-            }
-            var first = pending.Peek();
             var cost = first.cost;
             var now = milliseconds();
             var windowSize = this.config.WindowSize;
-            timestamps.RemoveAll(t => now - t.timestamp >= windowSize);
-            var totalCost = timestamps.Sum(t => t.cost);
+            this.timestamps.RemoveAll(t => now - t.timestamp >= windowSize);
+            var totalCost = this.timestamps.Sum(t => t.cost);
             if (totalCost + cost <= this.config.MaxWeight)
             {
-                timestamps.Add((now, cost));
-                first.completion.TrySetResult(true);
-                pending.Dequeue();
+                this.timestamps.Add((now, cost));
+                this.grant(first);
             }
-            else if (timestamps.Count == 0)
+            else if (this.timestamps.Count == 0)
             {
                 //  a single cost above the whole window can never fit: grant it rather
                 //  than leave the owner and every caller behind it waiting forever
-                first.completion.TrySetResult(true);
-                pending.Dequeue();
+                this.grant(first);
             }
             else
             {
-                var earliest = timestamps[0].timestamp;
+                var earliest = this.timestamps[0].timestamp;
                 var waitTime = (earliest + windowSize) - now;
                 if (waitTime > 0)
                 {
-                    Thread.Sleep((int)waitTime);
+                    await Task.Delay((int)waitTime).ConfigureAwait(false);
                 }
             }
         }
     }
 
-    private void loop()
+    private Task loop()
     {
         if (this.config.Algorithm == "leakyBucket")
         {
-            this.leakyBucketLoop();
+            return this.leakyBucketLoop();
         }
-        else
-        {
-            this.rollingWindowLoop();
-        }
+        return this.rollingWindowLoop();
     }
 
     /// <summary>
-    /// Hands one request to the owner and returns the task that completes when the slot
-    /// is granted — the caller awaits it exactly as it awaited the task before.
+    /// Queues one request, starts an owner if none is running, and returns the task that
+    /// completes when the slot is granted.
     /// </summary>
     public Task<Task> throttle(object cost2)
     {
         var cost = (cost2 != null) ? Convert.ToDouble(cost2) : Convert.ToDouble(this.config.Cost);
         var request = new ThrottleRequest { cost = cost };
-        this.arrivals.post(request);
+        this.arrivals.Enqueue(request);
+        if (Interlocked.CompareExchange(ref this.running, 1, 0) == 0)
+        {
+            Task.Run(this.loop);
+        }
         return Task.FromResult<Task>(request.completion.Task);
     }
 

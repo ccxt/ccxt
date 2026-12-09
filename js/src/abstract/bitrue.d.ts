@@ -25,7 +25,7 @@ declare abstract class Exchange extends _Exchange {
     spotV1PrivatePostOrder(params?: {}): Promise<Dict>;
     spotV1PrivatePostWithdrawCommit(params?: {}): Promise<Dict>;
     spotV1PrivateDeleteOrder(params?: {}): Promise<Dict>;
-    spotV2PrivateGetMyTrades(params?: {}): Promise<Dict>;
+    spotV2PrivateGetMyTrades(params?: {}): Promise<List>;
     fapiV1PublicGetPing(params?: {}): Promise<Dict>;
     fapiV1PublicGetTime(params?: {}): Promise<Dict>;
     fapiV1PublicGetContracts(params?: {}): Promise<List>;

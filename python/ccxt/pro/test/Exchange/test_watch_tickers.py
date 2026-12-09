@@ -35,7 +35,7 @@ async def test_watch_tickers_helper(exchange, skipped_properties, arg_symbols, a
         should_return = False
         start_time = exchange.milliseconds()
         try:
-            response = await exchange.watch_tickers(arg_symbols, arg_params)
+            response = await exchange.watch_tickers(arg_symbols)
         except Exception as e:
             # for some exchanges, specifically watchTickers method not subscribe
             # to "all tickers" itself, and it requires symbols to be set
@@ -60,12 +60,12 @@ async def test_watch_tickers_helper(exchange, skipped_properties, arg_symbols, a
                 checked_symbol = arg_symbols[0]
             test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, values, checked_symbol)
             for i in range(0, len(values)):
-                ticker = values[i]
+                ticker = exchange.safe_dict(values, i, {})
                 try:
                     test_ticker(exchange, skipped_properties, method, ticker, checked_symbol)
                 except Exception as ex:
                     ohlcv = None
-                    ticker_symbol = ticker['symbol']
+                    ticker_symbol = exchange.safe_string(ticker, 'symbol')
                     if (ticker_symbol is not None) and test_shared_methods.ticker_exception_needs_ohlcv(ex, exchange, ticker):
                         ohlcv = await exchange.fetch_ohlcv(ticker_symbol, '1d', None, 5)
                     test_shared_methods.validate_ticker_exception_for_percentage(ex, exchange, ticker, ohlcv)

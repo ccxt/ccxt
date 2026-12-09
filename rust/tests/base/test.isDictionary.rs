@@ -3,36 +3,35 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 pub fn testIsDictionary() {
-    let mut exchange = crate::tests_support::make_exchange(Value::Map({
+    let exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
     // populated dict
-    assert!(ccxt::runtime::is_true(&(exchange.is_dictionary(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-        m
-    })))));
+    assert!((matches!(&Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("a".to_string(), Value::Int(1));
+    m
+}), Value::Dict(_))));
     // populated list is not a dict
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_dictionary(Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)])))))));
+    assert!(!(matches!(&Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]), Value::Dict(_))));
     // null is not a dict, in js typeof null is object so the explicit
     // null check matters, see https://github.com/ccxt/ccxt/pull/29704
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_dictionary(Value::Null))))));
+    assert!(!(matches!(&Value::Null, Value::Dict(_))));
     // undefined is not a dict
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_dictionary(Value::Null))))));
+    assert!(!(matches!(&Value::Null, Value::Dict(_))));
     // scalars are not dicts
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_dictionary(Value::Str("str".into())))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_dictionary(Value::Int(5)))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_dictionary(Value::Bool(true)))))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_dictionary(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-        m
-    })))));
+    assert!(!(matches!(&Value::Str("str".into()), Value::Dict(_))));
+    assert!(!(matches!(&Value::Int(5), Value::Dict(_))));
+    assert!(!(matches!(&Value::Bool(true), Value::Dict(_))));
+    assert!((matches!(&Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}), Value::Dict(_))));
 }

@@ -460,66 +460,71 @@ export default class lbank extends Exchange {
         //
         const currenciesData = this.safeList(response, 'data', []);
         const grouped = this.groupBy(currenciesData, 'assetCode');
-        const values = Object.values(grouped);
-        return this.parseCurrencies(values);
-    }
-    parseCurrency(rawCurrency) {
-        const id = this.safeString(this.safeDict(rawCurrency, 0, {}), 'assetCode'); // first member is guaranteed
-        const code = this.safeCurrencyCode(id);
-        const networks = {};
-        for (let j = 0; j < rawCurrency.length; j++) {
-            const networkEntry = this.safeDict(rawCurrency, j);
-            let networkId = this.safeString(networkEntry, 'chain');
-            if (networkId === undefined) {
-                networkId = this.safeString(networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+        const keys = Object.keys(grouped);
+        const result = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains = grouped[key];
+            const id = this.safeString(this.safeDict(chains, 0, {}), 'assetCode'); // first member is guaranteed
+            const code = this.safeCurrencyCode(id);
+            const networks = {};
+            for (let j = 0; j < chains.length; j++) {
+                const networkEntry = this.safeDict(chains, j);
+                let networkId = this.safeString(networkEntry, 'chain');
+                if (networkId === undefined) {
+                    networkId = this.safeString(networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+                }
+                const networkCode = this.networkIdToCode(networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber(networkEntry, 'min'),
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': this.safeNumber(networkEntry, 'minTransfer'),
+                                'max': undefined,
+                            },
+                        },
+                        'active': undefined,
+                        'deposit': undefined,
+                        'withdraw': this.safeBool(networkEntry, 'canWithDraw'),
+                        'fee': this.safeNumber(networkEntry, 'fee'),
+                        'precision': this.parseNumber(this.parsePrecision(this.safeString(networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    };
+                }
             }
-            const networkCode = this.networkIdToCode(networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure({
+                    'id': id,
+                    'code': code,
+                    'precision': undefined,
+                    'type': undefined,
+                    'name': undefined,
+                    'active': undefined,
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
                     'limits': {
                         'withdraw': {
-                            'min': this.safeNumber(networkEntry, 'min'),
+                            'min': undefined,
                             'max': undefined,
                         },
                         'deposit': {
-                            'min': this.safeNumber(networkEntry, 'minTransfer'),
+                            'min': undefined,
                             'max': undefined,
                         },
                     },
-                    'active': undefined,
-                    'deposit': undefined,
-                    'withdraw': this.safeBool(networkEntry, 'canWithDraw'),
-                    'fee': this.safeNumber(networkEntry, 'fee'),
-                    'precision': this.parseNumber(this.parsePrecision(this.safeString(networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                };
+                    'networks': networks,
+                    'info': chains,
+                });
             }
         }
-        return this.safeCurrencyStructure({
-            'id': id,
-            'code': code,
-            'precision': undefined,
-            'type': undefined,
-            'name': undefined,
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'limits': {
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        });
+        return result;
     }
     /**
      * @method
@@ -804,9 +809,10 @@ export default class lbank extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const marketSymbol = this.safeString(market, 'symbol', '');
         if (this.safeBool(market, 'swap', false)) {
-            const responseForSwap = await this.fetchTickers([market['symbol']], params);
-            const swapTicker = this.safeDict(responseForSwap, market['symbol']);
+            const responseForSwap = await this.fetchTickers([marketSymbol], params);
+            const swapTicker = this.safeDict(responseForSwap, marketSymbol);
             return swapTicker;
         }
         const request = {
@@ -1366,22 +1372,6 @@ export default class lbank extends Exchange {
             }
             return this.safeBalance(result);
         }
-        // from spotPrivatePostSupplementUserInfo
-        const isArray = Array.isArray(data);
-        if (isArray) {
-            for (let i = 0; i < data.length; i++) {
-                const item = this.safeDict(data, i);
-                const currencyId = this.safeString(item, 'coin');
-                const codeInner = this.safeCurrencyCode(currencyId);
-                const account = this.account();
-                account['free'] = this.safeString(item, 'usableAmt');
-                account['used'] = this.safeString(item, 'freezeAmt');
-                if (codeInner !== undefined) {
-                    result[codeInner] = account;
-                }
-            }
-            return this.safeBalance(result);
-        }
         return this.safeBalance(result);
     }
     parseFundingRate(ticker, market = undefined) {
@@ -1445,7 +1435,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const responseForSwap = await this.fetchFundingRates([market['symbol']], params);
+        const marketSymbol = this.safeString(market, 'symbol', '');
+        const responseForSwap = await this.fetchFundingRates([marketSymbol], params);
         const fundingRate = this.safeDict(responseForSwap, market['symbol']);
         return fundingRate;
     }
@@ -1608,8 +1599,8 @@ export default class lbank extends Exchange {
         const fees = this.safeList(response, 'data', []);
         const result = {};
         for (let i = 0; i < fees.length; i++) {
-            const fee = this.parseTradingFee(fees[i]);
-            const symbol = fee['symbol'];
+            const fee = this.parseTradingFee(this.extend({}, fees[i]));
+            const symbol = this.safeString(fee, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = fee;
             }
@@ -2006,12 +1997,6 @@ export default class lbank extends Exchange {
             return this.parseOrder(this.safeDict(result, 0, {}));
         }
         else {
-            // const parsedOrders = [];
-            // for (let i = 0; i < numOrders; i++) {
-            //     const parsedOrder = this.parseOrder (result[i]);
-            //     parsedOrders.push (parsedOrder);
-            // }
-            // return parsedOrders;
             throw new BadRequest(this.id + ' fetchOrder() can only fetch one order at a time');
         }
     }
@@ -2050,7 +2035,8 @@ export default class lbank extends Exchange {
         }
         if (sinceValue !== undefined) {
             request['start_date'] = this.ymd(sinceValue, '-'); // max query 2 days ago
-            request['end_date'] = this.ymd(sinceValue + 86400000, '-'); // will cover 2 days
+            const endValue = sinceValue + 86400000;
+            request['end_date'] = this.ymd(endValue, '-'); // will cover 2 days
         }
         const response = await this.spotPrivatePostTransactionHistory(this.extend(request, paramsOmitted));
         //
@@ -3101,19 +3087,16 @@ export default class lbank extends Exchange {
             let sign = '';
             if (signatureMethod === 'RSA') {
                 const cacheSecretAsPem = this.safeBool(this.options, 'cacheSecretAsPem', true);
+                const cachedPem = this.safeString(this.options, 'pem');
                 let pem = undefined;
-                if (cacheSecretAsPem) {
-                    const cachedPem = this.safeString(this.options, 'pem');
-                    if (cachedPem === undefined) {
-                        pem = this.convertSecretToPem(this.encode(this.secret));
-                        this.options['pem'] = pem;
-                    }
-                    else {
-                        pem = cachedPem;
-                    }
+                if (cacheSecretAsPem && (cachedPem !== undefined)) {
+                    pem = cachedPem;
                 }
                 else {
-                    pem = this.convertSecretToPem(this.encode(this.secret));
+                    pem = this.convertSecretToPem(this.secret);
+                    if (cacheSecretAsPem) {
+                        this.options['pem'] = pem;
+                    }
                 }
                 sign = rsa(uppercaseHash, pem, sha256);
             }
@@ -3139,7 +3122,7 @@ export default class lbank extends Exchange {
         for (let i = 0; i <= fullLines; i++) {
             const start = i * 64;
             const end = this.sum(start, 64);
-            pem += this.secret.slice(start, end) + "\n"; // eslint-disable-line
+            pem += secret.slice(start, end) + "\n"; // eslint-disable-line
         }
         return pem + '-----END PRIVATE KEY-----';
     }
@@ -3204,7 +3187,7 @@ export default class lbank extends Exchange {
                 '10701': 'invalid asset code',
                 '10702': 'not allowed deposit',
             }, errorCode, this.json(response));
-            const ErrorClass = this.safeValue({
+            this.throwExactlyMatchedException({
                 '10001': BadRequest,
                 '10002': AuthenticationError,
                 '10003': BadRequest,
@@ -3254,8 +3237,8 @@ export default class lbank extends Exchange {
                 '10601': ExchangeError, // 'Interface closed unavailable',
                 '10701': BadSymbol, // 'invalid asset code',
                 '10702': PermissionDenied, // 'not allowed deposit',
-            }, errorCode, ExchangeError);
-            throw new ErrorClass(message);
+            }, errorCode, message);
+            throw new ExchangeError(message);
         }
         return undefined;
     }

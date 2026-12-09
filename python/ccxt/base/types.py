@@ -504,6 +504,7 @@ class MarketInterface(TypedDict):
     created: Int
     baseName: Str
     id2: Str
+    product: Str
     instIdCode: Int
     tiers: dict[str, Any]
     info: dict[str, Any]
@@ -514,6 +515,7 @@ class MarketInterface(TypedDict):
     resolved: Bool
     resolvedOutcome: Str
     outcomes: list['PredictionOutcome']
+    marketId: Str
 
 class Limit(TypedDict):
     min: Num

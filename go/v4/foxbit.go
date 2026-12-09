@@ -12,7 +12,6 @@ type Foxbit struct {
 
 func newFoxbit() *Foxbit {
 	p := &Foxbit{}
-	setDefaults(p)
 	return p
 }
 
@@ -434,7 +433,11 @@ func (this *Foxbit) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	//     }
 	//   ]
 	// }
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(data)}
 	return nil
@@ -443,17 +446,26 @@ func (this *Foxbit) ParseCurrency(rawCurrency any) map[string]any {
 	var currencyId *string = this.SafeString(rawCurrency, "symbol")
 	var name *string = this.SafeString(rawCurrency, "name")
 	var code *string = this.SafeCurrencyCode(currencyId)
-	var depositInfo map[string]any = SafeMapTyped(rawCurrency, "deposit_info")
-	var withdrawInfo map[string]any = SafeMapTyped(rawCurrency, "withdraw_info")
-	var networks []any = SafeListTyped(rawCurrency, "networks")
+	var depositInfo map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		depositInfo, _ = rawCurrencyMap1["deposit_info"].(map[string]any)
+	}
+	var withdrawInfo map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		withdrawInfo, _ = rawCurrencyMap1["withdraw_info"].(map[string]any)
+	}
+	var networks []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		networks, _ = rawCurrencyMap["networks"].([]any)
+	}
 	var typeVar *string = this.SafeStringLower(rawCurrency, "type")
 	var parsedNetworks map[string]any = map[string]any{}
 	for j := 0; j < len(networks); j++ {
-		var network map[string]any = SafeMapTyped(networks, j)
+		var network, _ = networks[j].(map[string]any)
 		var networkId *string = this.SafeString(network, "code")
 		var networkCode *string = this.NetworkIdToCode(networkId, code)
-		var networkWithdrawInfo map[string]any = SafeMapTyped(network, "withdraw_info")
-		var networkDepositInfo map[string]any = SafeMapTyped(network, "deposit_info")
+		var networkWithdrawInfo, _ = network["withdraw_info"].(map[string]any)
+		var networkDepositInfo, _ = network["deposit_info"].(map[string]any)
 		if networkCode != nil {
 			parsedNetworks[*networkCode] = map[string]any{
 				"info":      rawCurrency,
@@ -629,7 +641,11 @@ func (this *Foxbit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	//       }
 	//     ]
 	//   }
-	var markets []any = SafeListTypedDefault(response, "data", []any{})
+	var markets []any
+	markets, _ = response["data"].([]any)
+	if markets == nil {
+		markets = []any{}
+	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(markets))}
 	return nil
@@ -654,14 +670,14 @@ func (this *Foxbit) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"market": market["id"],
 	}
@@ -702,8 +718,15 @@ func (this *Foxbit) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	//      }
 	//    ]
 	//  }
-	var data []any = SafeListTyped(response, "data")
-	var result map[string]any = this.SafeDictMap(data, 0, map[string]any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	var result map[string]any
+	if 0 < len(data) {
+		result, _ = data[0].(map[string]any)
+	}
+	if result == nil {
+		result = map[string]any{}
+	}
 
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(result, market)}
 	return nil
@@ -730,14 +753,14 @@ func (this *Foxbit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r1 := <-this.V3PublicGetMarketsTicker24hr(params)
 	if r1.Err != nil {
@@ -765,7 +788,11 @@ func (this *Foxbit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	//      }
 	//    ]
 	//  }
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(data, symbolsNormalized))}
 	return nil
@@ -789,9 +816,9 @@ func (this *Foxbit) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingF
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -809,16 +836,15 @@ func (this *Foxbit) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingF
 	//         "taker": "0.005"
 	//     }
 	// ]
-	var data []any = SafeListTyped(response, "data")
+	var data []any
+	data, _ = response["data"].([]any)
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(data); i++ {
-		var entry any = data[i]
+		var entry, _ = data[i].(map[string]any)
 		var marketId *string = this.SafeString(entry, "market_symbol")
 		var market map[string]any = this.SafeMarket(marketId)
-		var symbol *string = SafeStringPtr(market["symbol"])
-		if symbol != nil {
-			result[*symbol] = TradingFeeInterfaceToMap(this.ParseTradingFee(entry, market))
-		}
+		var symbol string = *this.SafeString(market, "symbol", "")
+		result[symbol] = TradingFeeInterfaceToMap(this.ParseTradingFee(data[i], market))
 	}
 
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(result)}
@@ -847,23 +873,25 @@ func (this *Foxbit) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var defaultLimit int = 20
 	var request map[string]any = map[string]any{
-		"market": market["id"],
-		"depth": func() any {
-			if limit == nil {
-				return defaultLimit
-			}
-			return limit
-		}(),
+		"market": nil,
+	}
+	if market.Id != nil {
+		request["market"] = *market.Id
+	}
+	if limit == nil {
+		request["depth"] = defaultLimit
+	} else {
+		request["depth"] = limit
 	}
 
 	r1 := <-this.V3PublicGetMarketsMarketOrderbook(this.Extend(request, params))
@@ -912,33 +940,30 @@ func (this *Foxbit) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Foxbit) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Foxbit) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Foxbit) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, optionalArgs ...any) any {
+func (this *Foxbit) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"market": market["id"],
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 200 {
 			request["page_size"] = 200
 		}
@@ -958,7 +983,11 @@ func (this *Foxbit) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, op
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
 	return nil
@@ -976,30 +1005,30 @@ func (this *Foxbit) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, op
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Foxbit) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *Foxbit) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Foxbit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Foxbit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var interval *string = this.SafeString(this.Timeframes, timeframe, timeframe)
 	var request map[string]any = map[string]any{
 		"market":   market["id"],
@@ -1009,7 +1038,7 @@ func (this *Foxbit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		request["start_time"] = this.Iso8601(since)
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 		if *limit > 500 {
 			request["limit"] = 500
 		}
@@ -1036,7 +1065,7 @@ func (this *Foxbit) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	//         "15466.34096391" // taker buy quote volume
 	//     ]
 	// ]
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(this.ToArray(response), market, interval, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(this.ToArray(response), market, *interval, since, limit, false))}
 	return nil
 }
 
@@ -1058,19 +1087,19 @@ func (this *Foxbit) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 
-	r1 := <-this.V3PrivateGetAccounts(params)
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.V3PrivateGetAccounts(params)
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = responseReply.Value
 	// {
 	//     "data": [
 	//         {
@@ -1081,12 +1110,13 @@ func (this *Foxbit) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	//         }
 	//     ]
 	// }
-	var accounts []any = SafeListTyped(response, "data")
+	var accounts []any
+	accounts, _ = response["data"].([]any)
 	var result map[string]any = map[string]any{
-		"info": response,
+		"info": responseReply.Raw,
 	}
 	for i := 0; i < len(accounts); i++ {
-		var account map[string]any = SafeMapTyped(accounts, i)
+		var account, _ = accounts[i].(map[string]any)
 		var currencyId *string = this.SafeString(account, "currency_symbol")
 		var currencyCode *string = this.SafeCurrencyCode(currencyId)
 		var total *string = this.SafeString(account, "balance")
@@ -1117,22 +1147,17 @@ func (this *Foxbit) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Foxbit) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Foxbit) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Foxbit) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Foxbit) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.FetchOrdersByStatusAsync("ACTIVE", symbol, since, limit, params)
 	if r.Err != nil {
@@ -1158,22 +1183,17 @@ func (this *Foxbit) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Foxbit) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Foxbit) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Foxbit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Foxbit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
 	r := <-this.FetchOrdersByStatusAsync("FILLED", symbol, since, limit, params)
 	if r.Err != nil {
@@ -1187,6 +1207,20 @@ func (this *Foxbit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optional
 	}
 	return nil
 }
+
+/**
+ * @method
+ * @name foxbit#fetchCanceledOrders
+ * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+ * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+ * @param {string} [symbol] unified market symbol of the market orders were made in
+ * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+ * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+ * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+ * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+ */
 func (this *Foxbit) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
@@ -1203,25 +1237,61 @@ func (this *Foxbit) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], option
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
+	var state *string = this.SafeString(params, "state")
+	if state != nil {
+		if (state == nil || *state != "CANCELED") && (state == nil || *state != "PARTIALLY_CANCELED") {
+			panic(BadRequest(this.Id + " fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED"))
+		}
 
-	r := <-this.FetchOrdersByStatusAsync("CANCELED", symbol, since, limit, params)
-	if r.Err != nil {
-		panic(r.Err)
+		r := <-this.FetchOrdersByStatusAsync(state, symbol, since, limit, this.Omit(params, "state"))
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var retRes91919 []any = OrdersToList(r.Value)
+		if retRes91919 == nil {
+			ch <- AsyncResult[[]Order]{Value: nil}
+		} else {
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes91919)}
+		}
+		return nil
 	}
-	var retRes90115 []any = OrdersToList(r.Value)
-	if retRes90115 == nil {
-		ch <- AsyncResult[[]Order]{Value: nil}
-	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes90115)}
+	if this.SafeString(params, "page") != nil {
+		panic(BadRequest(this.Id + " fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both"))
 	}
+
+	r1 := <-this.FetchOrdersByStatusAsync("CANCELED", symbol, since, limit, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var canceled []any = OrdersToList(r1.Value)
+
+	r2 := <-this.FetchOrdersByStatusAsync("PARTIALLY_CANCELED", symbol, since, limit, params)
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	var partiallyCanceled []any = nil
+	if r2.Value != nil {
+		partiallyCanceled = OrdersToList(r2.Value)
+	}
+	var orders []any = this.SortBy(this.ArrayConcat(canceled, partiallyCanceled), "timestamp")
+	var pageLimit *int64 = limit
+	if pageLimit == nil {
+		pageLimitValue := int64(10)
+		pageLimit = &pageLimitValue
+	} else if pageLimit != nil && *pageLimit > 100 {
+		pageLimitValue2 := int64(100)
+		pageLimit = &pageLimitValue2
+	}
+
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(orders, since, pageLimit, "timestamp", true))}
 	return nil
 }
-func (this *Foxbit) FetchOrdersByStatusAsync(status string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Foxbit) FetchOrdersByStatusAsync(status any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchOrdersByStatusBody(ch, status, optionalArgs...)
 	return ch
 }
-func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) any {
+func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1232,9 +1302,9 @@ func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1251,7 +1321,7 @@ func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status
 		request["start_time"] = this.Iso8601(since)
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 100 {
 			request["page_size"] = 100
 		}
@@ -1262,7 +1332,11 @@ func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data))}
 	return nil
@@ -1285,26 +1359,26 @@ func (this *Foxbit) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status
  * @param {string} [params.clientOrderId] a unique identifier for the order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Foxbit) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Foxbit) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var typeValue string = strings.ToUpper(typeVar)
 	if (typeValue != "LIMIT") && (typeValue != "MARKET") && (typeValue != "STOP_MARKET") && (typeValue != "STOP_LIMIT") && (typeValue != "INSTANT") {
 		panic(InvalidOrder("Invalid order type: " + typeValue + ". Must be one of: limit, market, stop_market, stop_limit, instant."))
@@ -1312,7 +1386,7 @@ func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var timeInForce *string = this.SafeStringUpper(params, "timeInForce")
 	var postOnly *bool = this.SafeBool(params, "postOnly", false)
 	var triggerPrice *float64 = this.SafeNumber(params, "triggerPrice")
-	this.CheckRequiredArgument("createOrder", side, "side")
+	this.CheckRequiredArgument("createOrder", &side, "side")
 	var request map[string]any = map[string]any{
 		"market_symbol": market["id"],
 		"side":          strings.ToUpper(side),
@@ -1334,15 +1408,15 @@ func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		request["post_only"] = true
 	}
 	if triggerPrice != nil {
-		request["stop_price"] = this.PriceToPrecision(symbol, triggerPrice)
+		request["stop_price"] = this.PriceToPrecision(&symbol, triggerPrice)
 	}
 	if typeValue == "INSTANT" {
-		request["amount"] = this.PriceToPrecision(symbol, amount)
+		request["amount"] = this.PriceToPrecision(&symbol, amount)
 	} else {
-		request["quantity"] = this.AmountToPrecision(symbol, amount)
+		request["quantity"] = this.AmountToPrecision(&symbol, amount)
 	}
 	if (typeValue == "LIMIT") || (typeValue == "STOP_LIMIT") {
-		request["price"] = this.PriceToPrecision(symbol, price)
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
 	if clientOrderId != nil {
@@ -1374,30 +1448,34 @@ func (this *Foxbit) createOrderBody(ch chan AsyncResult[Order], symbol string, t
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Foxbit) CreateOrdersAsync(orders []any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Foxbit) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Foxbit) createOrdersBody(ch chan AsyncResult[[]Order], orders []any, optionalArgs ...any) any {
+func (this *Foxbit) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var ordersRequests []any = []any{}
 	for i := 0; i < len(orders); i++ {
-		var order map[string]any = SafeMapTyped(orders, i)
+		var order map[string]any = orders[i]
 		var symbol *string = this.SafeString(order, "symbol")
-		var market map[string]any = this.Market(symbol)
+		var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
 		var typeVar *string = this.SafeStringUpper(order, "type", "")
-		var orderParams map[string]any = this.SafeDictMap(order, "params", map[string]any{})
+		var orderParams map[string]any
+		orderParams, _ = order["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
+		}
 		if (typeVar == nil || *typeVar != "LIMIT") && (typeVar == nil || *typeVar != "MARKET") && (typeVar == nil || *typeVar != "STOP_MARKET") && (typeVar == nil || *typeVar != "STOP_LIMIT") && (typeVar == nil || *typeVar != "INSTANT") {
 			panic(InvalidOrder("Invalid order type: " + *typeVar + ". Must be one of: limit, market, stop_market, stop_limit, instant."))
 		}
@@ -1405,9 +1483,12 @@ func (this *Foxbit) createOrdersBody(ch chan AsyncResult[[]Order], orders []any,
 		var postOnly *bool = this.SafeBool(orderParams, "postOnly", false)
 		var triggerPrice *float64 = this.SafeNumber(orderParams, "triggerPrice")
 		var request map[string]any = map[string]any{
-			"market_symbol": market["id"],
+			"market_symbol": nil,
 			"side":          this.SafeStringUpper(order, "side"),
 			"type":          typeVar,
+		}
+		if market.Id != nil {
+			request["market_symbol"] = *market.Id
 		}
 		if (typeVar != nil && *typeVar == "STOP_MARKET") || (typeVar != nil && *typeVar == "STOP_LIMIT") {
 			if triggerPrice == nil {
@@ -1464,7 +1545,11 @@ func (this *Foxbit) createOrdersBody(ch chan AsyncResult[[]Order], orders []any,
 	//         }
 	//     ]
 	// }
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(data))}
 	return nil
@@ -1492,9 +1577,9 @@ func (this *Foxbit) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1517,8 +1602,15 @@ func (this *Foxbit) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	//         }
 	//     ]
 	// }
-	var data []any = SafeListTyped(response, "data")
-	var result map[string]any = this.SafeDictMap(data, 0, map[string]any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	var result map[string]any
+	if 0 < len(data) {
+		result, _ = data[0].(map[string]any)
+	}
+	if result == nil {
+		result = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(result)}
 	return nil
@@ -1545,9 +1637,9 @@ func (this *Foxbit) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1556,9 +1648,12 @@ func (this *Foxbit) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 		"type": "ALL",
 	}
 	if symbol != nil {
-		var market map[string]any = this.Market(symbol)
+		var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
 		request["type"] = "MARKET"
-		request["market_symbol"] = market["id"]
+		request["market_symbol"] = nil
+		if market.Id != nil {
+			request["market_symbol"] = *market.Id
+		}
 	}
 
 	r1 := <-this.V3PrivatePutOrdersCancel(this.Extend(request, params))
@@ -1603,9 +1698,9 @@ func (this *Foxbit) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1636,8 +1731,7 @@ func (this *Foxbit) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	//     "instant_amount_executed": "290.0",
 	//     "created_at": "2021-02-15T22:06:32.999Z",
 	//     "trades_count": "2",
-	//     "remark": "A remarkable note for the order.",
-	//     "funds_received": "290.0"
+	//     "remark": "A remarkable note for the order."
 	// }
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(response)}
 	return nil
@@ -1656,25 +1750,20 @@ func (this *Foxbit) fetchOrderBody(ch chan AsyncResult[Order], id string, option
  * @param {string} [params.side] Enum: BUY, SELL
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Foxbit) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Foxbit) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Foxbit) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Foxbit) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1689,7 +1778,7 @@ func (this *Foxbit) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
 		request["start_time"] = this.Iso8601(since)
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 100 {
 			request["page_size"] = 100
 		}
@@ -1718,12 +1807,15 @@ func (this *Foxbit) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
 	//         "instant_amount_executed": "290.0",
 	//         "created_at": "2021-02-15T22:06:32.999Z",
 	//         "trades_count": "2",
-	//         "remark": "A remarkable note for the order.",
-	//         "funds_received": "290.0"
+	//         "remark": "A remarkable note for the order."
 	//         }
 	//     ]
 	// }
-	var list []any = SafeListTypedDefault(response, "data", []any{})
+	var list []any
+	list, _ = response["data"].([]any)
+	if list == nil {
+		list = []any{}
+	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(list, market, since, limit))}
 	return nil
@@ -1740,28 +1832,23 @@ func (this *Foxbit) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Foxbit) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Foxbit) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Foxbit) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Foxbit) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1774,7 +1861,7 @@ func (this *Foxbit) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 		request["start_time"] = this.Iso8601(since)
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 100 {
 			request["page_size"] = 100
 		}
@@ -1799,7 +1886,11 @@ func (this *Foxbit) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 	//         "created_at": "2021-02-15T22:06:32.999Z"
 	//     ]
 	// }
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
 	return nil
@@ -1825,14 +1916,14 @@ func (this *Foxbit) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency_symbol": currency["id"],
 	}
@@ -1888,9 +1979,9 @@ func (this *Foxbit) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1901,7 +1992,7 @@ func (this *Foxbit) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 		currency = this.Currency(code)
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 100 {
 			request["page_size"] = 100
 		}
@@ -1931,9 +2022,15 @@ func (this *Foxbit) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 	//         }
 	//     ]
 	// }
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit, map[string]any{
+		"type": "deposit",
+	}))}
 	return nil
 }
 
@@ -1964,9 +2061,9 @@ func (this *Foxbit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1977,7 +2074,7 @@ func (this *Foxbit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 		currency = this.Currency(code)
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 100 {
 			request["page_size"] = 100
 		}
@@ -2022,9 +2119,15 @@ func (this *Foxbit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	//         }
 	//     ]
 	// }
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(data, currency, since, limit, map[string]any{
+		"type": "withdrawal",
+	}))}
 	return nil
 }
 
@@ -2035,9 +2138,9 @@ func (this *Foxbit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
  * @param {string} [code] unified currency code
- * @param {int} [since] the earliest time in ms to fetch withdrawals for
- * @param {int} [limit] the maximum number of withdrawal structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+ * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+ * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
 func (this *Foxbit) FetchTransactionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
@@ -2056,6 +2159,9 @@ func (this *Foxbit) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], op
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
+	if this.SafeString(params, "page") != nil {
+		panic(BadRequest(this.Id + " fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals"))
+	}
 
 	r := <-this.FetchWithdrawalsAsync(code, since, limit, params)
 	if r.Err != nil {
@@ -2067,14 +2173,22 @@ func (this *Foxbit) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var deposits any = nil
+	var deposits []any = nil
 	if r1.Value != nil {
 		deposits = TransactionsToList(r1.Value)
 	}
 	var allTransactions []any = this.ArrayConcat(withdrawals, deposits)
 	var result []any = this.SortBy(allTransactions, "timestamp")
+	var pageLimit *int64 = limit
+	if pageLimit == nil {
+		pageLimitValue := int64(10)
+		pageLimit = &pageLimitValue
+	} else if pageLimit != nil && *pageLimit > 100 {
+		pageLimitValue2 := int64(100)
+		pageLimit = &pageLimitValue2
+	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(result)}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(result, since, pageLimit, "timestamp", true))}
 	return nil
 }
 
@@ -2097,27 +2211,34 @@ func (this *Foxbit) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.StatusPublicGetStatus(params)
-	if r.Err != nil {
-		panic(r.Err)
+	responseReply := <-this.StatusPublicGetStatus(params)
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r.Raw
-	// {
-	//     "data": {
-	//       "id": 1,
-	//       "attributes": {
-	//         "status": "NORMAL",
-	//         "createdAt": "2023-05-17T18:37:05.934Z",
-	//         "updatedAt": "2024-04-17T02:33:50.945Z",
-	//         "publishedAt": "2023-05-17T18:37:07.653Z",
-	//         "locale": "pt-BR"
-	//       }
-	//     },
-	//     "meta": {
+	var response map[string]any = responseReply.Value
+	//
+	//     {
+	//         "data": {
+	//             "id": 14,
+	//             "documentId": "cmzs3dj03nnturhys0xfch9w",
+	//             "alert": null,
+	//             "status": "NORMAL",
+	//             "updatedAt": "2026-10-31T18:46:16.100Z",
+	//             "locale": "pt-BR"
+	//         },
+	//         "meta": {}
 	//     }
-	// }
-	var data map[string]any = SafeMapTyped(response, "data")
-	var attributes map[string]any = SafeMapTyped(data, "attributes")
+	//
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
+	var attributes map[string]any
+	attributes, _ = data["attributes"].(map[string]any)
+	if attributes == nil {
+		attributes = data
+	}
 	var statusRaw *string = this.SafeString(attributes, "status")
 	var statusMap map[string]any = map[string]any{
 		"NORMAL":            "ok",
@@ -2129,7 +2250,7 @@ func (this *Foxbit) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 		"updated": this.Parse8601(this.SafeString(attributes, "updatedAt")),
 		"eta":     nil,
 		"url":     nil,
-		"info":    response,
+		"info":    responseReply.Raw,
 	})}
 	return nil
 }
@@ -2148,12 +2269,12 @@ func (this *Foxbit) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Foxbit) EditOrderAsync(id string, symbol any, typeVar any, side any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Foxbit) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol any, typeVar any, side any, optionalArgs ...any) any {
+func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -2162,37 +2283,37 @@ func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	this.CheckRequiredArgument("editOrder", symbol, "symbol")
-	var typeValue string = ToUpper(typeVar)
+	this.CheckRequiredArgument("editOrder", &symbol, "symbol")
+	var typeValue string = strings.ToUpper(typeVar)
 	if (typeValue != "LIMIT") && (typeValue != "MARKET") && (typeValue != "STOP_MARKET") && (typeValue != "INSTANT") {
 		panic(InvalidOrder("Invalid order type: " + typeValue + ". Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT."))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
-	this.CheckRequiredArgument("editOrder", side, "side")
+	var market map[string]any = this.Market(&symbol)
+	this.CheckRequiredArgument("editOrder", &side, "side")
 	var createRequest map[string]any = map[string]any{
 		"type":          typeValue,
-		"side":          ToUpper(side),
+		"side":          strings.ToUpper(side),
 		"market_symbol": market["id"],
 	}
 	if (typeValue == "LIMIT") || (typeValue == "MARKET") {
-		createRequest["quantity"] = this.AmountToPrecision(symbol, amount)
+		createRequest["quantity"] = this.AmountToPrecision(&symbol, amount)
 		if typeValue == "LIMIT" {
-			createRequest["price"] = this.PriceToPrecision(symbol, price)
+			createRequest["price"] = this.PriceToPrecision(&symbol, price)
 		}
 	}
 	if typeValue == "STOP_MARKET" {
-		createRequest["stop_price"] = this.PriceToPrecision(symbol, price)
-		createRequest["quantity"] = this.AmountToPrecision(symbol, amount)
+		createRequest["stop_price"] = this.PriceToPrecision(&symbol, price)
+		createRequest["quantity"] = this.AmountToPrecision(&symbol, amount)
 	}
 	if typeValue == "INSTANT" {
-		createRequest["amount"] = this.PriceToPrecision(symbol, amount)
+		createRequest["amount"] = this.PriceToPrecision(&symbol, amount)
 	}
 	var request map[string]any = map[string]any{
 		"mode": "ALLOW_FAILURE",
@@ -2217,7 +2338,11 @@ func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	//         "client_order_id": "451637946501"
 	//     }
 	// }
-	var created map[string]any = this.SafeDictMap(response, "create", map[string]any{})
+	var created map[string]any
+	created, _ = response["create"].(map[string]any)
+	if created == nil {
+		created = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(created, market)}
 	return nil
@@ -2235,26 +2360,26 @@ func (this *Foxbit) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
  * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Foxbit) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Foxbit) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Foxbit) withdrawBody(ch chan AsyncResult[Transaction], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Foxbit) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	tagWithdrawTag, paramsWithdrawTag := this.HandleParamString(params, "tag")
 	this.CheckAddress(address, code, tagWithdrawTag)
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency_symbol":     currency["id"],
 		"amount":              this.NumberToString(amount),
@@ -2275,13 +2400,22 @@ func (this *Foxbit) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	var response map[string]any = r1.Value
 
 	// {
-	//     "amount": "2",
+	//     "sn": "WBZYUBF73C4GUU",
+	//     "state": "SUBMITTED",
 	//     "currency_symbol": "xrp",
-	//     "network_code": "ripple",
-	//     "destination_address": "0x1234567890123456789012345678",
-	//     "destination_tag": "123456"
+	//     "amount": "2",
+	//     "fee": "0.25",
+	//     "created_at": "2026-10-07T16:45:00.000Z",
+	//     "details_crypto": {
+	//         "transaction_id": null,
+	//         "destination_address": "r00000000000000000000000000000000",
+	//         "destination_tag": "123456",
+	//         "network_code": "ripple"
+	//     }
 	// }
-	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response)}
+	ch <- AsyncResult[Transaction]{Value: TransactionFromMap(this.Extend(TransactionToMap(this.ParseTransaction(response, currency)), map[string]any{
+		"type": "withdrawal",
+	}))}
 	return nil
 }
 
@@ -2312,9 +2446,9 @@ func (this *Foxbit) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2324,7 +2458,7 @@ func (this *Foxbit) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		panic(ArgumentsRequired(this.Id + " fetchLedger() requires a code argument"))
 	}
 	if limit != nil {
-		request["page_size"] = limit
+		request["page_size"] = *limit
 		if *limit > 100 {
 			request["page_size"] = 100
 		}
@@ -2340,16 +2474,26 @@ func (this *Foxbit) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(data, currency, since, limit))}
 	return nil
 }
 func (this *Foxbit) ParseMarket(market any) map[string]any {
 	var id *string = this.SafeString(market, "symbol")
-	var baseAssets map[string]any = SafeMapTyped(market, "base")
+	var baseAssets map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		baseAssets, _ = marketMap["base"].(map[string]any)
+	}
 	var baseId *string = this.SafeString(baseAssets, "symbol")
-	var quoteAssets map[string]any = SafeMapTyped(market, "quote")
+	var quoteAssets map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		quoteAssets, _ = marketMap["quote"].(map[string]any)
+	}
 	var quoteId *string = this.SafeString(quoteAssets, "symbol")
 	var base *string = this.SafeCurrencyCode(baseId)
 	var quote *string = this.SafeCurrencyCode(quoteId)
@@ -2357,7 +2501,10 @@ func (this *Foxbit) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var symbol string = *base + "/" + *quote
-	var fees map[string]any = SafeMapTyped(market, "default_fees")
+	var fees map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		fees, _ = marketMap["default_fees"].(map[string]any)
+	}
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,
 		"symbol":         symbol,
@@ -2424,16 +2571,16 @@ func (this *Foxbit) ParseTradingFee(entry any, optionalArgs ...any) TradingFeeIn
 		"tierBased":  true,
 	})
 }
-func (this *Foxbit) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Foxbit) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketId *string = this.SafeString(ticker, "market_symbol")
 	var symbol *string = this.SafeSymbol(marketId, market, nil, "spot")
-	var rolling_24h map[string]any = SafeMapTyped(ticker, "rolling_24h")
-	var best map[string]any = SafeMapTyped(ticker, "best")
-	var bestAsk map[string]any = SafeMapTyped(best, "ask")
-	var bestBid map[string]any = SafeMapTyped(best, "bid")
-	var lastTrade map[string]any = SafeMapTyped(ticker, "last_trade")
+	var rolling_24h, _ = ticker["rolling_24h"].(map[string]any)
+	var best, _ = ticker["best"].(map[string]any)
+	var bestAsk, _ = best["ask"].(map[string]any)
+	var bestBid, _ = best["bid"].(map[string]any)
+	var lastTrade, _ = ticker["last_trade"].(map[string]any)
 	var lastPrice *string = this.SafeString(lastTrade, "price")
 	var change *string = this.SafeString(rolling_24h, "price_change")
 	var percentage *string = this.SafeString(rolling_24h, "price_change_percent")
@@ -2474,6 +2621,7 @@ func (this *Foxbit) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 func (this *Foxbit) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
+	var tradeMarket map[string]any = this.SafeMarket(this.SafeString(trade, "market_symbol"), market)
 	var timestamp any = this.ParseDate(this.SafeString(trade, "created_at"))
 	var price *string = this.SafeString(trade, "price")
 	var amount *string = this.SafeString(trade, "volume", this.SafeString(trade, "quantity"))
@@ -2481,7 +2629,7 @@ func (this *Foxbit) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var side *string = this.SafeStringLower(trade, "taker_side", privateSideField)
 	var cost *string = Precise.StringMul(price, amount)
 	var fee map[string]any = map[string]any{
-		"currency": this.SafeSymbol(this.SafeString(trade, "fee_currency_symbol")),
+		"currency": this.SafeCurrencyCode(this.SafeString(trade, "fee_currency_symbol")),
 		"cost":     this.SafeNumber(trade, "fee"),
 		"rate":     nil,
 	}
@@ -2490,20 +2638,20 @@ func (this *Foxbit) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
-		"symbol":       this.SafeString(market, "symbol"),
-		"order":        nil,
+		"symbol":       tradeMarket["symbol"],
+		"order":        this.SafeString(trade, "order_id"),
 		"type":         nil,
 		"side":         side,
-		"takerOrMaker": nil,
+		"takerOrMaker": this.SafeStringLower(trade, "role"),
 		"price":        price,
 		"amount":       amount,
 		"cost":         cost,
 		"fee":          fee,
-	}, market)
+	}, tradeMarket)
 }
 func (this *Foxbit) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
-		"PARTIALLY_CANCELED": "open",
+		"PARTIALLY_CANCELED": "canceled",
 		"ACTIVE":             "open",
 		"PARTIALLY_FILLED":   "open",
 		"FILLED":             "closed",
@@ -2512,7 +2660,7 @@ func (this *Foxbit) ParseOrderStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Foxbit) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Foxbit) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var symbol *string = this.SafeString(order, "market_symbol")
@@ -2532,12 +2680,7 @@ func (this *Foxbit) ParseOrder(order any, optionalArgs ...any) Order {
 	if (remaining != nil) && (filled != nil) {
 		amount = Precise.StringAdd(remaining, filled)
 	}
-	var cost *string = this.SafeString(order, "funds_received")
-	if (cost == nil) || (cost != nil && *cost == "") {
-		var priceAverage *string = this.SafeString(order, "price_avg")
-		var priceToCalculate *string = this.SafeString(order, "price", priceAverage)
-		cost = Precise.StringMul(priceToCalculate, amount)
-	}
+	var cost *string = Precise.StringMul(this.SafeString(order, "price_avg"), filled)
 	var side *string = this.SafeStringLower(order, "side")
 	var feeCurrency *string = this.SafeStringUpper(marketResolved, "quoteId")
 	if side != nil && *side == "buy" {
@@ -2552,7 +2695,7 @@ func (this *Foxbit) ParseOrder(order any, optionalArgs ...any) Order {
 		"lastTradeTimestamp": nil,
 		"status":             this.ParseOrderStatus(this.SafeString(order, "state")),
 		"symbol":             this.SafeString(marketResolved, "symbol"),
-		"type":               this.SafeString(order, "type"),
+		"type":               this.SafeStringLower(order, "type"),
 		"timeInForce":        this.SafeString(order, "time_in_force"),
 		"postOnly":           this.SafeBool(order, "post_only"),
 		"reduceOnly":         nil,
@@ -2573,10 +2716,10 @@ func (this *Foxbit) ParseOrder(order any, optionalArgs ...any) Order {
 		},
 	})
 }
-func (this *Foxbit) ParseDepositAddress(depositAddress any, optionalArgs ...any) DepositAddress {
+func (this *Foxbit) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var network map[string]any = SafeMapTyped(depositAddress, "network")
+	var network, _ = depositAddress["network"].(map[string]any)
 	var networkId *string = this.SafeString(network, "code")
 	var currencyCode *string = this.SafeCurrencyCode(nil, currency)
 	var unifiedNetwork *string = this.NetworkIdToCode(networkId, currencyCode)
@@ -2590,35 +2733,36 @@ func (this *Foxbit) ParseDepositAddress(depositAddress any, optionalArgs ...any)
 }
 func (this *Foxbit) ParseTransactionStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
-		"SUBMITTING": "pending",
-		"SUBMITTED":  "pending",
-		"REJECTED":   "failed",
-		"CANCELLED":  "canceled",
-		"ACCEPTED":   "ok",
-		"WARNING":    "pending",
-		"UNBLOCKED":  "pending",
-		"BLOCKED":    "pending",
-		"PROCESSING": "pending",
-		"CANCELED":   "canceled",
-		"FAILED":     "failed",
-		"DONE":       "ok",
+		"SUBMITTING":                  "pending",
+		"SUBMITTED":                   "pending",
+		"REJECTED":                    "failed",
+		"AWAITING_TRAVEL_RULE":        "pending",
+		"AWAITING_TRAVEL_RULE_REVIEW": "pending",
+		"CANCELLED":                   "canceled",
+		"ACCEPTED":                    "ok",
+		"WARNING":                     "pending",
+		"UNBLOCKED":                   "pending",
+		"BLOCKED":                     "pending",
+		"MANUAL_CHARGEBACK_INITIATED": "pending",
+		"CHARGEDBACK":                 "failed",
+		"AWAITING_CONFIRMATION":       "pending",
+		"PROCESSING":                  "pending",
+		"CANCELED":                    "canceled",
+		"FAILED":                      "failed",
+		"DONE":                        "ok",
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Foxbit) ParseTransaction(transaction any, optionalArgs ...any) Transaction {
+func (this *Foxbit) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var cryptoDetails map[string]any = SafeMapTyped(transaction, "details_crypto")
-	var address *string = this.SafeString2(cryptoDetails, "receiving_address", "destination_address")
-	var sn *string = this.SafeString(transaction, "sn")
-	var typeVar string = "withdrawal"
-	if (sn != nil) && strings.HasPrefix(*sn, "D") {
-		typeVar = "deposit"
+	var cryptoDetails map[string]any
+	cryptoDetails, _ = transaction["details_crypto"].(map[string]any)
+	if cryptoDetails == nil {
+		cryptoDetails = transaction
 	}
+	var address *string = this.SafeString2(cryptoDetails, "receiving_address", "destination_address")
+	var tag *string = this.SafeString(cryptoDetails, "destination_tag")
 	var fee *string = this.SafeString(transaction, "fee", "0")
 	var amount *string = this.SafeString(transaction, "amount")
 	var currencySymbol *string = this.SafeString(transaction, "currency_symbol")
@@ -2644,14 +2788,14 @@ func (this *Foxbit) ParseTransaction(transaction any, optionalArgs ...any) Trans
 		"txid":        this.SafeString(cryptoDetails, "transaction_id"),
 		"timestamp":   timestamp,
 		"datetime":    datetime,
-		"network":     this.NetworkIdToCode(this.SafeString(transaction, "network_code"), currencyCode),
+		"network":     this.NetworkIdToCode(this.SafeString(cryptoDetails, "network_code"), currencyCode),
 		"address":     address,
 		"addressTo":   address,
 		"addressFrom": nil,
-		"tag":         this.SafeString(transaction, "destination_tag"),
-		"tagTo":       this.SafeString(transaction, "destination_tag"),
+		"tag":         tag,
+		"tagTo":       tag,
 		"tagFrom":     nil,
-		"type":        typeVar,
+		"type":        nil,
 		"amount":      this.ParseNumber(amount),
 		"currency":    currencyCode,
 		"status":      status,
@@ -2671,7 +2815,7 @@ func (this *Foxbit) ParseLedgerEntryType(typeVar *string) *string {
 	}
 	return this.SafeString(types, typeVar, typeVar)
 }
-func (this *Foxbit) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntry {
+func (this *Foxbit) ParseLedgerEntry(item map[string]any, optionalArgs ...any) LedgerEntry {
 	// {
 	//     "uuid": "f8e9f2d6-3c1e-4f2d-8f8e-9f2d6c1e4f2d",
 	//     "amount": "0.0001",
@@ -2694,7 +2838,7 @@ func (this *Foxbit) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntry 
 	var currencySymbol *string = this.SafeCurrencyCode(exchangeSymbol)
 	var direction string = "in"
 	var amount *float64 = this.SafeNumber(item, "amount")
-	var realAmount any = amount
+	var realAmount *float64 = amount
 	var balance *float64 = this.SafeNumber(item, "balance")
 	var fee map[string]any = map[string]any{
 		"cost":     this.SafeNumber(item, "fee"),
@@ -2706,12 +2850,14 @@ func (this *Foxbit) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntry 
 	if balance == nil {
 		panic(ExchangeError(this.Id + " parseLedgerEntry() missing balance"))
 	}
-	var before any = nil
+	var before *float64 = nil
 	if (amount != nil) && (balance != nil) {
-		before = (*balance - *amount)
+		beforeValue := (*balance - *amount)
+		before = &beforeValue
 		if 0 > *amount {
 			direction = "out"
-			realAmount = (-*amount)
+			realAmountVal := (-*amount)
+			realAmount = &realAmountVal
 		}
 	}
 	return LedgerEntryFromMap(map[string]any{
@@ -2737,7 +2883,7 @@ func (this *Foxbit) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var version string = api[0]
 	var urlPath string = api[1]
@@ -2751,12 +2897,19 @@ func (this *Foxbit) Sign(path string, optionalArgs ...any) map[string]any {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = *apiUrl + fullPath
-	var paramsOmitted any = this.Omit(params, this.ExtractParams(path))
+	var paramsOmitted map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var timestamp int64 = this.Milliseconds()
 	var query string = ""
 	var signatureQuery string = ""
 	if method == "GET" {
-		var paramKeys []string = ObjectKeys(paramsOmitted)
+		var paramsCopy map[string]any = this.Extend(map[string]any{}, paramsOmitted)
+		var paramKeys []string = nil
+		if paramsCopy != nil {
+			paramKeys = make([]string, 0, len(paramsCopy))
+			for objectKey := range paramsCopy {
+				paramKeys = append(paramKeys, objectKey)
+			}
+		}
 		var paramKeysLength int = len(paramKeys)
 		var lastKeyIndex int64 = int64(paramKeysLength) - 1
 		if paramKeysLength > 0 {
@@ -2774,13 +2927,13 @@ func (this *Foxbit) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	}
-	var requestBody any = nil
+	var requestBody *string = nil
+	var bodyToSignature string = ""
 	if (method == "POST") || (method == "PUT") {
-		requestBody = this.Json(paramsOmitted)
-	}
-	var bodyToSignature any = ""
-	if requestBody != nil {
-		bodyToSignature = requestBody
+		var jsonBody string = this.Json(paramsOmitted)
+		requestBodyStr := jsonBody
+		requestBody = &requestBodyStr
+		bodyToSignature = jsonBody
 	}
 	var headersValue map[string]any = map[string]any{
 		"Content-Type":        "application/json",
@@ -2788,8 +2941,8 @@ func (this *Foxbit) Sign(path string, optionalArgs ...any) map[string]any {
 		"X-FB-CLIENT-VERSION": this.GetCcxtVersion(),
 	}
 	if urlPath == "private" {
-		this.CheckRequiredCredentials()
-		var preHash *string = SafeStringPtr(Add(strconv.FormatInt(timestamp, 10)+method+fullPath+signatureQuery, bodyToSignature))
+		this.CheckRequiredCredentials(true)
+		var preHash string = strconv.FormatInt(timestamp, 10) + method + fullPath + signatureQuery + bodyToSignature
 		var signature string = this.Hmac(this.Encode(preHash), this.Encode(this.Secret), sha256, "hex")
 		headersValue["X-FB-ACCESS-KEY"] = this.ApiKey
 		headersValue["X-FB-ACCESS-TIMESTAMP"] = strconv.FormatInt(timestamp, 10)
@@ -2802,13 +2955,16 @@ func (this *Foxbit) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": headersValue,
 	}
 }
-func (this *Foxbit) HandleErrors(code int64, reason string, url string, method string, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Foxbit) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil
 	}
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	var codeError *string = this.SafeString(error, "code")
-	var details []any = SafeListTyped(error, "details")
+	var details, _ = error["details"].([]any)
 	var message *string = this.SafeString(error, "message", "")
 	var detailsString string = ""
 	if details != nil {
@@ -2818,9 +2974,10 @@ func (this *Foxbit) HandleErrors(code int64, reason string, url string, method s
 	}
 	if error != nil {
 		var feedback string = this.Id + " " + *message + " details: " + detailsString
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], detailsString, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], codeError, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
+		detailsStringStr := detailsString
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &detailsStringStr, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil
@@ -2973,7 +3130,11 @@ func (this *Foxbit) FetchTrades(symbol string, options ...FetchTradesOptions) ([
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3000,7 +3161,11 @@ func (this *Foxbit) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]O
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3043,7 +3208,11 @@ func (this *Foxbit) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3069,13 +3238,31 @@ func (this *Foxbit) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Or
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
 	var res []Order = r.Value
 	return res, nil
 }
+
+/**
+ * @method
+ * @name foxbit#fetchCanceledOrders
+ * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+ * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+ * @param {string} [symbol] unified market symbol of the market orders were made in
+ * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+ * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+ * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+ * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+ */
 func (this *Foxbit) FetchCanceledOrders(options ...FetchCanceledOrdersOptions) ([]Order, error) {
 
 	opts := FetchCanceledOrdersOptionsStruct{}
@@ -3153,7 +3340,7 @@ func (this *Foxbit) CreateOrders(orders []OrderRequest, options ...CreateOrdersO
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToArray(orders), opts.Params)
+	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3255,7 +3442,11 @@ func (this *Foxbit) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3281,7 +3472,11 @@ func (this *Foxbit) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, err
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3373,9 +3568,9 @@ func (this *Foxbit) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([]Tran
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
  * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
  * @param {string} [code] unified currency code
- * @param {int} [since] the earliest time in ms to fetch withdrawals for
- * @param {int} [limit] the maximum number of withdrawal structures to retrieve
- * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+ * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+ * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
 func (this *Foxbit) FetchTransactions(options ...FetchTransactionsOptions) ([]Transaction, error) {

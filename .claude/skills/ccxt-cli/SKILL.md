@@ -114,16 +114,18 @@ Private methods (`fetchBalance`, `createOrder`, `fetchMyTrades`, ...) need crede
 
 ### 1. Environment variables
 
-Pattern: `<EXCHANGEID>_<CREDENTIAL>` upper-cased. The credential names come from each exchange's `requiredCredentials` (`apiKey`, `secret`, `password`, `uid`, `walletAddress`, `privateKey`, ...):
+Pattern: `CCXT_<EXCHANGEID>_<CREDENTIAL>` upper-cased. The credential names come from each exchange's `requiredCredentials` (`apiKey`, `secret`, `password`, `uid`, `walletAddress`, `privateKey`, ...):
 
 ```bash
-export BINANCE_APIKEY=your_api_key
-export BINANCE_SECRET=your_secret
+export CCXT_BINANCE_APIKEY=your_api_key
+export CCXT_BINANCE_SECRET=your_secret
 ccxt binance fetchBalance
 
 # okx also needs a passphrase:
-export OKX_APIKEY=... OKX_SECRET=... OKX_PASSWORD=...
+export CCXT_OKX_APIKEY=... CCXT_OKX_SECRET=... CCXT_OKX_PASSWORD=...
 ```
+
+The unprefixed form (`BINANCE_APIKEY`) still works as a fallback: it is read only when the `CCXT_`-prefixed variable is unset or empty.
 
 Pass `--no-keys` to ignore detected credentials and force unauthenticated calls.
 

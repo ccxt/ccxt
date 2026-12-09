@@ -1,6 +1,7 @@
 package ccxt
 
 import (
+	"sync"
 	// "errors"
 	"encoding/json"
 	"fmt"
@@ -14,6 +15,28 @@ func getValueFromList(list any, keys []any, defVal any) any {
 	// a maybe-undefined element travels as a pointer; unwrap it so callers keep
 	// seeing plain scalars (nil pointer -> untyped nil)
 	switch l := list.(type) {
+	case [][]any:
+		for _, key := range keys {
+			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+				if keyInt >= 0 && keyInt < len(l) {
+					if l[keyInt] == nil {
+						return nil
+					}
+					return l[keyInt]
+				}
+			}
+		}
+	case []map[string]any:
+		for _, key := range keys {
+			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+				if keyInt >= 0 && keyInt < len(l) {
+					if l[keyInt] == nil {
+						return nil
+					}
+					return l[keyInt]
+				}
+			}
+		}
 	case []any:
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
@@ -26,7 +49,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
-					return derefScalar(l[keyInt])
+					return l[keyInt]
 				}
 			}
 		}
@@ -34,7 +57,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
-					return derefScalar(l[keyInt])
+					return l[keyInt]
 				}
 			}
 		}
@@ -42,7 +65,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
-					return derefScalar(l[keyInt])
+					return l[keyInt]
 				}
 			}
 		}
@@ -50,7 +73,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
-					return derefScalar(l[keyInt])
+					return l[keyInt]
 				}
 			}
 		}
@@ -58,7 +81,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
 				if keyInt >= 0 && keyInt < len(l) {
-					return derefScalar(l[keyInt])
+					return l[keyInt]
 				}
 			}
 		}
@@ -67,10 +90,7 @@ func getValueFromList(list any, keys []any, defVal any) any {
 }
 
 func SafeValueN(obj any, keys []any, defaultValue ...any) any {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	// normalize pointer-carried container/keys before any lookup: a typed nil must
 	// read as absent and a non-nil pointer as the value it points at
 	obj = derefScalar(obj)
@@ -88,6 +108,41 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 		}
 	}
 	if obj == nil {
+		return defVal
+	}
+
+	// a sync.Map (the options, the market tables) reads like a map
+	if syncDict, ok := obj.(*sync.Map); ok {
+		if syncDict == nil {
+			return defVal
+		}
+		for _, key := range keys {
+			if key == nil {
+				continue
+			}
+			if value, found := syncDict.Load(fmt.Sprintf("%v", key)); found {
+				value = derefScalar(value)
+				if value != nil && value != "" {
+					return value
+				}
+			}
+		}
+		return defVal
+	}
+
+	// a typed websocket cache reads like a map too
+	if safe, ok := obj.(safeDictionary); ok {
+		for _, key := range keys {
+			if key == nil {
+				continue
+			}
+			if value, found := safe.loadAny(fmt.Sprintf("%v", key)); found {
+				value = derefScalar(value)
+				if value != nil && value != "" {
+					return value
+				}
+			}
+		}
 		return defVal
 	}
 
@@ -116,6 +171,17 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 			}
 		}
 		return defVal
+	} else if clients, ok := obj.(map[string]*WSClient); ok {
+		// the ws client registry: a missing or nil entry reads as absent
+		for _, key := range keys {
+			if key == nil {
+				continue
+			}
+			if client, found := clients[fmt.Sprintf("%v", key)]; found && client != nil {
+				return client
+			}
+		}
+		return defVal
 	} else if bookMap, ok := obj.(map[string]map[string]any); ok {
 		// the ohlcv book is two-level: a symbol key answers its timeframe map
 		for _, key := range keys {
@@ -123,11 +189,8 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 				continue
 			}
 			keyStr := fmt.Sprintf("%v", key)
-			if found, present := bookMap[keyStr]; present {
-				var value any = derefScalar(found)
-				if value != nil {
-					return value
-				}
+			if found, present := bookMap[keyStr]; present && found != nil {
+				return found
 			}
 		}
 		return defVal
@@ -136,6 +199,10 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 	switch v := obj.(type) {
 	// handle slices
 	case []any:
+		return getValueFromList(v, keys, defVal)
+	case [][]any:
+		return getValueFromList(v, keys, defVal)
+	case []map[string]any:
 		return getValueFromList(v, keys, defVal)
 	case ListCache:
 		return getValueFromList([]any(v), keys, defVal)
@@ -205,6 +272,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 				return v.Data
 			}
 		}
+		return getValueFromList(v.ToArray(), keys, defVal)
 	case *ArrayCacheByTimestamp:
 		if len(keys) > 0 && keys[0] != nil {
 			keyStr := fmt.Sprintf("%v", keys[0])
@@ -215,6 +283,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 				return v.Data
 			}
 		}
+		return getValueFromList(v.ToArray(), keys, defVal)
 	case *ArrayCacheBySymbolById:
 		if len(keys) > 0 && keys[0] != nil {
 			keyStr := fmt.Sprintf("%v", keys[0])
@@ -225,6 +294,7 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 				return v.Data
 			}
 		}
+		return getValueFromList(v.ToArray(), keys, defVal)
 	case *ArrayCacheBySymbolBySide:
 		if len(keys) > 0 && keys[0] != nil {
 			keyStr := fmt.Sprintf("%v", keys[0])
@@ -235,17 +305,19 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 				return v.Data
 			}
 		}
+		return getValueFromList(v.ToArray(), keys, defVal)
 	default:
+		// a cache reads its rows by index, as the TS Array subclass does
+		if cache, ok := obj.(ArrayCacheInterface); ok {
+			return getValueFromList(cache.ToArray(), keys, defVal)
+		}
 		// Handle orderbook interfaces
 		if ob, ok := obj.(OrderBookInterface); ok { // TODO: should takes keys and not keys[0]
-			return ob.GetValue(derefScalar(keys[0]).(string), defVal)
+			return ob.GetValue(keys[0].(string), defVal)
 		}
 		if obs, ok := obj.(IOrderBookSide); ok { // TODO: should takes keys and not keys[0]
-			switch keys[0].(type) {
-			case string:
-				return obs.GetValue(derefScalar(keys[0]).(string), defVal)
-			case int:
-				return obs.GetData()[derefScalar(keys[0]).(int)]
+			if index, isInt := keys[0].(int); isInt {
+				return obs.GetData()[index]
 			}
 		}
 	}
@@ -265,7 +337,7 @@ func SafeStringN(obj any, keys []any, defaultValue any) any {
 	case int:
 		return strconv.Itoa(v)
 	case int8, int16, int32, int64:
-		return strconv.FormatInt(derefScalar(v).(int64), 10)
+		return strconv.FormatInt(v.(int64), 10)
 	case uint, uint8, uint16, uint32, uint64:
 		return strconv.FormatUint(v.(uint64), 10)
 	case float32:
@@ -279,17 +351,13 @@ func SafeStringN(obj any, keys []any, defaultValue any) any {
 	}
 }
 
-func (this *BaseExchange) SafeStringUpperN(obj any, keys []any, defaultValue ...any) *string {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
-	res := SafeStringUpperN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(string); ok {
+func (this *BaseExchange) SafeStringUpperN(obj any, keys []any, defaultValue ...string) *string {
+	res := SafeStringUpperN(obj, keys, nil)
+	if v, ok := res.(string); ok {
 		return &v
 	}
-	if defVal != nil {
-		v := ToString(defVal)
+	if len(defaultValue) > 0 {
+		v := defaultValue[0]
 		return &v
 	}
 	return nil
@@ -300,12 +368,12 @@ func SafeStringUpperN(obj any, keys []any, defaultValue any) any {
 	if value == nil {
 		return defaultValue
 	}
-	return strings.ToUpper(derefScalar(value).(string))
+	return strings.ToUpper(value.(string))
 }
 
 // SafeFloatN retrieves a float64 value from a nested structure
 func SafeFloatN(obj any, keys []any, defaultValue any) any {
-	value := derefScalar(SafeValueN(obj, keys, defaultValue))
+	value := SafeValueN(obj, keys, defaultValue)
 	if value == nil {
 		return defaultValue
 	}
@@ -338,7 +406,7 @@ func SafeFloatN(obj any, keys []any, defaultValue any) any {
 
 // SafeIntegerN retrieves an int64 value from a nested structure
 func SafeIntegerN(obj any, keys []any, defaultValue any) any {
-	value := derefScalar(SafeValueN(obj, keys, defaultValue))
+	value := SafeValueN(obj, keys, defaultValue)
 	if value == nil {
 		return nil
 	}
@@ -380,7 +448,7 @@ func SafeValue(obj any, key any, defaultValue any) any {
 
 // SafeString retrieves a string value from a nested structure
 func SafeString(obj any, key any, defaultValue any) any {
-	value := derefScalar(SafeValue(obj, key, nil))
+	value := SafeValue(obj, key, nil)
 	if value != nil {
 		switch v := value.(type) {
 		case string:
@@ -388,7 +456,7 @@ func SafeString(obj any, key any, defaultValue any) any {
 		case int:
 			return strconv.Itoa(v)
 		case int8, int16, int32, int64:
-			return strconv.FormatInt(derefScalar(v).(int64), 10)
+			return strconv.FormatInt(v.(int64), 10)
 		case uint, uint8, uint16, uint32, uint64:
 			return strconv.FormatUint(v.(uint64), 10)
 		case float32:
@@ -427,7 +495,7 @@ func SafeInteger(obj any, key any, defaultValue any) any {
 func SafeInt64(obj any, key any, defaultValue any) any {
 	res := SafeInteger(obj, key, defaultValue)
 	if res != nil {
-		return derefScalar(res).(int64)
+		return res.(int64)
 	}
 	return nil
 }
@@ -517,7 +585,7 @@ func SafeIntegerProduct2(obj any, key1, key2 any, multiplier any, defaultValue a
 
 // SafeBool retrieves a boolean value from a nested structure
 func SafeBool(obj any, key any, defaultValue any) any {
-	value := derefScalar(SafeValueN(obj, []any{key}, defaultValue))
+	value := SafeValueN(obj, []any{key}, defaultValue)
 	if value == nil {
 		return defaultValue
 	}
@@ -529,22 +597,7 @@ func SafeBool(obj any, key any, defaultValue any) any {
 	return defaultValue
 }
 
-// SafeStringPtr gives a transpiled string-ish accessor the pointer shape the hand-written
-// Safe* layer uses: a string becomes a *string, anything else (including the untyped nil
-// derefScalar produces for an absent value) stays absent as a nil pointer. Used by the
-// coerced SafeCurrencyCode/SafeSymbol signatures (see coerceTypedStringAccessors and
-// coerceTypedStringAccessorOverrides in build/goTranspiler.ts); mirrors how SafeString below
-// unwraps its own result. Exported because an exchange that overrides one of the two
-// accessors lives outside the ccxt package (pro/prediction) and the transpiler qualifies
-// package-level names there.
-func SafeStringPtr(v any) *string {
-	if s, ok := derefScalar(v).(string); ok {
-		return &s
-	}
-	return nil
-}
-
-// SafeBoolPtr is SafeStringPtr's bool twin: a bool becomes a *bool, anything else a nil pointer.
+// SafeBoolPtr gives a transpiled bool-ish read the pointer shape: a bool becomes a *bool, anything else a nil pointer.
 func SafeBoolPtr(v any) *bool {
 	if b, ok := derefScalar(v).(bool); ok {
 		return &b
@@ -555,16 +608,13 @@ func SafeBoolPtr(v any) *bool {
 // private wrappers
 
 func (this *BaseExchange) SafeString(obj any, key any, defaultValue ...any) *string {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeString(obj, key, defVal)
-	if v, ok := derefScalar(res).(string); ok {
+	if v, ok := res.(string); ok {
 		return &v
 	}
 	if defVal != nil {
-		v := ToString(defVal)
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -575,8 +625,8 @@ func (this *BaseExchange) SafeStringUpper(obj any, key any, defaultValue ...any)
 		v := strings.ToUpper(*res)
 		return &v
 	}
-	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -587,8 +637,8 @@ func (this *BaseExchange) SafeStringLower(obj any, key any, defaultValue ...any)
 		v := strings.ToLower(*res)
 		return &v
 	}
-	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -599,8 +649,8 @@ func (this *BaseExchange) SafeStringLower2(obj any, key any, key2 any, defaultVa
 		v := strings.ToLower(*res)
 		return &v
 	}
-	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -611,24 +661,21 @@ func (this *BaseExchange) SafeStringUpper2(obj any, key any, key2 any, defaultVa
 		v := strings.ToUpper(*res)
 		return &v
 	}
-	if len(defaultValue) > 0 && derefScalar(defaultValue[0]) != nil {
-		v := ToString(derefScalar(defaultValue[0]))
+	if defVal := safeOptionalDefault(defaultValue); defVal != nil {
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
 }
 
 func (this *BaseExchange) SafeString2(obj any, key any, key2 any, defaultValue ...any) *string {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeString2(obj, key, key2, defVal)
-	if v, ok := derefScalar(res).(string); ok {
+	if v, ok := res.(string); ok {
 		return &v
 	}
 	if defVal != nil {
-		v := ToString(defVal)
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
@@ -636,32 +683,25 @@ func (this *BaseExchange) SafeString2(obj any, key any, key2 any, defaultValue .
 
 func (this *BaseExchange) SafeStringN(obj any, keys2 any, defaultValue ...any) *string {
 	keys := keys2.([]any)
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeStringN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(string); ok {
+	if v, ok := res.(string); ok {
 		return &v
 	}
 	if defVal != nil {
-		v := ToString(defVal)
+		v := fmt.Sprint(defVal)
 		return &v
 	}
 	return nil
 }
 
-func (this *BaseExchange) SafeStringLowerN(obj any, keys []any, defaultValue ...any) *string {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
-	res := SafeStringLowerN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(string); ok {
+func (this *BaseExchange) SafeStringLowerN(obj any, keys []any, defaultValue ...string) *string {
+	res := SafeStringLowerN(obj, keys, nil)
+	if v, ok := res.(string); ok {
 		return &v
 	}
-	if defVal != nil {
-		v := ToString(defVal)
+	if len(defaultValue) > 0 {
+		v := defaultValue[0]
 		return &v
 	}
 	return nil
@@ -672,81 +712,60 @@ func SafeStringLowerN(obj any, keys []any, defaultValue any) any {
 	if value == nil {
 		return defaultValue
 	}
-	return strings.ToLower(derefScalar(value).(string))
+	return strings.ToLower(value.(string))
 }
 
-func (this *BaseExchange) SafeFloat(obj any, key any, defaultValue ...any) *float64 {
+func (this *BaseExchange) SafeFloat(obj any, key any, defaultValue ...float64) *float64 {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := SafeFloat(obj, key, defVal)
-	if v, ok := derefScalar(res).(float64); ok {
+	if v, ok := res.(float64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
-	case float64:
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
-	case int64:
-		v := float64(d)
-		return &v
-	case int:
-		v := float64(d)
-		return &v
 	}
 	return nil
 }
 
-func (this *BaseExchange) SafeFloat2(obj any, key any, key2 any, defaultValue ...any) *float64 {
+func (this *BaseExchange) SafeFloat2(obj any, key any, key2 any, defaultValue ...float64) *float64 {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := SafeFloat2(obj, key, key2, defVal)
-	if v, ok := derefScalar(res).(float64); ok {
+	if v, ok := res.(float64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
-	case float64:
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
-	case int64:
-		v := float64(d)
-		return &v
-	case int:
-		v := float64(d)
-		return &v
 	}
 	return nil
 }
 
-func (this *BaseExchange) SafeFloatN(obj any, keys []any, defaultValue ...any) *float64 {
+func (this *BaseExchange) SafeFloatN(obj any, keys []any, defaultValue ...float64) *float64 {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := SafeFloatN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(float64); ok {
+	if v, ok := res.(float64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
-	case float64:
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
-	case int64:
-		v := float64(d)
-		return &v
-	case int:
-		v := float64(d)
-		return &v
 	}
 	return nil
 }
 
-// toFloat64Ptr boxes the value a numeric helper handed back as `any` into the *float64
-// shape the Safe*Number accessors return: an absent value (untyped or typed nil) stays
-// nil, any Go numeric becomes a float64 pointer — the Go encoding of the TS `number`,
-// matching what the hand-written SafeFloat layer does with a default value.
+// toFloat64Ptr boxes an already-dereferenced value into *float64.
 func toFloat64Ptr(v any) *float64 {
-	switch n := derefScalar(v).(type) {
+	switch n := v.(type) {
 	case float64:
 		return &n
 	case int64:
@@ -767,55 +786,36 @@ func toFloat64Ptr(v any) *float64 {
 // (build/go-local-types.js) — nil pointer = absent, present zero = non-nil pointer.
 
 func (this *BaseExchange) SafeNumber(obj any, key any, defaultValue ...any) *float64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
 	var value *string = this.SafeString(obj, key)
-	return this.ParseNumber(value, defVal)
+	return this.ParseNumber(value, defaultValue...)
 }
 
 func (this *BaseExchange) SafeNumber2(obj any, key1 any, key2 any, defaultValue ...any) *float64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
 	var value *string = this.SafeString2(obj, key1, key2)
-	return this.ParseNumber(value, defVal)
+	return this.ParseNumber(value, defaultValue...)
 }
 
 func (this *BaseExchange) SafeNumberN(obj any, keys any, defaultValue ...any) *float64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
 	var value *string = this.SafeStringN(obj, keys)
-	return this.ParseNumber(value, defVal)
+	return this.ParseNumber(value, defaultValue...)
 }
 
 func (this *BaseExchange) SafeNumberOmitZero(obj any, key any, defaultValue ...any) *float64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
 	var value *string = this.SafeString(obj, key)
 	var final *float64 = this.ParseNumber(this.OmitZero(value))
-	if final == nil {
-		return toFloat64Ptr(defVal)
+	if final == nil && len(defaultValue) > 0 {
+		return toFloat64Ptr(safeOptionalDefault(defaultValue))
 	}
 	return final
 }
 
 func (this *BaseExchange) SafeInteger(obj any, key any, defaultValue ...any) *int64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeInteger(obj, key, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
+	switch d := defVal.(type) {
 	case int64:
 		return &d
 	case int:
@@ -828,16 +828,23 @@ func (this *BaseExchange) SafeInteger(obj any, key any, defaultValue ...any) *in
 	return nil
 }
 
-func (this *BaseExchange) SafeInteger2(obj any, key any, key2 any, defaultValue ...any) *int64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+// SafeIntegerOmitZero mirrors the TS safeIntegerOmitZero (nil when absent or zero); the
+// transpiled copy is dropped in favour of this *int64 one (build/goTranspiler.ts).
+func (this *BaseExchange) SafeIntegerOmitZero(obj any, key any, defaultValue ...any) *int64 {
+	var timestamp *int64 = this.SafeInteger(obj, key, defaultValue...)
+	if timestamp == nil || *timestamp == 0 {
+		return nil
 	}
+	return timestamp
+}
+
+func (this *BaseExchange) SafeInteger2(obj any, key any, key2 any, defaultValue ...any) *int64 {
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeInteger2(obj, key, key2, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
+	switch d := defVal.(type) {
 	case int64:
 		return &d
 	case int:
@@ -851,15 +858,12 @@ func (this *BaseExchange) SafeInteger2(obj any, key any, key2 any, defaultValue 
 }
 
 func (this *BaseExchange) SafeIntegerN(obj any, keys []any, defaultValue ...any) *int64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeIntegerN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
+	switch d := defVal.(type) {
 	case int64:
 		return &d
 	case int:
@@ -873,11 +877,7 @@ func (this *BaseExchange) SafeIntegerN(obj any, keys []any, defaultValue ...any)
 }
 
 func (this *BaseExchange) SafeValue(obj any, key any, defaultValue ...any) any {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
-	return SafeValue(obj, key, defVal)
+	return SafeValueN(obj, []any{key}, defaultValue...)
 }
 
 func (this *BaseExchange) SafeValue2(obj any, key any, key2 any, defaultValue ...any) any {
@@ -885,12 +885,7 @@ func (this *BaseExchange) SafeValue2(obj any, key any, key2 any, defaultValue ..
 }
 
 func (this *BaseExchange) SafeValueN(obj any, keys any, defaultValue ...any) any {
-	keysArray := keys.([]any)
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
-	return SafeValueN(obj, keysArray, defVal)
+	return SafeValueN(obj, keys.([]any), defaultValue...)
 }
 
 // SafeBool / SafeBool2 / SafeBoolN. Unlike the rest of the Safe* pointer layer, whose TS
@@ -901,12 +896,9 @@ func (this *BaseExchange) SafeValueN(obj any, keys any, defaultValue ...any) any
 // yields nil; nil means absent with no bool default; a present false is a pointer to false; the
 // value read back through a caller-facing shim is unchanged because every shim derefs at entry.
 func (this *BaseExchange) SafeBool(obj any, key any, defaultValue ...any) *bool {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := this.SafeValue(obj, key, defVal)
-	if v, ok := derefScalar(res).(bool); ok {
+	if v, ok := res.(bool); ok {
 		return &v
 	}
 	if d, ok := defVal.(bool); ok {
@@ -916,16 +908,13 @@ func (this *BaseExchange) SafeBool(obj any, key any, defaultValue ...any) *bool 
 }
 
 func (this *BaseExchange) SafeBool2(obj any, key any, key2 any, defaultValue ...any) *bool {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := this.SafeValue(obj, key)
-	if v, ok := derefScalar(res).(bool); ok {
+	if v, ok := res.(bool); ok {
 		return &v
 	}
 	res = this.SafeValue(obj, key2, defVal)
-	if v, ok := derefScalar(res).(bool); ok {
+	if v, ok := res.(bool); ok {
 		return &v
 	}
 	if d, ok := defVal.(bool); ok {
@@ -934,31 +923,29 @@ func (this *BaseExchange) SafeBool2(obj any, key any, key2 any, defaultValue ...
 	return nil
 }
 
-func (this *BaseExchange) SafeBoolN(obj any, keys any, defaultValue ...any) *bool {
+func (this *BaseExchange) SafeBoolN(obj any, keys any, defaultValue ...bool) *bool {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := this.SafeValueN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(bool); ok {
+	if v, ok := res.(bool); ok {
 		return &v
 	}
-	if d, ok := defVal.(bool); ok {
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
 	}
 	return nil
 }
 
 func (this *BaseExchange) SafeTimestamp(obj any, key any, defaultValue ...any) *int64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeTimestamp(obj, key, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
+	switch d := defVal.(type) {
 	case int64:
 		return &d
 	case int:
@@ -971,38 +958,29 @@ func (this *BaseExchange) SafeTimestamp(obj any, key any, defaultValue ...any) *
 	return nil
 }
 
-func (this *BaseExchange) SafeTimestamp2(obj any, key1, key2 any, defaultValue ...any) *int64 {
+func (this *BaseExchange) SafeTimestamp2(obj any, key1, key2 any, defaultValue ...int64) *int64 {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := SafeTimestamp2(obj, key1, key2, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
-	case int64:
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
-	case int:
-		v := int64(d)
-		return &v
-	case float64:
-		v := int64(d)
-		return &v
 	}
 	return nil
 }
 
 func (this *BaseExchange) SafeTimestampN(obj any, keys []any, defaultValue ...any) *int64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeTimestampN(obj, keys, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
+	switch d := defVal.(type) {
 	case int64:
 		return &d
 	case int:
@@ -1016,15 +994,12 @@ func (this *BaseExchange) SafeTimestampN(obj any, keys []any, defaultValue ...an
 }
 
 func (this *BaseExchange) SafeIntegerProduct(obj any, key any, multiplier any, defaultValue ...any) *int64 {
-	var defVal any = nil
-	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
-	}
+	defVal := safeOptionalDefault(defaultValue)
 	res := SafeIntegerProduct(obj, key, multiplier, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
+	switch d := defVal.(type) {
 	case int64:
 		return &d
 	case int:
@@ -1037,46 +1012,34 @@ func (this *BaseExchange) SafeIntegerProduct(obj any, key any, multiplier any, d
 	return nil
 }
 
-func (this *BaseExchange) SafeIntegerProduct2(obj any, key1, key2 any, multiplier any, defaultValue ...any) *int64 {
+func (this *BaseExchange) SafeIntegerProduct2(obj any, key1, key2 any, multiplier any, defaultValue ...int64) *int64 {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := SafeIntegerProduct2(obj, key1, key2, multiplier, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
-	case int64:
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
-	case int:
-		v := int64(d)
-		return &v
-	case float64:
-		v := int64(d)
-		return &v
 	}
 	return nil
 }
 
-func (this *BaseExchange) SafeIntegerProductN(obj any, keys []any, multiplier any, defaultValue ...any) *int64 {
+func (this *BaseExchange) SafeIntegerProductN(obj any, keys []any, multiplier any, defaultValue ...int64) *int64 {
 	var defVal any = nil
 	if len(defaultValue) > 0 {
-		defVal = derefScalar(defaultValue[0])
+		defVal = defaultValue[0]
 	}
 	res := SafeIntegerProductN(obj, keys, multiplier, defVal)
-	if v, ok := derefScalar(res).(int64); ok {
+	if v, ok := res.(int64); ok {
 		return &v
 	}
-	switch d := derefScalar(defVal).(type) {
-	case int64:
+	if len(defaultValue) > 0 {
+		d := defaultValue[0]
 		return &d
-	case int:
-		v := int64(d)
-		return &v
-	case float64:
-		v := int64(d)
-		return &v
 	}
 	return nil
 }
@@ -1093,70 +1056,94 @@ func (this *BaseExchange) SafeIntegerProductN(obj any, keys []any, multiplier an
 // 	return SafeBool(obj, key, defaultValue)
 // }
 
-// SafeDictMap, SafeDict2Map and SafeDictNMap are SafeDict* read as map[string]any
-// (absent, or a non-map value/default, is a nil map).
-func (this *BaseExchange) SafeDictMap(dictionaryOrList any, key any, optionalArgs ...any) map[string]any {
-	return MapTyped(this.SafeDict(dictionaryOrList, key, optionalArgs...))
-}
-
-func (this *BaseExchange) SafeDict2Map(dictionaryOrList any, key1 any, key2 any, optionalArgs ...any) map[string]any {
-	return MapTyped(this.SafeDict2(dictionaryOrList, key1, key2, optionalArgs...))
-}
-
-func (this *BaseExchange) SafeDictNMap(dictionaryOrList any, keys any, optionalArgs ...any) map[string]any {
-	return MapTyped(this.SafeDictN(dictionaryOrList, keys, optionalArgs...))
-}
-
-// SafeList2Strings and SafeListNStrings are SafeList2 / SafeListN read as the []string a string-list
-// local holds: nil exactly where the reader answers nil, else the elements Join joins.
-func (this *BaseExchange) SafeList2Strings(dictionaryOrList any, key1 any, key2 any) []string {
-	return joinListValue(this.SafeList2(dictionaryOrList, key1, key2))
-}
-
-func (this *BaseExchange) SafeListNStrings(dictionaryOrList any, keys any) []string {
-	return joinListValue(this.SafeListN(dictionaryOrList, keys))
-}
-
-// MarketIdsStrings is MarketIds read as the []string a joined id-list local holds: nil exactly where
-// MarketIds answers nil, else the ids Join joins.
-func (this *BaseExchange) MarketIdsStrings(symbols any) []string {
-	return joinListValue(this.MarketIds(symbols))
-}
-
-// MarketIdsSlice is MarketIds read as a []any: nil exactly where MarketIds answers nil.
-func (this *BaseExchange) MarketIdsSlice(symbols any) []any {
-	return listValueToTypedSlice(this.MarketIds(symbols))
-}
-
-// SafeListSlice is SafeList read as a []any: the member or default list, nil where that answer is
-// not a list (GetArrayLength of such a box was 0, so a length-bounded read sees nothing either way).
-func (this *BaseExchange) SafeListSlice(dictionaryOrList any, key any, defaultValue any) []any {
-	return listValueToTypedSlice(this.SafeList(dictionaryOrList, key, defaultValue))
-}
-
-// SafeListNSlice is SafeListN (no default) read as a []any: nil exactly where SafeListN answers nil.
-func (this *BaseExchange) SafeListNSlice(dictionaryOrList any, keys any) []any {
-	return listValueToTypedSlice(this.SafeListN(dictionaryOrList, keys))
-}
-
-// SafeListMapsTyped is SafeListTyped read as map rows: nil when the member is absent or not a
+// SafeListMapsTyped reads a free-form list member as map rows: nil when the member is absent or not a
 // list, else one entry per element, the element's map or a nil map for any other element.
 func (this *BaseExchange) SafeListMapsTyped(m any, key any) []map[string]any {
-	list := SafeListTyped(m, key)
+	list := listValueToTypedSlice(SafeValue(m, key, nil))
 	if list == nil {
 		return nil
 	}
 	rows := make([]map[string]any, len(list))
 	for i, element := range list {
-		rows[i], _ = derefScalar(element).(map[string]any)
+		rows[i], _ = element.(map[string]any)
 	}
 	return rows
 }
 
-// SafeListNSliceDefault is SafeListN with a list default read as a []any: the member list, else the default.
-func (this *BaseExchange) SafeListNSliceDefault(dictionaryOrList any, keys any, defaultValue []any) []any {
-	if value := listValueToTypedSlice(this.SafeListN(dictionaryOrList, keys)); value != nil {
+func isListValue(v any) bool {
+	if v == nil {
+		return false
+	}
+	switch v.(type) {
+	case []any, [][]any, IOrderBookSide, []map[string]any, ListCache, []string, []bool,
+		[]int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
+		return true
+	default:
+		return false
+	}
+}
+
+func safeOptionalDefault(optionalArgs []any) any {
+	if len(optionalArgs) > 0 {
+		return derefScalar(optionalArgs[0])
+	}
+	return nil
+}
+
+func (this *BaseExchange) SafeList(dictionaryOrList any, key any, optionalArgs ...any) any {
+	defaultValue := safeOptionalDefault(optionalArgs)
+	value := this.SafeValue(dictionaryOrList, key, defaultValue)
+	if isListValue(value) {
 		return value
 	}
 	return defaultValue
+}
+
+func (this *BaseExchange) SafeList2(dictionaryOrList any, key1 any, key2 any, optionalArgs ...any) any {
+	defaultValue := safeOptionalDefault(optionalArgs)
+	if value := this.SafeValue(dictionaryOrList, key1); isListValue(value) {
+		return value
+	}
+	if value2 := this.SafeValue(dictionaryOrList, key2); isListValue(value2) {
+		return value2
+	}
+	return defaultValue
+}
+
+func (this *BaseExchange) SafeListN(dictionaryOrList any, keys any, optionalArgs ...any) any {
+	defaultValue := safeOptionalDefault(optionalArgs)
+	value := this.SafeValueN(dictionaryOrList, keys, defaultValue)
+	if isListValue(value) {
+		return value
+	}
+	return defaultValue
+}
+
+// SafeStringList: the first present key's value, a list read as its elements' strings and any other
+// string or number as a one-element list; nil where no key holds one of those.
+func (this *BaseExchange) SafeStringList(dictionaryOrList any, keys []any) []string {
+	value := SafeValueN(dictionaryOrList, keys)
+	if value == nil {
+		return nil
+	}
+	switch v := value.(type) {
+	case []string:
+		if v == nil {
+			return []string{}
+		}
+		return v
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, elem := range v {
+			out = append(out, normalizeId(elem))
+		}
+		return out
+	}
+	if isListValue(value) {
+		return []string{}
+	}
+	if s, ok := SafeStringN([]any{value}, []any{0}, nil).(string); ok {
+		return []string{s}
+	}
+	return nil
 }

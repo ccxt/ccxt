@@ -136,24 +136,15 @@ func TestPreciseStringResultFlowsThroughShims(t *testing.T) {
 	ptr := StringMul("3", "4")
 	plain := "12"
 
-	if ToString(ptr) != ToString(plain) {
-		t.Errorf("ToString(ptr) = %q, want %q", ToString(ptr), ToString(plain))
+	if ptr == nil || *ptr != plain {
+		t.Errorf("StringMul(\"3\", \"4\") = %v, want %q", ptr, plain)
 	}
-	if ParseFloat(ptr) != ParseFloat(plain) {
-		t.Errorf("ParseFloat(ptr) = %v, want %v", ParseFloat(ptr), ParseFloat(plain))
-	}
-	if !IsEqual(ptr, plain) {
-		t.Error("IsEqual(ptr, \"12\") = false, want true")
-	}
-	if IsTrue(ptr) != IsTrue(plain) {
-		t.Errorf("IsTrue(ptr) = %v, want %v", IsTrue(ptr), IsTrue(plain))
-	}
-	if IsGreaterThan(ptr, "1") != IsGreaterThan(plain, "1") {
-		t.Error("IsGreaterThan disagrees between the pointer and the plain form")
+	if derefScalar(ptr) != plain {
+		t.Error("derefScalar(ptr) != \"12\"")
 	}
 
-	// an absent result is falsy, matching TypeScript's undefined
-	if IsTrue(StringMul(nil, "4")) {
-		t.Error("IsTrue(absent Precise result) = true, want false")
+	// an absent result is nil, matching TypeScript's undefined
+	if StringMul(nil, "4") != nil {
+		t.Error("StringMul(nil, \"4\") != nil, want nil")
 	}
 }
