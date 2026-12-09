@@ -7861,7 +7861,7 @@ export class BaseExchange {
         } else {
             const resultSymbol: string = this.legacyFutureSymbol (symbol);
             if ((resultSymbol !== '') && (resultSymbol in markets)) {
-                return markets[resultSymbol]
+                return markets[resultSymbol];
             }
         }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
