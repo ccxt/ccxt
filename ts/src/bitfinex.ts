@@ -1196,13 +1196,12 @@ export default class bitfinex extends Exchange {
         }
         const fullRequest = this.extend (request, params);
         const orderbook = await this.publicGetBookSymbolPrecision (fullRequest);
-        const timestamp = this.milliseconds ();
         const bids: any[] = [];
         const asks: any[] = [];
         const result: Dict = {
             'symbol': market['symbol'],
-            'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
+            'timestamp': undefined,
+            'datetime': undefined,
             'nonce': undefined,
         };
         const priceIndex = isL3 ? 1 : 0;

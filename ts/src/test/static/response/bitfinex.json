@@ -34,8 +34,8 @@
                 ],
                 "parsedResponse": {
                     "symbol": "BTC/USDT",
-                    "timestamp": 1796818369114,
-                    "datetime": "2026-12-09T12:12:49.114Z",
+                    "timestamp": null,
+                    "datetime": null,
                     "nonce": null,
                     "bids": [
                         [
