@@ -578,7 +578,7 @@ export default class kucoin extends Exchange {
                         'market/orderbook': { 'cost': 6 } as Endpoint<Dict>,
                         'account/balance': { 'cost': 10 } as Endpoint<Dict>,
                         'account/transfer-quota': { 'cost': 40 } as Endpoint<Dict>,
-                        'account/mode': { 'cost': 30 } as Endpoint<Dict>,
+                        'account/mode': { 'cost': 60 } as Endpoint<Dict>,
                         'account/ledger': { 'cost': 4 } as Endpoint<Dict>,
                         'account/interest-history': { 'cost': 30 } as Endpoint<Dict>,
                         'asset/deposit/address': { 'cost': 10 } as Endpoint<Dict>,
@@ -602,7 +602,7 @@ export default class kucoin extends Exchange {
                     },
                     'post': {
                         'account/transfer': { 'cost': 8 } as Endpoint<Dict>,
-                        'account/mode': { 'cost': 30 } as Endpoint<Dict>,
+                        'account/mode': { 'cost': 60 } as Endpoint<Dict>,
                         '{accountMode}/account/modify-leverage': { 'cost': 40 } as Endpoint<Dict>,
                         '{accountMode}/order/place': { 'cost': 2 } as Endpoint<Dict>,
                         '{accountMode}/order/place-batch': { 'cost': 8 } as Endpoint<Dict>,
