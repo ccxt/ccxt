@@ -1817,7 +1817,7 @@ export default class polymarket extends Exchange {
                 break;
             }
         }
-        if (truncated && throwOnTruncation) {
+        if (truncated && (throwOnTruncation === true)) {
             throw new ExchangeError (this.id + ' fetchPositions() stopped at maxPages (' + maxPages.toString () + ') with more positions left, raise params.maxPages or options.fetchPositions.maxPages');
         }
         // parse without the base outcome filter (it resolves standard markets, not outcome tokens),
