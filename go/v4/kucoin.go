@@ -16231,7 +16231,7 @@ func (this *Kucoin) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInter
 /**
  * @method
  * @name kucoin#isUTAEnabled
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
  * @description returns true or false so the user can check if unified account is enabled
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {boolean} true if unified account is enabled, false otherwise
@@ -16324,7 +16324,13 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var isUtaPrivate bool = false
 	if (apiName == "uta") || (apiName == "utaPrivate") {
-		endpoint = "/api/ua/v1/" + this.ImplodeParams(path, paramsOmitted)
+		var utaVersion string
+		if (apiName == "utaPrivate") && (path == "account/mode") {
+			utaVersion = "v2"
+		} else {
+			utaVersion = "v1"
+		}
+		endpoint = "/api/ua/" + utaVersion + "/" + this.ImplodeParams(path, paramsOmitted)
 		if apiName == "utaPrivate" {
 			isUtaPrivate = true
 		}
@@ -16411,16 +16417,16 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 		headersResult = headersSigned
 	}
-	var literal1196315 map[string]any = map[string]any{
+	var literal1196415 map[string]any = map[string]any{
 		"url":     *apiUrl + endpoint,
 		"method":  method,
 		"body":    nil,
 		"headers": headersResult,
 	}
 	if bodyJson != nil {
-		literal1196315["body"] = *bodyJson
+		literal1196415["body"] = *bodyJson
 	}
-	return literal1196315
+	return literal1196415
 }
 func (this *Kucoin) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
@@ -16487,11 +16493,11 @@ func (this *Kucoin) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], opt
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes1200719 []any = r1.Value
-		if retRes1200719 == nil {
+		var retRes1200819 []any = r1.Value
+		if retRes1200819 == nil {
 			ch <- AsyncResult[[]TransferEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes1200719)}
+			ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(retRes1200819)}
 		}
 		return nil
 	}
