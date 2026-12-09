@@ -56,6 +56,7 @@ public class Hitbtc extends HitbtcApi
             put( "countries", new ArrayList<Object>(Arrays.asList("HK")) );
             put( "rateLimit", 3.333 );
             put( "version", "3" );
+            put( "userAgent", ((Map<String, Object>)Hitbtc.this.userAgents).get("chrome") );
             put( "has", new HashMap<String, Object>() {{
                 put( "CORS", false );
                 put( "spot", true );
