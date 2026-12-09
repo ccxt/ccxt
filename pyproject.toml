@@ -53,10 +53,10 @@ dependencies = [
     "yarl>=1.20,<2",
     # fast zlib backend for aiohttp, enabled in ccxt.async_support.base.exchange
     "aiohttp-fast-zlib==0.3.0",
-    "zlib-ng==1.0.0",
+    "zlib-ng==1.1.0",
     # event loop accelerator, installed where supported (no Windows/PyPy wheels);
     # opt-in at the application entry point: uvloop.run(main())
-    "uvloop==0.22.1; platform_system != \"Windows\" and implementation_name == \"cpython\"",
+    "uvloop==0.23.0; platform_system != \"Windows\" and implementation_name == \"cpython\"",
     # Windows counterpart of uvloop (same API, incl. winloop.run); wheels exist
     # for CPython 3.8-3.14 on win_amd64/win_arm64 only - no win32, no sdist builds
     "winloop==0.6.3; platform_system == \"Windows\" and implementation_name == \"cpython\" and python_version < \"3.15\" and platform_machine in \"AMD64 ARM64\"",
@@ -111,8 +111,8 @@ dev = [
     "aiodns==4.0.4",
     "yarl>=1.20,<2",
     "aiohttp-fast-zlib==0.3.0",
-    "zlib-ng==1.0.0",
-    "uvloop==0.22.1; platform_system != \"Windows\" and implementation_name == \"cpython\"",
+    "zlib-ng==1.1.0",
+    "uvloop==0.23.0; platform_system != \"Windows\" and implementation_name == \"cpython\"",
     "winloop==0.6.3; platform_system == \"Windows\" and implementation_name == \"cpython\" and python_version < \"3.15\" and platform_machine in \"AMD64 ARM64\"",
     "orjson==3.11.9; implementation_name == \"cpython\" and python_version < \"3.15\" and platform_machine in \"x86_64 AMD64 aarch64 arm64 armv7l i686 ppc64le s390x\"",
     "coincurve==21.0.0; implementation_name == \"cpython\" and python_version < \"3.14\" and platform_machine in \"x86_64 AMD64 aarch64 arm64 ARM64 i686\" and platform_machine != \"x86\"",
