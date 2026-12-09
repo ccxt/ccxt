@@ -10042,7 +10042,23 @@ function goThreadSafeOptionsFormatted (content: string): string {
     return alignGoTrailingComments (goGofmtBinarySpacing (converted));
 }
 
+// a list built in place through its box (`F.Set(nil)`, `F.Set(make(...))`, then `F.Set(append(F.Get(), x))` per element) is two
+// goroutines appending to one backing array when the method runs concurrently, and shows readers a half-built list: the list
+// is built in a local and stored once
+function goSafeBoxListBuild (content: string): string {
+    const pattern = /^(\t+)this\.(\w+)\.Set\(nil\)\n\1if (\w+) != nil \{\n\1\tthis\.\2\.Set\((make\(\[\][^\n]*\))\)\n\1\tfor ([^\n]*) \{\n\1\t\tthis\.\2\.Set\(append\(this\.\2\.Get\(\), (\w+)\)\)\n\1\t\}\n\1\}\n/gm;
+    return content.replace (pattern, (_match, ind, field, source, make, loop, item) => {
+        const local = 'next' + field;
+        const elem = make.slice ('make('.length, make.indexOf (','));
+        return ind + 'var ' + local + ' ' + elem + '\n' + ind + 'if ' + source + ' != nil {\n' + ind + '\t' + local + ' = ' + make + '\n' + ind + '\tfor ' + loop + ' {\n' + ind + '\t\t' + local + ' = append(' + local + ', ' + item + ')\n' + ind + '\t}\n' + ind + '}\n' + ind + 'this.' + field + '.Set(' + local + ')\n';
+    });
+}
+
 function goThreadSafeOptions (content: string): string {
+    return goSafeBoxListBuild (goThreadSafeOptionsCore (content));
+}
+
+function goThreadSafeOptionsCore (content: string): string {
     // an order book guards its own fields: `book['nonce'] = undefined` goes through its method
     content = content.replace (/^([ \t]*\w+)\.Fields\(\)\.(Nonce|Timestamp|Datetime) = nil$/gm, '$1.Clear$2()');
     if (!new RegExp ('\\.(?:(?:' + GO_SAFE_FIELD_NAMES + ')\\b|GetOptions\\(\\)\\[)').test (content)) { return content; }
@@ -10180,6 +10196,7 @@ function goThreadSafeOptionsSelfTest (): string[] {
         if (goThreadSafeOptions (got) !== got) { problems.push ('go thread-safe options: not idempotent on ' + JSON.stringify (src)); }
     };
     check ('\tthis.Options["a"] = 1\n', '\tthis.Options.Store("a", 1)\n');
+    check ('\tthis.Symbols = nil\n\tif m != nil {\n\t\tthis.Symbols = make([]string, 0, len(m))\n\t\tfor k := range m {\n\t\t\tthis.Symbols = append(this.Symbols, k)\n\t\t}\n\t}\n', '\tvar nextSymbols []string\n\tif m != nil {\n\t\tnextSymbols = make([]string, 0, len(m))\n\t\tfor k := range m {\n\t\t\tnextSymbols = append(nextSymbols, k)\n\t\t}\n\t}\n\tthis.Symbols.Set(nextSymbols)\n');
     // gofmt spacing of a value that moved into an argument list, and of the trailing comments on the lines around it
     const formatted = goThreadSafeOptionsFormatted ('package ccxt\n\nfunc (this *X) f(now int64) {\n\tthis.Options["expires"] = now + (1000*60)*60 // an hour\n\tthis.g()                                 // next\n}\n');
     const formattedExpected = 'package ccxt\n\nfunc (this *X) f(now int64) {\n\tthis.Options.Store("expires", now+(1000*60)*60) // an hour\n\tthis.g()                                        // next\n}\n';
