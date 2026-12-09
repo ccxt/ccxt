@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinsph import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -29,7 +29,7 @@ from ccxt.base.precise import Precise
 
 class coinsph(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinsph, self).describe(), {
             'id': 'coinsph',
             'name': 'Coins.ph',
@@ -646,7 +646,7 @@ class coinsph(Exchange, ImplicitAPI):
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
         id = self.safe_string(rawCurrency, 'coin')
         code = self.safe_currency_code(id)
-        isFiat = self.safe_bool(rawCurrency, 'isLegalMoney')
+        isFiat = self.safe_bool(rawCurrency, 'isLegalMoney', False)
         networkList = self.safe_list(rawCurrency, 'networkList', [])
         networks = {}
         for j in range(0, len(networkList)):
@@ -678,7 +678,7 @@ class coinsph(Exchange, ImplicitAPI):
             'id': id,
             'name': self.safe_string(rawCurrency, 'name'),
             'code': code,
-            'type': 'fiat' if (isFiat is True) else 'crypto',
+            'type': 'fiat' if isFiat else 'crypto',
             'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'transferPrecision'))),
             'info': rawCurrency,
             'active': None,
@@ -690,28 +690,30 @@ class coinsph(Exchange, ImplicitAPI):
             'limits': {},
         })
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: object, path: object, params: object, config: dict = {}):
-        if ('noSymbol' in config) and not ('symbol' in params):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}):
+        hasSymbolParam = (self.safe_string(params, 'symbol') is not None)
+        hasSymbolsParam = ('symbols' in params)
+        limit = self.safe_integer(params, 'limit')
+        if ('noSymbol' in config) and not hasSymbolParam:
             return config['noSymbol']
-        elif ('noSymbolAndNoSymbols' in config) and not ('symbol' in params) and not ('symbols' in params):
+        elif ('noSymbolAndNoSymbols' in config) and not hasSymbolParam and not hasSymbolsParam:
             return config['noSymbolAndNoSymbols']
-        elif ('byNumberOfSymbols' in config) and ('symbols' in params):
-            symbols = params['symbols']
+        elif ('byNumberOfSymbols' in config) and hasSymbolsParam:
+            symbols = self.safe_list(params, 'symbols', [])
             symbolsAmount = len(symbols)
             byNumberOfSymbols = self.safe_list(config, 'byNumberOfSymbols', [])
             for i in range(0, len(byNumberOfSymbols)):
                 entry = byNumberOfSymbols[i]
                 threshold = self.safe_integer(entry, 0)
                 if threshold is not None and symbolsAmount >= threshold:
-                    return entry[1]
-        elif ('byLimit' in config) and ('limit' in params):
-            limit = self.safe_integer(params, 'limit')
+                    return self.safe_integer(entry, 1)
+        elif ('byLimit' in config) and (limit is not None):
             byLimit = self.safe_list(config, 'byLimit', [])
             for i in range(0, len(byLimit)):
                 entry = byLimit[i]
                 threshold = self.safe_integer(entry, 0)
-                if limit is not None and threshold is not None and limit >= threshold:
-                    return entry[1]
+                if threshold is not None and limit >= threshold:
+                    return self.safe_integer(entry, 1)
         return self.safe_value(config, 'cost', 1)
 
     async def fetch_status(self, params: dict = {}) -> Status:
@@ -947,7 +949,7 @@ class coinsph(Exchange, ImplicitAPI):
             ticker = await self.publicGetOpenapiQuoteV1TickerBookTicker(self.extend(request, params))
         else:
             ticker = await self.publicGetOpenapiQuoteV1Ticker24hr(self.extend(request, params))
-        return self.parse_ticker(ticker, market)
+        return self.parse_ticker(self.extend({}, ticker), market)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1263,13 +1265,12 @@ class coinsph(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string_2(trade, 'id', 'tradeId')
         orderId = self.safe_string(trade, 'orderId')
         timestamp = self.safe_integer(trade, 'time')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'qty')
-        type = None
         fee = {}
         feeCost = self.safe_string(trade, 'commission')
         if feeCost is not None:
@@ -1295,7 +1296,7 @@ class coinsph(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'symbol': symbol,
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': priceString,
@@ -1340,7 +1341,7 @@ class coinsph(Exchange, ImplicitAPI):
         #
         return self.parse_balance(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_list(response, 'balances', [])
         result = {
             'info': response,
@@ -1383,7 +1384,7 @@ class coinsph(Exchange, ImplicitAPI):
         orderType = self.safe_string(paramsOmitted, 'type', type)
         orderType = self.encode_order_type(orderType)
         paramsType = self.omit(paramsOmitted, 'type')
-        paramsQuote = None
+        paramsQuote = paramsType
         orderSide = self.encode_order_side(side)
         request = {
             'symbol': market['id'],
@@ -1391,19 +1392,20 @@ class coinsph(Exchange, ImplicitAPI):
             'side': orderSide,
         }
         options = self.safe_dict(self.options, 'createOrder', {})
-        newOrderRespType = self.safe_value(options, 'newOrderRespType', {})
+        newOrderRespTypes = self.safe_dict(options, 'newOrderRespType', {})
+        newOrderRespType = 'FULL'
         # if limit order
         if orderType == 'LIMIT' or orderType == 'STOP_LOSS_LIMIT' or orderType == 'TAKE_PROFIT_LIMIT' or orderType == 'LIMIT_MAKER':
             if price is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for a ' + type + ' order')
-            newOrderRespType = self.safe_string(newOrderRespType, 'limit', 'FULL')
+            newOrderRespType = self.safe_string(newOrderRespTypes, 'limit', 'FULL')
             request['price'] = self.price_to_precision(symbol, price)
             request['quantity'] = self.amount_to_precision(symbol, amount)
             if orderType != 'LIMIT_MAKER':
                 request['timeInForce'] = self.safe_string(options, 'timeInForce', 'GTC')
         # if market order
         elif orderType == 'MARKET' or orderType == 'STOP_LOSS' or orderType == 'TAKE_PROFIT':
-            newOrderRespType = self.safe_string(newOrderRespType, 'market', 'FULL')
+            newOrderRespType = self.safe_string(newOrderRespTypes, 'market', 'FULL')
             if orderSide == 'SELL':
                 request['quantity'] = self.amount_to_precision(symbol, amount)
             elif orderSide == 'BUY':
@@ -1430,9 +1432,8 @@ class coinsph(Exchange, ImplicitAPI):
                 raise InvalidOrder(self.id + ' createOrder () requires a triggerPrice or stopPrice param for stop_loss, take_profit, stop_loss_limit, and take_profit_limit orders')
             request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
         request['newOrderRespType'] = newOrderRespType
-        paramsBase = paramsQuote if (paramsQuote is not None) else paramsType
-        paramsRequest = self.omit(paramsBase, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty')
-        response = {}
+        paramsRequest = self.omit(paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty')
+        response = None
         if testOrder:
             response = await self.privatePostOpenapiV1OrderTest(self.extend(request, paramsRequest))
         else:
@@ -1700,8 +1701,7 @@ class coinsph(Exchange, ImplicitAPI):
             'buy': 'BUY',
             'sell': 'SELL',
         }
-        if status is None:
-            return None
+        # safeString returns the status itself when it is absent, so no early return
         return self.safe_string(statuses, status, status)
 
     def parse_order_type(self, status: Str) -> Str:
@@ -1728,8 +1728,7 @@ class coinsph(Exchange, ImplicitAPI):
             'take_profit': 'TAKE_PROFIT',
             'take_profit_limit': 'TAKE_PROFIT_LIMIT',
         }
-        if status is None:
-            return None
+        # safeString returns the status itself when it is absent, so no early return
         return self.safe_string(statuses, status, status)
 
     def parse_order_status(self, status: Str) -> Str:
@@ -1813,8 +1812,9 @@ class coinsph(Exchange, ImplicitAPI):
         result = {}
         fees = self.to_array(response)
         for i in range(0, len(fees)):
-            fee = self.parse_trading_fee(fees[i])
-            symbol = fee['symbol']
+            feeRow = self.safe_dict(fees, i, {})
+            fee = self.parse_trading_fee(feeRow)
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1829,7 +1829,7 @@ class coinsph(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(fee, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return {
             'info': fee,
             'symbol': symbol,
@@ -2040,7 +2040,6 @@ class coinsph(Exchange, ImplicitAPI):
         code = self.safe_currency_code(currencyId, currency)
         timestamp = None
         timestamp = self.safe_integer_2(transaction, 'insertTime', 'applyTime')
-        updated = None
         type = None
         withdrawOrderId = self.safe_string(transaction, 'withdrawOrderId')
         depositOrderId = self.safe_string(transaction, 'depositOrderId')
@@ -2073,7 +2072,7 @@ class coinsph(Exchange, ImplicitAPI):
             'amount': amount,
             'currency': code,
             'status': status,
-            'updated': updated,
+            'updated': None,
             'internal': internal,
             'comment': None,
             'fee': fee,
@@ -2172,7 +2171,7 @@ class coinsph(Exchange, ImplicitAPI):
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        query = self.omit(params, self.extract_params(path))
+        query = self.extend({}, self.omit(params, self.extract_params(path)))
         endpoint = self.implode_params(path, params)
         url = apiUrl + '/' + endpoint
         if apiName == 'private':
@@ -2185,17 +2184,17 @@ class coinsph(Exchange, ImplicitAPI):
                     query['recvWindow'] = defaultRecvWindow
             signedQuery = self.url_encode_query(query)
             signature = self.hmac(self.encode(signedQuery), self.encode(self.secret), hashlib.sha256)
-            url = url + '?' + signedQuery + '&signature=' + signature
+            url = apiUrl + '/' + endpoint + '?' + signedQuery + '&signature=' + signature
             signedHeaders = {
                 'X-COINS-APIKEY': self.apiKey,
             }
             return {'url': url, 'method': method, 'body': None, 'headers': signedHeaders}
         encodedQuery = self.url_encode_query(query)
         if len(encodedQuery) != 0:
-            url += '?' + encodedQuery
+            url = apiUrl + '/' + endpoint + '?' + encodedQuery
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         responseCode = self.safe_string(response, 'code')

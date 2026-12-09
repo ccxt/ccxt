@@ -1,9 +1,9 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -12,7 +12,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchTransactionFees extends BaseTest {
-    public CompletableFuture<Object> testFetchTransactionFees(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFetchTransactionFees(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {

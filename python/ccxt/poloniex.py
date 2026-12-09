@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.poloniex import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Leverage, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Leverage, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -32,7 +32,7 @@ from ccxt.base.precise import Precise
 
 class poloniex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(poloniex, self).describe(), {
             'id': 'poloniex',
             'name': 'Poloniex',
@@ -76,7 +76,7 @@ class poloniex(Exchange, ImplicitAPI):
                 'fetchFundingHistory': False,
                 'fetchFundingInterval': False,
                 'fetchFundingIntervals': False,
-                'fetchFundingRate': False,
+                'fetchFundingRate': True,
                 'fetchFundingRateHistory': False,
                 'fetchFundingRates': None,  # has but not implemented
                 'fetchGreeks': False,
@@ -87,6 +87,7 @@ class poloniex(Exchange, ImplicitAPI):
                 'fetchMarkets': True,
                 'fetchMyTrades': True,
                 'fetchOHLCV': True,
+                'fetchOpenInterest': True,
                 'fetchOpenInterestHistory': False,
                 'fetchOpenOrder': False,
                 'fetchOpenOrders': True,
@@ -476,6 +477,7 @@ class poloniex(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     # General
+                    '401': PermissionDenied,  # {"code":401,"message":"Illegal of ip"}
                     '500': ExchangeNotAvailable,  # Internal System Error
                     '603': RequestTimeout,  # Internal Request Timeout
                     '601': BadRequest,  # Invalid Parameter
@@ -624,6 +626,10 @@ class poloniex(Exchange, ImplicitAPI):
                     '21001': OperationRejected,  # POSITION_NOT_EXIST
                 },
                 'broad': {
+                    # the spot auth failure answers with code 400, which collides with the futures ILLEGAL_PARAM, so the auth families are matched by message
+                    'Invalid Apikey or Signature': AuthenticationError,
+                    'ApiKey not exist': AuthenticationError,
+                    'Illegal of ip': PermissionDenied,
                 },
             },
         })
@@ -665,8 +671,7 @@ class poloniex(Exchange, ImplicitAPI):
         #             "1740770099999",
         #           ],
         #
-        ohlcvLength = len(ohlcv)
-        isContract = ohlcvLength == 9
+        isContract = self.safe_string(ohlcv, 9) is None
         if isContract:
             return [
                 self.safe_integer(ohlcv, 7),
@@ -711,10 +716,10 @@ class poloniex(Exchange, ImplicitAPI):
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
         }
         keyStart = 'sTime'
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             keyStart = 'startTime'
         keyEnd = 'eTime'
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             keyEnd = 'endTime'
         if since is not None:
             request[keyStart] = since
@@ -729,7 +734,7 @@ class poloniex(Exchange, ImplicitAPI):
             firstCandle = self.parse_to_int(int(math.ceil(since / duration))) * duration
             endTimeByLimit = self.sum(firstCandle, duration * (limit - 1))
             requestUntil[keyEnd] = min(endTimeByLimit, self.milliseconds())
-        if market['contract'] is True:
+        if self.safe_bool(market, 'contract', False):
             responseRaw = self.swapPublicGetV3MarketCandles(self.extend(requestUntil, paramsUntil))
             #
             #     {
@@ -771,10 +776,7 @@ class poloniex(Exchange, ImplicitAPI):
         #         ]
         #     ]
         #
-        candles = []
-        if isinstance(response, list):
-            candles = response
-        return self.parse_ohlcvs(candles, market, timeframe, since, limit)
+        return self.parse_ohlcvs(response, market, timeframe, since, limit)
 
     def load_markets(self, reload=False, params: dict = {}):
         markets = super(poloniex, self).load_markets(reload, params)
@@ -865,11 +867,11 @@ class poloniex(Exchange, ImplicitAPI):
         #                "limitMaxQty": "1000000"
         #            },
         #
-        markets = self.safe_list(response, 'data')
+        markets = self.safe_list(response, 'data', [])
         return self.parse_markets(markets)
 
     def parse_market(self, market: dict) -> Market:
-        if 'ctType' in market:
+        if self.safe_string(market, 'ctType') is not None:
             return self.parse_swap_market(market)
         else:
             return self.parse_spot_market(market)
@@ -981,10 +983,10 @@ class poloniex(Exchange, ImplicitAPI):
         linear = self.safe_string(market, 'ctType') == 'LINEAR'
         symbol = base + '/' + quote
         if linear:
-            symbol += ':' + settle
+            symbol = base + '/' + quote + ':' + settle
         else:
             # actually, exchange does not have any inverse future now
-            symbol += ':' + base
+            symbol = base + '/' + quote + ':' + base
         alias = self.safe_string(market, 'alias')
         type = 'swap'
         if alias is not None:
@@ -1109,7 +1111,7 @@ class poloniex(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId)
         baseVolume = self.safe_string_2(ticker, 'quantity', 'qty')
         contractSize = self.safe_number(marketResolved, 'contractSize')
-        if (marketResolved['contract'] is True) and (contractSize is not None):
+        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSize is not None):
             # 'quantity' counts contracts, and a ticker reports base volume
             baseVolume = Precise.string_mul(baseVolume, self.number_to_string(contractSize))
         relativeChange = self.safe_string_2(ticker, 'dailyChange', 'dc')
@@ -1259,14 +1261,13 @@ class poloniex(Exchange, ImplicitAPI):
         return self.parse_currencies(response)
 
     def parse_currency(self, currency: dict) -> CurrencyInterface:
-        entry = currency
-        id = self.safe_string(entry, 'coin')
+        id = self.safe_string(currency, 'coin')
         code = self.safe_currency_code(id)
         networks = {}
-        chains = self.safe_list(entry, 'networkList', [])
+        chains = self.safe_list(currency, 'networkList', [])
         chainsLength = len(chains)
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             chainId = self.safe_string(chain, 'blockchain')
             networkCode = self.network_id_to_code(chainId, code)
             if networkCode is not None:
@@ -1293,18 +1294,18 @@ class poloniex(Exchange, ImplicitAPI):
                 }
         return self.safe_currency_structure({
             'id': id,
-            'name': self.safe_string(entry, 'name'),
+            'name': self.safe_string(currency, 'name'),
             'code': code,
             'type': None,
             'precision': None,
-            'info': entry,
+            'info': currency,
             'networks': networks,
             'deposit': None,
             'withdraw': None,
             'active': None,
             'fee': None,
             'limits': None,
-            'margin': self.safe_bool(entry, 'supportBorrow'),
+            'margin': self.safe_bool(currency, 'supportBorrow'),
         })
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -1320,11 +1321,12 @@ class poloniex(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
+        marketSymbol = self.safe_string(market, 'symbol', '')
         request = {
             'symbol': market['id'],
         }
-        if market['contract'] is True:
-            tickers = self.fetch_tickers([market['symbol']], params)
+        if self.safe_bool(market, 'contract', False):
+            tickers = self.fetch_tickers([marketSymbol], params)
             contractTicker = self.safe_dict(tickers, symbol)
             return contractTicker
         response = self.publicGetMarketsSymbolTicker24h(self.extend(request, params))
@@ -1454,7 +1456,7 @@ class poloniex(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_n(trade, ['ts', 'createTime', 'cT', 'cTime'])
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market, '_')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         side = self.safe_string_lower_2(trade, 'side', 'takerSide')
         fee = None
         priceString = self.safe_string_2(trade, 'price', 'px')
@@ -1504,7 +1506,7 @@ class poloniex(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit  # max 1000, for spot & swap
-        if market['contract'] is True:
+        if self.safe_bool(market, 'contract', False):
             response = self.swapPublicGetV3MarketTrades(self.extend(request, params))
             #
             #     {
@@ -1754,7 +1756,7 @@ class poloniex(Exchange, ImplicitAPI):
             timestamp = self.parse8601(self.safe_string(order, 'date'))
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market, '_')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         resultingTrades = self.safe_value(order, 'resultingTrades')
         if resultingTrades is not None:
             if not isinstance(resultingTrades, list):
@@ -1833,7 +1835,7 @@ class poloniex(Exchange, ImplicitAPI):
 
     def parse_open_orders(self, orders: list[dict], market: Market, result: list[Order]) -> list[Order]:
         for i in range(0, len(orders)):
-            order = orders[i]
+            order = self.safe_dict(orders, i, {})
             extended = self.extend(order, {
                 'status': 'open',
                 'type': 'limit',
@@ -2046,7 +2048,7 @@ class poloniex(Exchange, ImplicitAPI):
         triggerPrice = self.safe_number_2(params, 'stopPrice', 'triggerPrice')
         requestValue, paramsValue = self.order_request(symbol, type, side, amount, request, price, params)
         response = {}
-        if (market['swap'] is True) or (market['future'] is True):
+        if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             responseInitial = self.swapPrivatePostV3TradeOrder(self.extend(requestValue, paramsValue))
             #
             # {"code":200,"msg":"Success","data":{"ordId":"418876147745775616","clOrdId":"polo418876147745775616"}}
@@ -2062,9 +2064,9 @@ class poloniex(Exchange, ImplicitAPI):
         #         "clientOrderId" : ""
         #     }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
-    def create_orders(self, orders: list[OrderRequest], params={}):
+    def create_orders(self, orders: list[OrderRequest], params: dict = {}):
         """
         create a list of trade orders, all orders must be of the same market type, either spot or swap
 
@@ -2084,7 +2086,7 @@ class poloniex(Exchange, ImplicitAPI):
         isContract = False
         for i in range(0, len(orders)):
             rawOrder = orders[i]
-            symbol = rawOrder['symbol']
+            symbol = self.safe_string(rawOrder, 'symbol', '')
             marketInner = self.market(symbol)
             marketInnerType = self.safe_string(marketInner, 'type')
             marketType = self.safe_string(market, 'type')
@@ -2093,8 +2095,8 @@ class poloniex(Exchange, ImplicitAPI):
                 isContract = (marketInner['contract'] is True)
             elif marketType != marketInnerType:
                 raise BadRequest(self.id + ' createOrders() requires all orders to be of the same market type, either spot or swap')
-            type = rawOrder['type']
-            side = rawOrder['side']
+            type = self.safe_string(rawOrder, 'type', '')
+            side = self.safe_string(rawOrder, 'side', '')
             amount = self.safe_number(rawOrder, 'amount')
             price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
@@ -2110,7 +2112,7 @@ class poloniex(Exchange, ImplicitAPI):
                 # unlike the single-order endpoint, the batch endpoint refuses to apply server-side defaults: "Param error mgnMode and posSide must be present and not empty"
                 if not ('mgnMode' in merged):
                     merged['mgnMode'] = 'CROSS'
-                if not ('posSide' in merged):
+                if self.safe_string(merged, 'posSide') is None:
                     merged['posSide'] = 'BOTH'
             ordersRequests.append(merged)
             ordersMarkets.append(marketInner)
@@ -2140,12 +2142,14 @@ class poloniex(Exchange, ImplicitAPI):
         results = []
         dataLength = len(data)
         for i in range(0, dataLength):
-            entry = data[i]
+            entry = self.safe_dict(data, i, {})
             entryMarket = ordersMarkets[i]
             results.append(self.parse_order(entry, entryMarket))
         return results
 
     def order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: Num, request: dict, price: Num = None, params: dict = {}) -> list:
+        # build the request on a copy: the caller keeps its own dict and reads ours
+        result = self.extend({}, request)
         triggerPrice = self.safe_number_2(params, 'stopPrice', 'triggerPrice')
         market = self.market(symbol)
         isContract = (market['contract'] is True)
@@ -2158,24 +2162,25 @@ class poloniex(Exchange, ImplicitAPI):
         if isContract:
             if marginMode is not None:
                 self.check_required_argument('createOrder', marginMode, 'marginMode', ['cross', 'isolated'])
-                request['mgnMode'] = marginMode.upper()
+                # the argument check above leaves only 'cross' or 'isolated'
+                result['mgnMode'] = 'ISOLATED' if (marginMode == 'isolated') else 'CROSS'
             if (hedged is not None) and (hedged != ''):
                 if marginMode is None:
                     raise ArgumentsRequired(self.id + ' createOrder() requires a marginMode parameter "cross" or "isolated" for hedged orders')
-                if not ('posSide' in query):
+                if self.safe_string(query, 'posSide') is None:
                     raise ArgumentsRequired(self.id + ' createOrder() requires a posSide parameter "LONG" or "SHORT" for hedged orders')
         upperCaseType = type.upper()
         isMarket = upperCaseType == 'MARKET'
         isPostOnly = self.is_post_only(isMarket, upperCaseType == 'LIMIT_MAKER', query)
         queryOmitted = self.omit(query, ['postOnly', 'triggerPrice', 'stopPrice'])
         if triggerPrice is not None:
-            if market['spot'] is not True:
-                raise InvalidOrder(self.id + ' createOrder() does not support trigger orders for ' + market['type'] + ' markets')
+            if not self.safe_bool(market, 'spot', False):
+                raise InvalidOrder(self.id + ' createOrder() does not support trigger orders for ' + self.safe_string(market, 'type', '') + ' markets')
             upperCaseType = 'STOP' if (price is None) else 'STOP_LIMIT'
-            request['stopPrice'] = triggerPrice
+            result['stopPrice'] = triggerPrice
         elif isPostOnly:
             upperCaseType = 'LIMIT_MAKER'
-        request['type'] = upperCaseType
+        result['type'] = upperCaseType
         if isMarket:
             if side == 'buy':
                 quoteAmount = None
@@ -2185,7 +2190,7 @@ class poloniex(Exchange, ImplicitAPI):
                 queryOmitted = self.omit(queryOmitted, 'cost')
                 if cost is not None:
                     quoteAmount = self.cost_to_precision(symbol, cost)
-                elif createMarketBuyOrderRequiresPrice and (market['spot'] is True):
+                elif createMarketBuyOrderRequiresPrice and (self.safe_bool(market, 'spot', False)):
                     if price is None:
                         raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
                     else:
@@ -2196,33 +2201,33 @@ class poloniex(Exchange, ImplicitAPI):
                 else:
                     quoteAmount = self.cost_to_precision(symbol, amount)
                 amountKey = 'sz'
-                if market['spot'] is True:
+                if self.safe_bool(market, 'spot', False):
                     amountKey = 'amount'
-                request[amountKey] = quoteAmount
+                result[amountKey] = quoteAmount
             else:
                 amountKey = 'sz'
-                if market['spot'] is True:
+                if self.safe_bool(market, 'spot', False):
                     amountKey = 'quantity'
-                request[amountKey] = self.amount_to_precision(symbol, amount)
+                result[amountKey] = self.amount_to_precision(symbol, amount)
         else:
             amountKey = 'sz'
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 amountKey = 'quantity'
-            request[amountKey] = self.amount_to_precision(symbol, amount)
+            result[amountKey] = self.amount_to_precision(symbol, amount)
             priceKey = 'px'
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 priceKey = 'price'
-            request[priceKey] = self.price_to_precision(symbol, price)
+            result[priceKey] = self.price_to_precision(symbol, price)
         clientOrderId = self.safe_string_2(queryOmitted, 'clientOrderId', 'clOrdId')
         if clientOrderId is not None:
             # the futures v3 api silently ignores the spot key and generates its own id
             clientOrderIdKey = 'clOrdId'
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 clientOrderIdKey = 'clientOrderId'
-            request[clientOrderIdKey] = clientOrderId
+            result[clientOrderIdKey] = clientOrderId
             queryOmitted = self.omit(queryOmitted, ['clientOrderId', 'clOrdId'])
         # remember the timestamp before issuing the request
-        return [request, queryOmitted]
+        return [result, queryOmitted]
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2244,8 +2249,8 @@ class poloniex(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
-            raise NotSupported(self.id + ' editOrder() does not support ' + market['type'] + ' orders, only spot orders are accepted')
+        if not self.safe_bool(market, 'spot', False):
+            raise NotSupported(self.id + ' editOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders, only spot orders are accepted')
         request = {
             'id': id,
             # 'timeInForce': timeInForce,
@@ -2267,7 +2272,7 @@ class poloniex(Exchange, ImplicitAPI):
             'side': side,
             'type': type,
         })
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         #
@@ -2287,7 +2292,7 @@ class poloniex(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
         market = self.market(symbol)
         request = {}
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             request['symbol'] = market['id']
             request['ordId'] = id
             raw = self.swapPrivateDeleteV3TradeOrder(self.extend(request, params))
@@ -2321,9 +2326,9 @@ class poloniex(Exchange, ImplicitAPI):
         #       "message":""
         #   }
         #
-        return self.parse_order(response)
+        return self.parse_order(self.extend({}, response))
 
-    def cancel_orders(self, ids: list[str], symbol: Str = None, params={}):
+    def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}):
         """
         cancel multiple orders
 
@@ -2462,7 +2467,7 @@ class poloniex(Exchange, ImplicitAPI):
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         self.load_markets()
-        idValue = str(id)
+        idValue = self.number_to_string(id)
         request = {
             'id': idValue,
         }
@@ -2502,7 +2507,7 @@ class poloniex(Exchange, ImplicitAPI):
         #         "updateTime": 1646196019020
         #     }
         #
-        order = self.parse_order(response)
+        order = self.parse_order(self.extend({}, response))
         order['id'] = idValue
         return order
 
@@ -2555,41 +2560,41 @@ class poloniex(Exchange, ImplicitAPI):
         #
         return self.parse_trades(trades)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: object) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
             'datetime': None,
         }
-        # for swap
-        if not isinstance(response, list):
-            ts = self.safe_integer(response, 'uTime')
-            result['timestamp'] = ts
-            result['datetime'] = self.iso8601(ts)
-            details = self.safe_list(response, 'details', [])
-            for i in range(0, len(details)):
-                balance = self.safe_dict(details, i)
-                currencyId = self.safe_string(balance, 'ccy')
-                code = self.safe_currency_code(currencyId)
-                account = self.account()
-                account['total'] = self.safe_string(balance, 'avail')
-                account['used'] = self.safe_string(balance, 'im')
-                if code is not None:
-                    result[code] = account
-            return self.safe_balance(result)
         # for spot
-        for i in range(0, len(response)):
-            account = self.safe_dict(response, i, {})
-            balances = self.safe_list(account, 'balances', [])
-            for j in range(0, len(balances)):
-                balance = self.safe_dict(balances, j)
-                currencyId = self.safe_string(balance, 'currency')
-                code = self.safe_currency_code(currencyId)
-                newAccount = self.account()
-                newAccount['free'] = self.safe_string(balance, 'available')
-                newAccount['used'] = self.safe_string(balance, 'hold')
-                if code is not None:
-                    result[code] = newAccount
+        if isinstance(response, list):
+            for i in range(0, len(response)):
+                account = self.safe_dict(response, i, {})
+                balances = self.safe_list(account, 'balances', [])
+                for j in range(0, len(balances)):
+                    balance = self.safe_dict(balances, j)
+                    currencyId = self.safe_string(balance, 'currency')
+                    code = self.safe_currency_code(currencyId)
+                    newAccount = self.account()
+                    newAccount['free'] = self.safe_string(balance, 'available')
+                    newAccount['used'] = self.safe_string(balance, 'hold')
+                    if code is not None:
+                        result[code] = newAccount
+            return self.safe_balance(result)
+        # for swap
+        ts = self.safe_integer(response, 'uTime')
+        result['timestamp'] = ts
+        result['datetime'] = self.iso8601(ts)
+        details = self.safe_list(response, 'details', [])
+        for i in range(0, len(details)):
+            balance = self.safe_dict(details, i)
+            currencyId = self.safe_string(balance, 'ccy')
+            code = self.safe_currency_code(currencyId)
+            account = self.account()
+            account['total'] = self.safe_string(balance, 'avail')
+            account['used'] = self.safe_string(balance, 'im')
+            if code is not None:
+                result[code] = account
         return self.safe_balance(result)
 
     def fetch_balance(self, params: dict = {}) -> Balances:
@@ -2644,7 +2649,7 @@ class poloniex(Exchange, ImplicitAPI):
             #    }
             #
             data = self.safe_dict(responseRaw, 'data', {})
-            return self.parse_balance(data)
+            return self.parse_balance_list(data)
         request = {
             'accountType': 'SPOT',
         }
@@ -2665,7 +2670,7 @@ class poloniex(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -2708,7 +2713,7 @@ class poloniex(Exchange, ImplicitAPI):
         https://api-docs.poloniex.com/v3/futures/api/market/get-order-book
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return
+        :param int [limit]: the maximum amount of order book entries to return, rounded up to one of 5, 10, 20, 50, 100, 150
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
@@ -2718,10 +2723,9 @@ class poloniex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         if limit is not None:
-            request['limit'] = limit  # The default value of limit is 10. Valid limit values are: 5, 10, 20, 50, 100, 150.
-            if market['contract'] is True:
-                request['limit'] = self.find_nearest_ceiling([5, 10, 20, 100, 150], limit)
-        if market['contract'] is True:
+            # both hosts accept only these depths, anything else is rejected with 24104
+            request['limit'] = self.find_nearest_ceiling([5, 10, 20, 50, 100, 150], limit)
+        if self.safe_bool(market, 'contract', False):
             responseRaw = self.swapPublicGetV3MarketOrderBook(self.extend(request, params))
             #
             #    {
@@ -2772,6 +2776,139 @@ class poloniex(Exchange, ImplicitAPI):
             'nonce': None,
         }
 
+    def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
+        """
+        fetch the current funding rate
+
+        https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
+        """
+        self.load_markets()
+        market = self.market(symbol)
+        if not self.safe_bool(market, 'swap', False):
+            raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
+        request = {
+            'symbol': market['id'],
+        }
+        response = self.swapPublicGetV3MarketFundingRate(self.extend(request, params))
+        #
+        #    {
+        #        "code": 200,
+        #        "msg": "Success",
+        #        "data": {
+        #            "s": "BTC_USDT_PERP",
+        #            "fR": "0.0001",
+        #            "fT": "1795276800000",
+        #            "nFR": "0.0001",
+        #            "nFT": "1795305600000"
+        #        }
+        #    }
+        #
+        data = self.safe_dict(response, 'data', {})
+        return self.parse_funding_rate(data, market)
+
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
+        #
+        #    {
+        #        "s": "BTC_USDT_PERP",
+        #        "fR": "0.0001",
+        #        "fT": "1795276800000",
+        #        "nFR": "0.0001",
+        #        "nFT": "1795305600000"
+        #    }
+        #
+        marketId = self.safe_string(contract, 's')
+        # fR and fT are the funding that already settled, nFR and nFT the one about to be applied
+        previousFundingTimestamp = self.safe_integer(contract, 'fT')
+        fundingTimestamp = self.safe_integer(contract, 'nFT')
+        intervalMilliseconds = Precise.string_sub(self.safe_string(contract, 'nFT'), self.safe_string(contract, 'fT'))
+        return {
+            'info': contract,
+            'symbol': self.safe_symbol(marketId, market),
+            'markPrice': None,
+            'indexPrice': None,
+            'interestRate': None,
+            'estimatedSettlePrice': None,
+            'timestamp': None,
+            'datetime': None,
+            'fundingRate': self.safe_number(contract, 'nFR'),
+            'fundingTimestamp': fundingTimestamp,
+            'fundingDatetime': self.iso8601(fundingTimestamp),
+            'nextFundingRate': None,
+            'nextFundingTimestamp': None,
+            'nextFundingDatetime': None,
+            'previousFundingRate': self.safe_number(contract, 'fR'),
+            'previousFundingTimestamp': previousFundingTimestamp,
+            'previousFundingDatetime': self.iso8601(previousFundingTimestamp),
+            'interval': self.parse_funding_interval(intervalMilliseconds),
+        }
+
+    def parse_funding_interval(self, interval: Str) -> Str:
+        intervals = {
+            '3600000': '1h',
+            '7200000': '2h',
+            '14400000': '4h',
+            '28800000': '8h',
+            '57600000': '16h',
+            '86400000': '24h',
+        }
+        return self.safe_string(intervals, interval, interval)
+
+    def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
+        """
+        retrieves the open interest of a contract trading pair
+
+        https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `open interest structure <https://docs.ccxt.com/?id=open-interest-structure>`
+        """
+        self.load_markets()
+        market = self.market(symbol)
+        if not self.safe_bool(market, 'swap', False):
+            raise BadSymbol(self.id + ' fetchOpenInterest() supports swap contracts only')
+        request = {
+            'symbol': market['id'],
+        }
+        response = self.swapPublicGetV3MarketOpenInterest(self.extend(request, params))
+        #
+        #    {
+        #        "code": 200,
+        #        "msg": "Success",
+        #        "data": {
+        #            "s": "BTC_USDT_PERP",
+        #            "oInterest": "110148"
+        #        }
+        #    }
+        #
+        data = self.safe_dict(response, 'data', {})
+        return self.parse_open_interest(data, market)
+
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
+        #
+        #    {
+        #        "s": "BTC_USDT_PERP",
+        #        "oInterest": "110148"
+        #    }
+        #
+        marketId = self.safe_string(interest, 's')
+        marketResolved = self.safe_market(marketId, market)
+        # oInterest counts contracts, the unified amount is denominated in the base currency
+        contractSize = self.safe_string(marketResolved, 'contractSize')
+        contracts = self.safe_string(interest, 'oInterest')
+        return self.safe_open_interest({
+            'info': interest,
+            'symbol': marketResolved['symbol'],
+            'openInterestAmount': self.parse_number(Precise.string_mul(contracts, contractSize)),
+            'openInterestValue': None,
+            'timestamp': None,
+            'datetime': None,
+        }, marketResolved)
+
     def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         create a currency deposit address
@@ -2783,8 +2920,11 @@ class poloniex(Exchange, ImplicitAPI):
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         self.load_markets()
-        request, extraParams, currency, networkEntry = self.prepare_request_for_deposit_address(code, params)
-        paramsValue = extraParams
+        prepared = self.prepare_request_for_deposit_address(code, params)
+        request = self.safe_dict(prepared, 'request')
+        paramsValue = self.safe_dict(prepared, 'query')
+        currency = self.currency(code)
+        networkEntry = self.safe_dict(prepared, 'networkEntry')
         response = self.privatePostWalletsAddress(self.extend(request, paramsValue))
         #
         #     {
@@ -2804,8 +2944,11 @@ class poloniex(Exchange, ImplicitAPI):
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
         self.load_markets()
-        request, extraParams, currency, networkEntry = self.prepare_request_for_deposit_address(code, params)
-        paramsValue = extraParams
+        prepared = self.prepare_request_for_deposit_address(code, params)
+        request = self.safe_dict(prepared, 'request')
+        paramsValue = self.safe_dict(prepared, 'query')
+        currency = self.currency(code)
+        networkEntry = self.safe_dict(prepared, 'networkEntry')
         response = self.privateGetWalletsAddresses(self.extend(request, paramsValue))
         #
         #     {
@@ -2818,42 +2961,45 @@ class poloniex(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' fetchDepositAddress() returned an empty response, you might need to try "createDepositAddress" at first and then use "fetchDepositAddress"')
         return self.parse_deposit_address_special(response, currency, networkEntry)
 
-    def prepare_request_for_deposit_address(self, code: str, params: dict = {}) -> object:
+    def prepare_request_for_deposit_address(self, code: str, params: dict = {}) -> dict:
         if not (code in self.currencies):
             raise BadSymbol(self.id + ' fetchDepositAddress(): can not recognize ' + code + ' currency, you might try using unified currency-code and add provide specific "network" parameter, like: fetchDepositAddress("USDT", {"network": "TRC20"})')
         currency = self.currency(code)
-        networkCode = None
-        query = None
-        networkCode, query = self.handle_network_code_and_params(params)
-        if networkCode is None:
+        networkCodeRaw, query = self.handle_network_code_and_params(params)
+        if networkCodeRaw is None:
             # we need to know the network to find out the currency-junction
             raise ArgumentsRequired(self.id + ' fetchDepositAddress requires a network parameter for ' + code + '.')
         exchangeNetworkId = None
-        networkCode = self.network_id_to_code(networkCode, code)
+        networkCode = self.network_id_to_code(networkCodeRaw, code)
         networkEntry = None if (networkCode is None) else self.safe_dict(currency['networks'], networkCode)
         if networkEntry is not None:
-            exchangeNetworkId = networkEntry['id']
+            exchangeNetworkId = self.safe_string(networkEntry, 'id')
         else:
             exchangeNetworkId = self.network_code_to_id(networkCode, code)
         request = {
             'currency': exchangeNetworkId,
         }
-        return [request, query, currency, networkEntry]
+        return {
+            'request': request,
+            'query': query,
+            'currency': currency,
+            'networkEntry': networkEntry,
+        }
 
-    def parse_deposit_address_special(self, response: dict, currency: object, networkEntry: dict) -> DepositAddress:
+    def parse_deposit_address_special(self, response: dict, currency: Currency, networkEntry: dict) -> DepositAddress:
         address = self.safe_string(response, 'address')
         if address is None:
-            address = self.safe_string(response, networkEntry['id'])
+            address = self.safe_string(response, self.safe_string(networkEntry, 'id'))
         tag = None
         self.check_address(address)
         if networkEntry is not None:
-            depositAddress = self.safe_string(networkEntry['info'], 'depositAddress')
+            depositAddress = self.safe_string(self.safe_dict(networkEntry, 'info', {}), 'depositAddress')
             if depositAddress is not None:
                 tag = address
                 address = depositAddress
         return {
             'info': response,
-            'currency': currency['code'],
+            'currency': self.safe_string(currency, 'code'),
             'network': self.safe_string(networkEntry, 'network'),
             'address': address,
             'tag': tag,
@@ -3218,10 +3364,10 @@ class poloniex(Exchange, ImplicitAPI):
         if isinstance(response, list):
             entries = response
         for i in range(0, len(entries)):
-            entry = entries[i]
+            entry = self.safe_dict(entries, i, {})
             currencies = list(entry.keys())
             currencyId = self.safe_string(currencies, 0)
-            data[currencyId] = entry[currencyId]
+            data[currencyId] = self.safe_value(entry, currencyId)
         return self.parse_deposit_withdraw_fees(data, codes)
 
     def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None) -> object:
@@ -3248,14 +3394,16 @@ class poloniex(Exchange, ImplicitAPI):
         #
         depositWithdrawFees = {}
         codesValue = self.market_codes(codes)
-        responseKeys = list(response.keys())
+        feesById = self.extend({}, response)
+        responseKeys = list(feesById.keys())
         for i in range(0, len(responseKeys)):
             currencyId = responseKeys[i]
             code = self.safe_currency_code(currencyId)
-            feeInfo = response[currencyId]
+            feeInfo = self.safe_dict(feesById, currencyId)
             if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
                 currency = self.currency(code)
                 depositWithdrawFees[code] = self.parse_deposit_withdraw_fee(feeInfo, currency)
+                parsedFee = self.safe_dict(depositWithdrawFees, code, {})
                 childChains = self.safe_list(feeInfo, 'childChains', [])
                 chainsLength = len(childChains)
                 if chainsLength > 0:
@@ -3263,27 +3411,29 @@ class poloniex(Exchange, ImplicitAPI):
                         rawNetworkId = self.safe_string(childChains, j, '')
                         networkId = rawNetworkId.replace(code, '')
                         networkCode = self.network_id_to_code(networkId, self.safe_string(currency, 'code'))
-                        networkInfo = self.safe_dict(response, networkId)
+                        networkInfo = self.safe_dict(feesById, networkId)
                         networkObject = {}
                         withdrawFee = self.safe_number(networkInfo, 'withdrawalFee')
+                        withdrawObject = {'fee': withdrawFee, 'percentage': None}
+                        if withdrawFee is not None:
+                            withdrawObject['percentage'] = False
                         if networkCode is not None:
                             networkObject[networkCode] = {
-                                'withdraw': {
-                                    'fee': withdrawFee,
-                                    'percentage': False if (withdrawFee is not None) else None,
-                                },
+                                'withdraw': withdrawObject,
                                 'deposit': {
                                     'fee': None,
                                     'percentage': None,
                                 },
                             }
-                        depositWithdrawFees[code]['networks'] = self.extend(depositWithdrawFees[code]['networks'], networkObject)
+                        parsedFee['networks'] = self.extend(self.safe_dict(parsedFee, 'networks', {}), networkObject)
+                depositWithdrawFees[code] = parsedFee
         return depositWithdrawFees
 
     def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
-        depositWithdrawFee = self.deposit_withdraw_fee({})
         currencyCode = self.safe_string(currency, 'code')
-        depositWithdrawFee['info'][currencyCode] = fee
+        info = {}
+        info[currencyCode] = fee
+        depositWithdrawFee = self.deposit_withdraw_fee(info)
         networkId = self.safe_string(fee, 'blockchain')
         withdrawFee = self.safe_number(fee, 'withdrawalFee')
         withdrawResult = {
@@ -3298,10 +3448,12 @@ class poloniex(Exchange, ImplicitAPI):
         depositWithdrawFee['deposit'] = depositResult
         networkCode = self.network_id_to_code(networkId, self.safe_string(currency, 'code'))
         if networkCode is not None:
-            depositWithdrawFee['networks'][networkCode] = {
+            networks = {}
+            networks[networkCode] = {
                 'withdraw': withdrawResult,
                 'deposit': depositResult,
             }
+            depositWithdrawFee['networks'] = networks
         return depositWithdrawFee
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -3376,15 +3528,15 @@ class poloniex(Exchange, ImplicitAPI):
         # if it's being parsed from "withdraw()" method, get the original response
         transactionValue = transaction
         if 'withdrawNetworkEntry' in transaction:
-            transactionValue = transaction['response']
+            transactionValue = self.safe_dict(transaction, 'response', {})
         timestamp = self.safe_timestamp(transactionValue, 'timestamp')
         currencyId = self.safe_string(transactionValue, 'currency')
         code = self.safe_currency_code(currencyId)
-        status = self.safe_string(transactionValue, 'status', 'pending')
-        status = self.parse_transaction_status(status)
+        rawStatus = self.safe_string(transactionValue, 'status', 'pending')
+        status = self.parse_transaction_status(rawStatus)
         txid = self.safe_string(transactionValue, 'txid')
         type = 'deposit'
-        if 'withdrawalRequestsId' in transactionValue:
+        if self.safe_string(transactionValue, 'withdrawalRequestsId') is not None:
             type = 'withdrawal'
         id = self.safe_string_2(transactionValue, 'withdrawalRequestsId', 'depositNumber')
         address = self.safe_string(transactionValue, 'address')
@@ -3441,7 +3593,7 @@ class poloniex(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' setLeverage() requires a marginMode parameter "cross" or "isolated"')
         hedged, paramsHedged = self.handle_param_bool(paramsMarginMode, 'hedged', False)
         if hedged is True:
-            if not ('posSide' in paramsHedged):
+            if self.safe_string(paramsHedged, 'posSide') is None:
                 raise ArgumentsRequired(self.id + ' setLeverage() requires a posSide parameter for hedged mode: "LONG" or "SHORT"')
         request = {
             'lever': leverage,
@@ -3567,7 +3719,7 @@ class poloniex(Exchange, ImplicitAPI):
             'hedged': hedged,
         }
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -3694,7 +3846,7 @@ class poloniex(Exchange, ImplicitAPI):
             'info': position,
             'id': None,
             'symbol': marketResolved['symbol'],
-            'notional': notional,
+            'notional': self.parse_number(notional),
             'marginMode': marginMode,
             'liquidationPrice': self.safe_number(position, 'liqPx'),
             'entryPrice': self.safe_number(position, 'openAvgPx'),
@@ -3713,9 +3865,9 @@ class poloniex(Exchange, ImplicitAPI):
             'maintenanceMarginPercentage': None,
             'collateral': self.parse_number(collateral),
             'positionMargin': self.parse_number(positionMargin),
-            'initialMargin': initialMargin,
+            'initialMargin': self.parse_number(initialMargin),
             'initialMarginPercentage': None,
-            'leverage': int(leverage),
+            'leverage': self.safe_integer(position, 'lever'),
             'marginRatio': self.safe_number(position, 'mgnRatio'),
             'stopLossPrice': self.safe_number(position, 'slTrgPx'),
             'takeProfitPrice': self.safe_number(position, 'tpTrgPx'),
@@ -3791,30 +3943,31 @@ class poloniex(Exchange, ImplicitAPI):
         """
         return self.modify_margin_helper(symbol, amount, 'add', params)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
         isArray = isinstance(params, list)
-        url = self.urls['api']['spot']
-        if self.in_array(apiName, ['swapPublic', 'swapPrivate']):
-            url = self.urls['api']['swap']
         if method == 'GET' and ('symbol' in params):
-            params['symbol'] = self.encode_uri_component(params['symbol'])  # handle symbols like 索拉拉/USDT'
+            params['symbol'] = self.encode_uri_component(self.safe_string(params, 'symbol'))  # handle symbols like 索拉拉/USDT'
         query = self.omit(params, self.extract_params(path))
         implodedPath = self.implode_params(path, params)
+        url = self.safe_string(self.urls['api'], 'spot', '') + '/' + implodedPath
+        if self.in_array(apiName, ['swapPublic', 'swapPrivate']):
+            url = self.safe_string(self.urls['api'], 'swap', '') + '/' + implodedPath
+        # keep `Object.keys (query).length` inline and evaluated lazily: PHP only rewrites that exact
+        # shape into count(x) (a hoisted key list becomes strlen() on an array) and the C#/Java key-list
+        # cast throws on a bare-list params (the batch endpoints pass one), so `isArray ||` guards it.
         bodyJson = None
         signedHeaders = None
         if apiName == 'public' or apiName == 'swapPublic':
-            url += '/' + implodedPath
             if len(query) > 0:
-                url += '?' + self.urlencode(query)
+                url = url + '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
-            timestamp = str(self.nonce())
+            timestamp = self.number_to_string(self.nonce())
             auth = method + "\n"  # eslint-disable-line quotes
-            url += '/' + implodedPath
             auth += '/' + implodedPath
             if (method == 'POST') or (method == 'PUT') or (method == 'DELETE'):
                 auth += "\n"  # eslint-disable-line quotes
@@ -3827,19 +3980,18 @@ class poloniex(Exchange, ImplicitAPI):
                 sortedQuery = self.keysort(sortedQuery)
                 auth += "\n" + self.urlencode(sortedQuery)  # eslint-disable-line quotes
                 if len(query) > 0:
-                    url += '?' + self.urlencode(query)
-            signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256, 'base64')
+                    url = url + '?' + self.urlencode(query)
             signedHeaders = {
                 'Content-Type': 'application/json',
                 'key': self.apiKey,
                 'signTimestamp': timestamp,
-                'signature': signature,
+                'signature': self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256, 'base64'),
             }
         bodyResolved = bodyJson
         headersResolved = signedHeaders
         return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #
@@ -3852,7 +4004,7 @@ class poloniex(Exchange, ImplicitAPI):
         if (responseCode is not None) and (responseCode != '200'):
             message = self.safe_string_2(response, 'message', 'msg')
             feedback = self.id + ' ' + body
-            self.throw_exactly_matched_exception(self.exceptions['exact'], responseCode, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], responseCode, feedback)
             raise ExchangeError(feedback)  # unknown message
         return None

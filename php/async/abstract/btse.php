@@ -734,7 +734,7 @@ abstract class btse extends \ccxt\async\Exchange {
         return $this->request('spot/api/v3.3/order', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
-     * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
+     * @return \React\Promise\PromiseInterface<list<mixed>>
      */
     public function private_delete_futures_api_v2_3_order($params = array()) {
         return $this->request('futures/api/v2.3/order', array('private'), 'DELETE', $params, array("cost" => 1));
@@ -1502,7 +1502,7 @@ abstract class btse extends \ccxt\async\Exchange {
         return $this->request('spot/api/v3.3/order', array('private'), 'DELETE', $params, array("cost" => 1));
     }
     /**
-     * @return \React\Promise\PromiseInterface<array<string, mixed>|list<mixed>>
+     * @return \React\Promise\PromiseInterface<list<mixed>>
      */
     public function privateDeleteFuturesApiV23Order($params = array()) {
         return $this->request('futures/api/v2.3/order', array('private'), 'DELETE', $params, array("cost" => 1));

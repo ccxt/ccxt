@@ -524,50 +524,54 @@ class deribit extends deribit$1["default"] {
     createExpiredOptionMarket(symbol) {
         // support expired option contracts
         let quote = 'USD';
-        let settle = undefined;
+        let settle = '';
         const optionParts = symbol.split('-');
         const symbolBase = symbol.split('/');
+        const hasSlash = symbol.indexOf('/') > -1;
+        const hasUsdc = symbol.indexOf('USDC') > -1;
         let base = undefined;
         let expiry = undefined;
-        if (symbol.indexOf('/') > -1) {
-            base = this.safeString(symbolBase, 0);
+        if (hasSlash) {
+            base = this.safeString(symbolBase, 0, '');
             expiry = this.safeString(optionParts, 1);
-            if (symbol.indexOf('USDC') > -1) {
-                base = base + '_USDC';
-            }
         }
         else {
-            base = this.safeString(optionParts, 0);
+            base = this.safeString(optionParts, 0, '');
             expiry = this.convertMarketIdExpireDate(this.safeString(optionParts, 1));
         }
-        if (symbol.indexOf('USDC') > -1) {
+        if ((base === undefined) || (expiry === undefined)) {
+            throw new errors.ExchangeError(this.id + ' createExpiredOptionMarket() missing base or expiry');
+        }
+        // the slash form of a usdc instrument carries its settlement currency in the base
+        let baseSuffix = '';
+        if (hasSlash && hasUsdc) {
+            baseSuffix = '_USDC';
+        }
+        const baseResolved = base + baseSuffix;
+        if (hasUsdc) {
             quote = 'USDC';
             settle = 'USDC';
         }
         else {
-            settle = base;
+            // no usdc suffix on this path, so the resolved base is the settle currency
+            settle = baseResolved;
         }
-        let splitBase = base;
-        if (base === undefined) {
-            throw new errors.ExchangeError(this.id + ' createExpiredOptionMarket() missing base');
-        }
-        if (base.indexOf('_') > -1) {
-            const splitSymbol = base.split('_');
-            splitBase = this.safeString(splitSymbol, 0);
-        }
-        const strike = this.safeString(optionParts, 2);
-        const optionType = this.safeString(optionParts, 3);
+        // the part of the base before the first underscore, or the whole base when it has none
+        const splitBase = this.safeString(baseResolved.split('_'), 0, '');
+        const strike = this.safeString(optionParts, 2, '');
+        const optionType = this.safeString(optionParts, 3, '');
         const datetime = this.convertExpireDate(expiry);
-        const timestamp = this.parse8601(datetime);
-        const id = base + '-' + this.convertExpireDateToMarketIdDate(expiry) + '-' + strike + '-' + optionType;
-        const symbolExpired = splitBase + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType;
+        const idDate = this.convertExpireDateToMarketIdDate(expiry);
+        if (idDate === undefined) {
+            throw new errors.ExchangeError(this.id + ' createExpiredOptionMarket() could not convert the expiry');
+        }
         return {
-            'id': id,
-            'symbol': symbolExpired,
-            'base': base,
+            'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
+            'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
+            'base': baseResolved,
             'quote': quote,
             'settle': settle,
-            'baseId': base,
+            'baseId': baseResolved,
             'quoteId': quote,
             'settleId': settle,
             'active': false,
@@ -581,7 +585,7 @@ class deribit extends deribit$1["default"] {
             'margin': false,
             'contract': true,
             'contractSize': undefined,
-            'expiry': timestamp,
+            'expiry': this.parse8601(datetime),
             'expiryDatetime': datetime,
             'optionType': (optionType === 'C') ? 'call' : 'put',
             'strike': this.parseNumber(strike),
@@ -608,7 +612,7 @@ class deribit extends deribit$1["default"] {
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
         const isOption = (marketId !== undefined) && ((marketId.endsWith('-C')) || (marketId.endsWith('-P')));
-        if (isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
+        if ((marketId !== undefined) && isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
             // handle expired option contracts
             return this.createExpiredOptionMarket(marketId);
         }
@@ -992,16 +996,20 @@ class deribit extends deribit$1["default"] {
                     symbol = base + '/' + quote;
                 }
                 else if (!isComboMarket) {
-                    symbol = base + '/' + quote + ':' + settle;
+                    let symbolSuffix = '';
                     if (option || future) {
-                        symbol = symbol + '-' + this.yymmdd(expiry, '');
+                        symbolSuffix = '-' + this.yymmdd(expiry, '');
                         if (option) {
                             strike = this.safeNumber(market, 'strike');
                             optionType = this.safeString(market, 'option_type');
                             const letter = (optionType === 'call') ? 'C' : 'P';
-                            symbol = symbol + '-' + this.numberToString(strike) + '-' + letter;
+                            const strikeString = this.numberToString(strike);
+                            if (strikeString !== undefined) {
+                                symbolSuffix = symbolSuffix + '-' + strikeString + '-' + letter;
+                            }
                         }
                     }
+                    symbol = base + '/' + quote + ':' + settle + symbolSuffix;
                     inverse = (quote !== settle);
                     linear = (settle === quote);
                 }
@@ -1418,18 +1426,14 @@ class deribit extends deribit$1["default"] {
             'currency': currency['id'],
         };
         if (type !== undefined) {
-            let requestType = undefined;
             if (type === 'spot') {
-                requestType = 'spot';
+                request['kind'] = 'spot';
             }
             else if (type === 'future' || (type === 'contract')) {
-                requestType = 'future';
+                request['kind'] = 'future';
             }
             else if (type === 'option') {
-                requestType = 'option';
-            }
-            if (requestType !== undefined) {
-                request['kind'] = requestType;
+                request['kind'] = 'option';
             }
         }
         const response = await this.publicGetGetBookSummaryByCurrency(this.extend(request, paramsOmitted));
@@ -1466,8 +1470,8 @@ class deribit extends deribit$1["default"] {
         const result = this.safeList(response, 'result', []);
         const tickers = {};
         for (let i = 0; i < result.length; i++) {
-            const ticker = this.parseTicker(result[i]);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker(this.safeDict(result, i, {}));
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 tickers[symbol] = ticker;
             }
@@ -1507,7 +1511,10 @@ class deribit extends deribit$1["default"] {
         const defaultLimit = 1000;
         const windowLimit = (limit === undefined) ? defaultLimit : limit;
         const limitResolved = ((since === undefined) && (limit === undefined)) ? defaultLimit : limit;
-        const sinceResolved = (since === undefined) ? undefined : Math.max(since - 1, 0);
+        let sinceResolved = undefined;
+        if (since !== undefined) {
+            sinceResolved = Math.max(since - 1, 0);
+        }
         if (since === undefined) {
             request['start_timestamp'] = now - (windowLimit - 1) * duration * 1000;
             request['end_timestamp'] = now;
@@ -1604,7 +1611,7 @@ class deribit extends deribit$1["default"] {
         // For options amount and linear is in corresponding cryptocurrency contracts, e.g., BTC or ETH
         const amount = this.safeString(trade, 'amount');
         let cost = Precise["default"].stringMul(amount, priceString);
-        if (marketResolved['inverse'] === true) {
+        if (this.safeBool(marketResolved, 'inverse', false)) {
             cost = Precise["default"].stringDiv(amount, priceString);
         }
         const liquidity = this.safeString(trade, 'liquidity');
@@ -1668,7 +1675,10 @@ class deribit extends deribit$1["default"] {
             request['count'] = Math.min(limit, 1000); // default 10
         }
         const until = this.safeInteger2(params, 'until', 'end_timestamp');
-        const paramsOmitted = (until !== undefined) ? this.omit(params, ['until']) : params;
+        let paramsOmitted = this.omit(params, []);
+        if (until !== undefined) {
+            paramsOmitted = this.omit(params, ['until']);
+        }
         if (until !== undefined) {
             request['end_timestamp'] = until;
         }
@@ -1782,27 +1792,27 @@ class deribit extends deribit$1["default"] {
         let futureFee = {};
         let optionFee = {};
         for (let i = 0; i < fees.length; i++) {
-            const fee = fees[i];
-            const instrumentType = this.safeString(fee, 'instrument_type');
+            const feeEntry = fees[i];
+            const instrumentType = this.safeString(feeEntry, 'instrument_type');
             if (instrumentType === 'future') {
                 futureFee = {
-                    'info': fee,
-                    'maker': this.safeNumber(fee, 'maker_fee'),
-                    'taker': this.safeNumber(fee, 'taker_fee'),
+                    'info': feeEntry,
+                    'maker': this.safeNumber(feeEntry, 'maker_fee'),
+                    'taker': this.safeNumber(feeEntry, 'taker_fee'),
                 };
             }
             else if (instrumentType === 'perpetual') {
                 perpetualFee = {
-                    'info': fee,
-                    'maker': this.safeNumber(fee, 'maker_fee'),
-                    'taker': this.safeNumber(fee, 'taker_fee'),
+                    'info': feeEntry,
+                    'maker': this.safeNumber(feeEntry, 'maker_fee'),
+                    'taker': this.safeNumber(feeEntry, 'taker_fee'),
                 };
             }
             else if (instrumentType === 'option') {
                 optionFee = {
-                    'info': fee,
-                    'maker': this.safeNumber(fee, 'maker_fee'),
-                    'taker': this.safeNumber(fee, 'taker_fee'),
+                    'info': feeEntry,
+                    'maker': this.safeNumber(feeEntry, 'maker_fee'),
+                    'taker': this.safeNumber(feeEntry, 'taker_fee'),
                 };
             }
         }
@@ -1819,13 +1829,13 @@ class deribit extends deribit$1["default"] {
                 'maker': market['maker'],
                 'taker': market['taker'],
             };
-            if (market['swap'] === true) {
+            if (this.safeBool(market, 'swap', false)) {
                 fee = this.extend(fee, perpetualFee);
             }
-            else if (market['future'] === true) {
+            else if (this.safeBool(market, 'future', false)) {
                 fee = this.extend(fee, futureFee);
             }
-            else if (market['option'] === true) {
+            else if (this.safeBool(market, 'option', false)) {
                 fee = this.extend(fee, optionFee);
             }
             parsedFees[symbol] = fee;
@@ -2074,7 +2084,7 @@ class deribit extends deribit$1["default"] {
         //     }
         //
         const result = this.safeDict(response, 'result', {});
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend({}, result), market);
     }
     /**
      * @method
@@ -2133,8 +2143,8 @@ class deribit extends deribit$1["default"] {
         const isStopOrder = isStopLossOrder || isTakeProfitOrder;
         const isLimitOrder = (type === 'limit') || isStopLimit || isTakeLimit;
         const isMarketOrder = (type === 'market') || isStopMarket || isTakeMarket;
-        const exchangeSpecificPostOnly = this.safeValue(params, 'post_only');
-        const postOnly = this.isPostOnly(isMarketOrder, exchangeSpecificPostOnly, params);
+        const exchangeSpecificPostOnly = this.safeBool(params, 'post_only');
+        const postOnly = this.isPostOnly(isMarketOrder, exchangeSpecificPostOnly === true, params);
         if (isLimitOrder) {
             request['type'] = 'limit';
             request['price'] = this.priceToPrecision(symbol, price);
@@ -2251,9 +2261,7 @@ class deribit extends deribit$1["default"] {
         //     }
         //
         const result = this.safeDict(response, 'result', {});
-        const order = this.safeValue(result, 'order');
-        const trades = this.safeList(result, 'trades', []);
-        order['trades'] = trades;
+        const order = this.extend(this.safeDict(result, 'order'), { 'trades': this.safeList(result, 'trades', []) });
         return this.parseOrder(order, market);
     }
     /**
@@ -2292,18 +2300,16 @@ class deribit extends deribit$1["default"] {
         }
         const trailingAmount = this.safeString2(params, 'trailingAmount', 'trigger_offset');
         const isTrailingAmountOrder = trailingAmount !== undefined;
-        let paramsOmitted = params;
+        let paramsOmitted = this.omit(params, []);
         if (isTrailingAmountOrder) {
-            paramsOmitted = this.omit(params, 'trigger_offset');
+            paramsOmitted = this.omit(paramsOmitted, 'trigger_offset');
         }
         if (isTrailingAmountOrder) {
             request['trigger_offset'] = this.parseToNumeric(trailingAmount);
         }
         const response = await this.privateGetEdit(this.extend(request, paramsOmitted));
         const result = this.safeDict(response, 'result', {});
-        const order = this.safeValue(result, 'order');
-        const trades = this.safeList(result, 'trades', []);
-        order['trades'] = trades;
+        const order = this.extend(this.safeDict(result, 'order'), { 'trades': this.safeList(result, 'trades', []) });
         return this.parseOrder(order);
     }
     /**
@@ -2325,7 +2331,7 @@ class deribit extends deribit$1["default"] {
         };
         const response = await this.privateGetCancel(this.extend(request, params));
         const result = this.safeDict(response, 'result', {});
-        return this.parseOrder(result);
+        return this.parseOrder(this.extend({}, result));
     }
     /**
      * @method
@@ -2790,8 +2796,7 @@ class deribit extends deribit$1["default"] {
         //
         const contract = this.safeString(position, 'instrument_name');
         const marketResolved = this.safeMarket(contract, market);
-        let side = this.safeString(position, 'direction');
-        side = (side === 'buy') ? 'long' : 'short';
+        const side = (this.safeString(position, 'direction') === 'buy') ? 'long' : 'short';
         const unrealizedPnl = this.safeString(position, 'floating_profit_loss');
         const initialMarginString = this.safeString(position, 'initial_margin');
         const notionalString = this.safeString(position, 'size_currency');
@@ -3132,14 +3137,22 @@ class deribit extends deribit$1["default"] {
         const account = this.safeString(transfer, 'other_side');
         const direction = this.safeString(transfer, 'direction');
         const currencyId = this.safeString(transfer, 'currency');
+        let fromAccount = undefined;
+        let toAccount = undefined;
+        if (direction === 'payment') {
+            toAccount = account;
+        }
+        else {
+            fromAccount = account;
+        }
         return {
             'info': transfer,
             'id': this.safeString(transfer, 'id'),
             'status': this.parseTransferStatus(status),
             'amount': this.safeNumber(transfer, 'amount'),
             'currency': this.safeCurrencyCode(currencyId, currency),
-            'fromAccount': direction !== 'payment' ? account : undefined,
-            'toAccount': direction === 'payment' ? account : undefined,
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
         };
@@ -3314,18 +3327,23 @@ class deribit extends deribit$1["default"] {
         const duration = this.parseTimeframe(eachItemDuration) * 1000;
         const now = this.milliseconds();
         const month = 30 * 24 * 60 * 60 * 1000;
-        const defaultSince = now - month;
-        const sinceResolved = (since === undefined) ? defaultSince : since;
-        const time = (since === undefined) ? now : since + month;
+        const sinceResolved = (since === undefined) ? (now - month) : since;
+        let time = now;
+        if (since !== undefined) {
+            time = this.parseToInt(since + month);
+        }
         const request = {
             'instrument_name': market['id'],
             'start_timestamp': sinceResolved - 1,
         };
         const until = this.safeInteger2(paramsPaginate, 'until', 'end_timestamp');
         const paramsUntil = (until !== undefined) ? this.omit(paramsPaginate, ['until']) : paramsPaginate;
-        const endTimestamp = (until !== undefined) ? until : time;
+        let endTimestamp = time;
+        if (until !== undefined) {
+            endTimestamp = this.parseToInt(until);
+        }
         request['end_timestamp'] = endTimestamp;
-        const isPaginationCall = ('isDeribitPaginationCall' in paramsUntil);
+        const isPaginationCall = this.safeBool(paramsUntil, 'isDeribitPaginationCall', false);
         let paramsOmitted = paramsUntil;
         if (isPaginationCall) {
             paramsOmitted = this.omit(paramsUntil, 'isDeribitPaginationCall');
@@ -3356,7 +3374,7 @@ class deribit extends deribit$1["default"] {
         const rates = [];
         const result = this.safeList(response, 'result', []);
         for (let i = 0; i < result.length; i++) {
-            const fr = this.safeDict(result, i);
+            const fr = this.safeDict(result, i, {});
             const rate = this.parseFundingRate(fr, market);
             rates.push(rate);
         }
@@ -3426,8 +3444,8 @@ class deribit extends deribit$1["default"] {
             return await this.fetchPaginatedCallCursor('fetchLiquidations', symbol, since, limit, paramsPaginate, 'continuation', 'continuation', undefined);
         }
         const market = this.market(symbol);
-        if (market['spot'] === true) {
-            throw new errors.NotSupported(this.id + ' fetchLiquidations() does not support ' + market['type'] + ' markets');
+        if (this.safeBool(market, 'spot', false)) {
+            throw new errors.NotSupported(this.id + ' fetchLiquidations() does not support ' + this.safeString(market, 'type', '') + ' markets');
         }
         const request = {
             'instrument_name': market['id'],
@@ -3471,18 +3489,17 @@ class deribit extends deribit$1["default"] {
         return this.parseLiquidations(settlementsWithCursor, market, since, limit);
     }
     addPaginationCursorToResult(cursor, data) {
-        if (cursor !== undefined) {
-            const dataLength = data.length;
-            if (dataLength > 0) {
-                const first = data[0];
-                const last = data[dataLength - 1];
-                first['continuation'] = cursor;
-                last['continuation'] = cursor;
-                data[0] = first;
-                data[dataLength - 1] = last;
+        const dataLength = data.length;
+        const withCursor = [];
+        for (let i = 0; i < dataLength; i++) {
+            if ((cursor !== undefined) && ((i === 0) || (i === dataLength - 1))) {
+                withCursor.push(this.extend(this.safeDict(data, i, {}), { 'continuation': cursor }));
+            }
+            else {
+                withCursor.push(this.safeDict(data, i, {}));
             }
         }
-        return data;
+        return withCursor;
     }
     /**
      * @method
@@ -3503,8 +3520,8 @@ class deribit extends deribit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] === true) {
-            throw new errors.NotSupported(this.id + ' fetchMyLiquidations() does not support ' + market['type'] + ' markets');
+        if (this.safeBool(market, 'spot', false)) {
+            throw new errors.NotSupported(this.id + ' fetchMyLiquidations() does not support ' + this.safeString(market, 'type', '') + ' markets');
         }
         const request = {
             'instrument_name': market['id'],
@@ -3875,7 +3892,7 @@ class deribit extends deribit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool(market, 'contract', false)) {
             throw new errors.BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request = {
@@ -3948,7 +3965,7 @@ class deribit extends deribit$1["default"] {
         const openInterest = this.safeNumber(interest, 'open_interest');
         let openInterestAmount = undefined;
         let openInterestValue = undefined;
-        if ((marketResolved['option'] === true) || ((marketResolved['future'] === true) && (marketResolved['linear'] === true))) {
+        if ((this.safeBool(marketResolved, 'option', false)) || ((this.safeBool(marketResolved, 'future', false)) && (this.safeBool(marketResolved, 'linear', false)))) {
             openInterestAmount = openInterest;
         }
         else {
@@ -4002,7 +4019,7 @@ class deribit extends deribit$1["default"] {
         const url = apiUrl + request;
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }

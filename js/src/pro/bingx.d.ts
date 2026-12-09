@@ -2,7 +2,7 @@ import bingxRest from '../bingx.js';
 import type { Int, Market, OHLCV, Str, Strings, OrderBook, Order, Trade, Balances, Ticker, Position, Dict, Bool } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class bingx extends bingxRest {
-    describe(): any;
+    describe(): Dict;
     unWatch(messageHash: string, subMessageHash: string, subscribeHash: string, dataType: string, topic: string, market: Market, methodName: string, params?: Dict): Promise<any>;
     /**
      * @method
@@ -170,18 +170,19 @@ export default class bingx extends bingxRest {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
-    setPositionsCache(client: Client, type: Str, symbols?: Strings): void;
-    loadPositionsSnapshot(client: Client, messageHash: string, type: Str): Promise<void>;
+    setPositionsCache(client: Client, type: string, symbols?: Strings): void;
+    loadPositionsSnapshot(client: Client, messageHash: string, type: string): Promise<void>;
     parseWsPosition(position: Dict, market?: Market): Position;
     handlePositions(client: Client, message: Dict): void;
     handleErrorMessage(client: Client, message: Dict): boolean;
     keepAliveListenKey(params?: Dict): Promise<void>;
     authenticate(params?: Dict): Promise<void>;
-    pong(client: Client, message: any): Promise<void>;
+    pong(client: Client, message: Dict): Promise<void>;
     handleOrder(client: Client, message: Dict): void;
     handleMyTrades(client: Client, message: Dict): void;
     handleBalance(client: Client, message: Dict): void;
-    handleMessage(client: Client, message: any): void;
+    handleTextMessage(client: Client, message: string): void;
+    handleMessage(client: Client, message: Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): Dict;
     handleUnSubscription(client: Client, subscription: Dict): void;
 }

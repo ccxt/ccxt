@@ -20,8 +20,8 @@
 //     names the other ports throw, so `is("NetworkError")` answers the same
 //     question `isOutcomeUnknownError` asks there.
 
-use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::future::Future;
 use std::sync::Arc;
 
 use crate::error::ExchangeError;
@@ -190,6 +190,17 @@ impl Default for ExecutedPlanLedger {
     }
 }
 
+/// Everything one router mutates through `&self`. One owner thread holds all of
+/// it (see `OwnerThread`), so the ledger, the cached balances and the generation
+/// that invalidates them are read and written together and never half-applied.
+#[derive(Default)]
+struct RouterShared {
+    ledger: ExecutedPlanLedger,
+    balances: Option<String>,
+    generation: u64,
+}
+
+
 /// The shape of the `onStep` hook: it is handed one event describing a finished
 /// step and returns `"halt"` to stop the route. SYNCHRONOUS by design — it sits
 /// between orders on the money path, so do no network I/O in it.
@@ -198,7 +209,7 @@ impl Default for ExecutedPlanLedger {
 /// In TypeScript, Python, PHP, C# and Go the hook travels inside `options`,
 /// because in those languages a dictionary value can be a function. Rust's
 /// `options` is a `Value`, and `Value` is a closed, JSON-shaped enum that
-/// derives `Debug`, `Clone` and `PartialEq` and answers `to_json` — none of
+/// derives `Debug`, `Clone` and `PartialEq` and converts via `From<&Value> for serde_json::Value` — none of
 /// which a closure can. Adding a `Value::Fn` variant would mean answering
 /// "what does it mean for two closures to be equal, and how does one
 /// serialise" for every existing Value site in the crate, which is a redesign
@@ -208,8 +219,9 @@ impl Default for ExecutedPlanLedger {
 /// implementations read line for line.
 pub type OnStepHook = Arc<dyn Fn(&Value) -> String + Send + Sync>;
 
-/// A client for the CCXT order-router service.
-pub struct OrderRouter {
+/// A client for the CCXT order-router service, trading through venues of type `V`.
+/// The default `Infallible` is for a router that only quotes and holds no venues.
+pub struct OrderRouter<V: RouterVenue = std::convert::Infallible> {
     api_key: String,
     /// Sent as the `User-Agent` header when non-empty, so the router service can
     /// attribute traffic to the integration that made it.
@@ -221,13 +233,9 @@ pub struct OrderRouter {
     /// test pins time by setting it. A field rather than an overridable method
     /// because `OrderRouter` is a concrete struct, not a trait.
     now_ms_override: Option<f64>,
-    /// In-process idempotency ledger: the identity of every plan this instance
-    /// has already executed live. Behind a mutex because `execute` takes `&self`.
-    /// TWO structures for one ledger, in every port: a FIFO deque that fixes the
-    /// eviction order, and a `HashSet` so the membership test is a hash lookup
-    /// rather than a scan whose cost grows with the ledger. They live under ONE
-    /// mutex because they are written and evicted together and must never disagree.
-    executed_plan_ids: std::sync::Mutex<ExecutedPlanLedger>,
+    /// The idempotency ledger and the balances cache, both owned by one thread:
+    /// `execute`/`fetch_route` take `&self`, so they hand over a job and wait.
+    shared: crate::value::OwnerThread<RouterShared>,
     /// The caller's `onStep` hook, or `None`. See `OnStepHook` for why this is a
     /// field in this port and an options key in the other five. `execute` takes
     /// `&self`, so this is only ever read, never written, during a run.
@@ -235,19 +243,11 @@ pub struct OrderRouter {
 
     //  The venues this router trades through, held once instead of passed to every call.
     //  Rust diverges from the other five ports HERE, and for the same reason it diverges
-    //  on the onStep hook: `Value` is a closed enum and cannot carry a `Box<dyn RouterVenue>`,
+    //  on the onStep hook: `Value` is a closed enum and cannot carry a venue object,
     //  so they cannot arrive through the constructor config. The BEHAVIOUR is identical —
     //  fetch_route filters and funds on them, execute falls back to them — only the
     //  installation is a setter.
-    venues: std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
-
-    //  The rendered balances string for `venues`, read once and reused. fetch_route is ONE
-    //  HTTP request and must stay that way. Placing an order is what makes balances wrong,
-    //  so a live execute drops it. A Mutex because fetch_route takes &self.
-    balances_cache: std::sync::Mutex<Option<String>>,
-    //  bumped by every invalidation, so a wallet read that was already in flight when the
-    //  cache was dropped cannot store its now-obsolete snapshot on the way back
-    balances_generation: std::sync::atomic::AtomicU64,
+    venues: std::collections::BTreeMap<String, V>,
 
     //  Whether this router manages balances at all. TWO decisions used to ride on `venues`:
     //  where you can trade, and what you hold. The first is a filter - free, and it cannot go
@@ -264,7 +264,7 @@ pub struct OrderRouter {
 // ---------------------------------------------------------------------------
 
 /// Plain container read: the field if the container is a dict and the field is
-/// present and not null, `None` otherwise. Deliberately NOT `get_value_k`, which
+/// present and not null, `None` otherwise. Deliberately NOT `key_read`, which
 /// also routes shared-order-book meta keys and live-client lookups — this class
 /// reads inert JSON structures, and picking up those side effects would make the
 /// accessors mean something the other five ports' accessors do not.
@@ -275,7 +275,7 @@ fn field<'a>(container: &'a Value, key: &str) -> Option<&'a Value> {
     }
 }
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// The price a step is sent at, derived from `expectedPrice` when the
     /// caller gave no `limitPrice`. 0 only when the step has neither field.
     ///
@@ -450,7 +450,7 @@ impl OrderRouter {
     /// Reads a boolean field, with a default for missing and null values.
     /// Whether the key holds the boolean `true` and nothing else. A config that
     /// stringifies its booleans must not silently stop trading, so `"true"` is NOT true here.
-    pub fn is_exactly_true(&self, container: &Value, key: &str) -> bool {
+    fn is_exactly_true(&self, container: &Value, key: &str) -> bool {
         matches!(field(container, key), Some(Value::Bool(true)))
     }
 
@@ -571,7 +571,7 @@ impl OrderRouter {
 // construction
 // ---------------------------------------------------------------------------
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Creates a client for the CCXT order-router service.
     ///
     /// `config` keys: `apiKey` (optional; the service rate-limits by IP), `baseUrl`, `timeoutMs`,
@@ -584,18 +584,16 @@ impl OrderRouter {
         // Constructed through a temporary so the accessors — which are methods,
         // exactly as in the other five ports — are available while reading the
         // config that builds the real one.
-        let reader = OrderRouter {
+        let reader: Self = OrderRouter {
             api_key: String::new(),
             user_agent: String::new(),
             base_url: String::new(),
             timeout_ms: DEFAULT_TIMEOUT_MS,
             max_notional_usd: NO_CAP,
             now_ms_override: None,
-            executed_plan_ids: std::sync::Mutex::new(ExecutedPlanLedger::new()),
+            shared: crate::value::OwnerThread::spawn("ccxt-order-router", RouterShared::default()),
             on_step: None,
             venues: std::collections::BTreeMap::new(),
-            balances_cache: std::sync::Mutex::new(None),
-            balances_generation: std::sync::atomic::AtomicU64::new(0),
             track_balances: false,
         };
         // The service dropped API keys in favour of per-IP rate limiting, so an empty key is
@@ -626,11 +624,9 @@ impl OrderRouter {
             timeout_ms,
             max_notional_usd,
             now_ms_override: None,
-            executed_plan_ids: std::sync::Mutex::new(ExecutedPlanLedger::new()),
+            shared: crate::value::OwnerThread::spawn("ccxt-order-router", RouterShared::default()),
             on_step: None,
             venues: std::collections::BTreeMap::new(),
-            balances_cache: std::sync::Mutex::new(None),
-            balances_generation: std::sync::atomic::AtomicU64::new(0),
             track_balances: false,
         })
     }
@@ -649,7 +645,7 @@ impl OrderRouter {
 
     /// Installs the venues this router trades through. See the `venues` field for why this
     /// is a setter in Rust and a constructor key everywhere else.
-    pub fn set_venues(&mut self, venues: std::collections::BTreeMap<String, Box<dyn RouterVenue>>) {
+    pub fn set_venues(&mut self, venues: std::collections::BTreeMap<String, V>) {
         self.venues = venues;
     }
 
@@ -666,7 +662,7 @@ impl OrderRouter {
     }
 
     /// The venues this router holds, empty when none were installed.
-    pub fn venues(&self) -> &std::collections::BTreeMap<String, Box<dyn RouterVenue>> {
+    pub fn venues(&self) -> &std::collections::BTreeMap<String, V> {
         &self.venues
     }
 
@@ -675,30 +671,37 @@ impl OrderRouter {
         self.on_step = None;
     }
 
+    /// Hands one job to the router's owner thread and returns its result.
+    fn shared_op<R, F>(&self, f: F) -> R
+    where R: Send + 'static, F: FnOnce(&mut RouterShared) -> R + Send + 'static {
+        self.shared.run(f)
+    }
+
     /// Reports whether this instance has executed the given plan id recently enough for
     /// the bounded ledger to still remember it.
     pub fn has_executed_plan(&self, plan_id: &str) -> bool {
-        self.executed_plan_ids.lock().unwrap().contains(plan_id)
+        let id = plan_id.to_string();
+        self.shared_op(move |s| s.ledger.contains(&id))
     }
 
     /// Records one plan id in the bounded ledger, evicting the oldest entry when full.
     pub fn record_executed_plan(&self, plan_id: &str) {
-        self.executed_plan_ids.lock().unwrap().record(plan_id.to_string());
+        let id = plan_id.to_string();
+        self.shared_op(move |s| s.ledger.record(id));
     }
 
     /// How many plan ids the ledger currently holds, and the id at one position in
     /// insertion order. Both exist so the self-test can assert the bound and the
     /// eviction order without reaching through the mutex itself.
     pub fn executed_plan_count(&self) -> usize {
-        self.executed_plan_ids.lock().unwrap().len()
+        self.shared_op(|s| s.ledger.len())
     }
 
     pub fn executed_plan_at(&self, index: usize) -> String {
-        let ledger = self.executed_plan_ids.lock().unwrap();
-        match ledger.at(index) {
+        self.shared_op(move |s| match s.ledger.at(index) {
             Some(entry) => entry.clone(),
             None => String::new(),
-        }
+        })
     }
 
     /// Pins the clock, for tests. Production never calls this.
@@ -750,7 +753,7 @@ impl OrderRouter {
 // PURE: build_execution_plan
 // ---------------------------------------------------------------------------
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Refuses a route whose hops do not connect, or that does not run from the
     /// asset the caller offered to the asset the caller wanted.
     ///
@@ -759,7 +762,7 @@ impl OrderRouter {
     /// internal consistency against whatever market that named — so a
     /// compromised, or simply buggy, router response could steer real orders
     /// into any real market and every check would pass it, under the 25 USD cap.
-    pub fn assert_route_chain_is_coherent(&self, route: &Value, hops: &[Value]) -> RouterResult<()> {
+    fn assert_route_chain_is_coherent(&self, route: &Value, hops: &[Value]) -> RouterResult<()> {
         if hops.is_empty() {
             return Ok(());
         }
@@ -774,8 +777,7 @@ impl OrderRouter {
                 )));
             }
             // A buy spends the quote to acquire the base; a sell is the reverse.
-            let spends = if side == "buy" { quote.clone() } else { base_code.clone() };
-            let produces = if side == "buy" { base_code } else { quote };
+            let (spends, produces) = if side == "buy" { (quote, base_code) } else { (base_code, quote) };
             if index > 0 && spends != carried {
                 // Hop N+1 must spend exactly what hop N produced, or the plan
                 // strands the proceeds of one order and funds the next from a
@@ -839,10 +841,10 @@ impl OrderRouter {
                 step.insert("hopIndex".into(), Value::Float(hop_index as f64));
                 step.insert("legIndex".into(), Value::Float(leg_index as f64));
                 step.insert("exchangeId".into(), Value::Str(self.string_at(leg, "exchangeId", "").into()));
-                step.insert("symbol".into(), Value::Str(symbol.clone().into()));
+                step.insert("symbol".into(), Value::from(symbol.as_str()));
                 step.insert("side".into(), Value::Str(side.clone().into()));
                 step.insert("base".into(), Value::Str(base_code.clone().into()));
-                step.insert("quote".into(), Value::Str(quote.clone().into()));
+                step.insert("quote".into(), Value::from(quote.as_str()));
                 step.insert("amount".into(), Value::Float(amount));
                 step.insert("expectedPrice".into(), Value::Float(expected_price));
                 step.insert("effectivePrice".into(), Value::Float(effective_price));
@@ -895,7 +897,7 @@ impl OrderRouter {
         plan.insert("stepCount".into(), Value::Float(steps.len() as f64));
         plan.insert("slippageBps".into(), Value::Float(slippage_bps));
         plan.insert("reconcileToleranceRatio".into(), Value::Float(tolerance));
-        plan.insert("steps".into(), Value::List(steps));
+        plan.insert("steps".into(), Value::from(steps));
         Ok(Value::Map(plan))
     }
 }
@@ -906,17 +908,15 @@ impl OrderRouter {
 
 /// What `execute` needs from an exchange, and nothing more.
 ///
-/// The other five ports hand `execute` their language's exchange object
-/// directly. Rust cannot: `ExchangeBase`'s methods return `impl Future`, which
-/// is not object-safe, so a `HashMap<String, Box<dyn ExchangeBase>>` — the
-/// shape every other port uses for `venues` — cannot exist. This trait is that
-/// shape, narrowed to the operations the money path actually performs, and it
-/// is what makes the venues map possible here at all.
+/// The other five ports hand `execute` their language's exchange objects in one
+/// map. Here the router is generic over one venue type `V`, so `venues` is a
+/// `BTreeMap<String, V>`; a caller trading several kinds of exchange implements
+/// this trait on their own type that covers them. The async methods return
+/// `Send` futures, so `execute` can run on a multi-threaded runtime.
 ///
 /// It also buys something the other ports get for free from dynamic typing: a
 /// test can implement this in twenty lines, so the execute-path invariants are
 /// testable without a live exchange.
-#[async_trait::async_trait]
 pub trait RouterVenue: Send + Sync {
     /// The venue's ccxt id, e.g. `binance`. Matched against a step's
     /// `exchangeId`.
@@ -936,7 +936,7 @@ pub trait RouterVenue: Send + Sync {
 
     /// Places an order. `params` carries the time-in-force and any caller
     /// extras.
-    async fn create_order(
+    fn create_order(
         &self,
         symbol: &str,
         order_type: &str,
@@ -944,20 +944,54 @@ pub trait RouterVenue: Send + Sync {
         amount: f64,
         price: f64,
         params: &Value,
-    ) -> RouterResult<Value>;
+    ) -> impl Future<Output = RouterResult<Value>> + Send;
 
     /// Reads an order back. Used to re-read a venue that answered without a
     /// `filled`, rather than assuming one.
-    async fn fetch_order(&self, id: &str, symbol: &str) -> RouterResult<Value>;
+    fn fetch_order(&self, id: &str, symbol: &str) -> impl Future<Output = RouterResult<Value>> + Send;
 
     /// Cancels an order. Used by the protected-limit path when the poll expires.
-    async fn cancel_order(&self, id: &str, symbol: &str) -> RouterResult<Value>;
+    fn cancel_order(&self, id: &str, symbol: &str) -> impl Future<Output = RouterResult<Value>> + Send;
 
     /// Reads the account's holdings, in ccxt's balance shape — `free` and
     /// `total` maps of currency code to amount. Only `fetch_route_with_balances`
     /// calls this; a venue used solely with `execute` can return an empty map.
-    async fn fetch_balance(&self) -> RouterResult<Value> {
-        Ok(Value::Map(HashMap::new()))
+    fn fetch_balance(&self) -> impl Future<Output = RouterResult<Value>> + Send {
+        async { Ok(Value::Map(HashMap::new())) }
+    }
+}
+
+/// The venue type of a router that holds no venues (the default type parameter).
+/// It has no values, so none of these methods can ever be called.
+impl RouterVenue for std::convert::Infallible {
+    fn id(&self) -> String {
+        match *self {}
+    }
+    fn amount_to_precision(&self, _symbol: &str, _amount: f64) -> String {
+        match *self {}
+    }
+    fn price_to_precision(&self, _symbol: &str, _price: f64) -> String {
+        match *self {}
+    }
+    fn supports_ioc(&self) -> bool {
+        match *self {}
+    }
+    async fn create_order(
+        &self,
+        _symbol: &str,
+        _order_type: &str,
+        _side: &str,
+        _amount: f64,
+        _price: f64,
+        _params: &Value,
+    ) -> RouterResult<Value> {
+        match *self {}
+    }
+    async fn fetch_order(&self, _id: &str, _symbol: &str) -> RouterResult<Value> {
+        match *self {}
+    }
+    async fn cancel_order(&self, _id: &str, _symbol: &str) -> RouterResult<Value> {
+        match *self {}
     }
 }
 
@@ -965,7 +999,7 @@ pub trait RouterVenue: Send + Sync {
 // PURE: check_execution_plan_safety
 // ---------------------------------------------------------------------------
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Builds one safety violation record.
     fn violation(
         &self,
@@ -1213,7 +1247,7 @@ impl OrderRouter {
 // PURE: reconcile_execution_step
 // ---------------------------------------------------------------------------
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// How much of its output asset a step is expected to produce, gross of
     /// fees: base units for a buy, quote units for a sell.
     pub fn step_expected_out(&self, step: &Value) -> f64 {
@@ -1296,7 +1330,7 @@ impl OrderRouter {
             verdict.insert("scale".into(), Value::Float(0.0));
             verdict.insert("verdict".into(), Value::Str("halt".into()));
             verdict.insert("reason".into(), Value::Str("zero_expected_output".into()));
-            verdict.insert("resizedSteps".into(), Value::List(resized));
+            verdict.insert("resizedSteps".into(), Value::from(resized));
             return Ok(Value::Map(verdict));
         }
         let mut shortfall = expected_out - realised_out;
@@ -1396,7 +1430,7 @@ impl OrderRouter {
         verdict.insert("scale".into(), Value::Float(scale));
         verdict.insert("verdict".into(), Value::Str(verdict_text.into()));
         verdict.insert("reason".into(), Value::Str(reason.into()));
-        verdict.insert("resizedSteps".into(), Value::List(resized));
+        verdict.insert("resizedSteps".into(), Value::from(resized));
         Ok(Value::Map(verdict))
     }
 
@@ -1453,7 +1487,7 @@ impl OrderRouter {
 // PURE: build_unwind_plan
 // ---------------------------------------------------------------------------
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Accumulates a signed amount into the (exchangeId, asset) position list,
     /// appending in first-seen order.
     ///
@@ -1632,8 +1666,8 @@ impl OrderRouter {
         plan.insert("residualCount".into(), Value::Float(residual_count as f64));
         plan.insert("requiresConfirmation".into(), Value::Bool(true));
         plan.insert("automatic".into(), Value::Bool(false));
-        plan.insert("steps".into(), Value::List(steps));
-        plan.insert("unresolved".into(), Value::List(unresolved));
+        plan.insert("steps".into(), Value::from(steps));
+        plan.insert("unresolved".into(), Value::from(unresolved));
         Value::Map(plan)
     }
 
@@ -1659,7 +1693,7 @@ const ROUTE_QUERY_KEYS: [&str; 14] = [
     "hopPenaltyBps", "minLegNotional",
 ];
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Percent-encodes exactly what JavaScript's `encodeURIComponent` leaves
     /// alone, so six ports produce the same URL byte for byte.
     ///
@@ -1753,7 +1787,7 @@ impl OrderRouter {
             let mut scoped = params.as_map().cloned().unwrap_or_default();
             let stored_ids: Vec<String> = self.venues.keys().cloned().collect();
             scoped.insert("exchanges".to_string(), Value::from(stored_ids.join(",")));
-            scoped_params = Value::map(scoped);
+            scoped_params = Value::Map(scoped);
             &scoped_params
         } else {
             params
@@ -1899,7 +1933,7 @@ impl OrderRouter {
                 Message::Text(text) => {
                     let parsed: serde_json::Value = serde_json::from_str(&text)
                         .map_err(|_| exchange_error("OrderRouter stream sent a non-JSON frame"))?;
-                    let mut frame = Value::from_json(&parsed);
+                    let mut frame = Value::from(parsed);
                     // Held whether or not it looks like a route: a REFUSAL arrives as one
                     // ordinary frame and only the close code that follows says it was one.
                     last_frame = frame.clone();
@@ -2184,7 +2218,7 @@ impl OrderRouter {
             client
                 .post(url)
                 .header("Content-Type", "application/json")
-                .body(request_body.to_json().to_string())
+                .body(serde_json::Value::from(request_body).to_string())
         } else {
             client.get(url)
         };
@@ -2245,7 +2279,7 @@ impl OrderRouter {
         })?;
         let parsed: serde_json::Value = serde_json::from_str(&text)
             .map_err(|_| exchange_error("OrderRouter returned a non-JSON body"))?;
-        let body = Value::from_json(&parsed);
+        let body = Value::from(parsed);
         if (200..300).contains(&status) {
             return Ok(body);
         }
@@ -2378,7 +2412,7 @@ const KNOWN_STRATEGIES: [&str; 5] = [
     "sequential", "parallel_within_hop", "limit_protected", "best_effort", "atomic_ish",
 ];
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// The stable identity of an execution, used for the re-execution guard.
     ///
     /// A caller-supplied `idempotencyKey` WINS over the plan's own `requestId`:
@@ -2390,7 +2424,7 @@ impl OrderRouter {
     /// generated identity would be either random, which defeats the guard that
     /// depends on it, or a fingerprint of the plan's contents, which makes two
     /// plans that happen to agree indistinguishable.
-    pub fn plan_identity(&self, plan: &Value, options: &Value) -> String {
+    fn plan_identity(&self, plan: &Value, options: &Value) -> String {
         let idempotency_key = self.string_at(options, "idempotencyKey", "");
         if !idempotency_key.is_empty() {
             return idempotency_key;
@@ -2478,13 +2512,13 @@ impl OrderRouter {
             result.insert("filledAmount".into(), Value::Float(0.0));
             result.insert("averagePrice".into(), Value::Float(0.0));
             result.insert("cost".into(), Value::Float(0.0));
-            result.insert("inAsset".into(), Value::Str(Cow::Borrowed("")));
+            result.insert("inAsset".into(), Value::Str("".into()));
             result.insert("inAmount".into(), Value::Float(0.0));
-            result.insert("outAsset".into(), Value::Str(Cow::Borrowed("")));
+            result.insert("outAsset".into(), Value::Str("".into()));
             result.insert("outAmount".into(), Value::Float(0.0));
-            result.insert("orderId".into(), Value::Str(Cow::Borrowed("")));
-            result.insert("clientOrderId".into(), Value::Str(Cow::Borrowed("")));
-            result.insert("errorCode".into(), Value::Str(Cow::Borrowed("")));
+            result.insert("orderId".into(), Value::Str("".into()));
+            result.insert("clientOrderId".into(), Value::Str("".into()));
+            result.insert("errorCode".into(), Value::Str("".into()));
             // which retry produced this result; 0 unless retryFailedSteps re-placed it
             result.insert("attempt".into(), Value::Float(0.0));
             // False until an order is actually dispatched — a failure before
@@ -2495,7 +2529,7 @@ impl OrderRouter {
         let mut report = HashMap::new();
         // A placeholder: execute resolves the real identity from the plan AND the
         // options and overwrites it before anything reads this field.
-        report.insert("planId".into(), Value::Str(Cow::Borrowed("")));
+        report.insert("planId".into(), Value::Str("".into()));
         report.insert("strategy".into(), Value::Str(strategy.to_string().into()));
         report.insert("dryRun".into(), Value::Bool(dry_run));
         report.insert("live".into(), Value::Bool(!dry_run));
@@ -2510,14 +2544,14 @@ impl OrderRouter {
         report.insert("wouldPlaceOrders".into(), Value::Float(0.0));
         report.insert("ordersPlaced".into(), Value::Float(0.0));
         report.insert("halted".into(), Value::Bool(false));
-        report.insert("haltReason".into(), Value::Str(Cow::Borrowed("")));
+        report.insert("haltReason".into(), Value::Str("".into()));
         report.insert("haltStepIndex".into(), Value::Float(-1.0));
         report.insert("filledIn".into(), Value::Float(0.0));
         report.insert("filledOut".into(), Value::Float(0.0));
-        report.insert("steps".into(), Value::List(results));
-        report.insert("openOrders".into(), Value::List(Vec::new()));
-        report.insert("errors".into(), Value::List(Vec::new()));
-        report.insert("reconciliations".into(), Value::List(Vec::new()));
+        report.insert("steps".into(), Value::from(results));
+        report.insert("openOrders".into(), Value::from(Vec::<Value>::new()));
+        report.insert("errors".into(), Value::from(Vec::<Value>::new()));
+        report.insert("reconciliations".into(), Value::from(Vec::<Value>::new()));
         Value::Map(report)
     }
 
@@ -2528,7 +2562,7 @@ impl OrderRouter {
             _ => Vec::new(),
         };
         items.push(entry);
-        Self::put(container, key, Value::List(items));
+        Self::put(container, key, Value::from(items));
     }
 
     /// Records an error against the report.
@@ -2600,7 +2634,7 @@ impl OrderRouter {
                 Self::put(result, "status", Value::Str("skipped".into()));
             }
         }
-        Self::put(report, "steps", Value::List(results));
+        Self::put(report, "steps", Value::from(results));
     }
 
     /// Totals the report's fills once the loops are done.
@@ -2640,7 +2674,7 @@ impl OrderRouter {
     }
 }
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Sums the fees an order charged in one asset, ignoring any other currency.
     fn order_fee_in_asset(&self, order: &Value, asset: &str) -> f64 {
         if asset.is_empty() {
@@ -2695,7 +2729,7 @@ impl OrderRouter {
     /// what we already had rather than losing the placement record.
     async fn refetch_order(
         &self,
-        venue: &dyn RouterVenue,
+        venue: &V,
         order_id: &str,
         symbol: &str,
         fallback: Value,
@@ -2750,7 +2784,7 @@ impl OrderRouter {
     async fn place_step(
         &self,
         step: &Value,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         options: &Value,
         usd_rates: &Value,
         strategy: &str,
@@ -2769,20 +2803,20 @@ impl OrderRouter {
         result.insert("hopIndex".into(), Value::Float(self.number_at(step, "hopIndex", 0.0)));
         result.insert("legIndex".into(), Value::Float(self.number_at(step, "legIndex", 0.0)));
         result.insert("exchangeId".into(), Value::Str(exchange_id.clone().into()));
-        result.insert("symbol".into(), Value::Str(symbol.clone().into()));
+        result.insert("symbol".into(), Value::from(symbol.as_str()));
         result.insert("side".into(), Value::Str(side.clone().into()));
         result.insert("status".into(), Value::Str("failed".into()));
         result.insert("requestedAmount".into(), Value::Float(self.number_at(step, "amount", 0.0)));
         result.insert("filledAmount".into(), Value::Float(0.0));
         result.insert("averagePrice".into(), Value::Float(0.0));
         result.insert("cost".into(), Value::Float(0.0));
-        result.insert("inAsset".into(), Value::Str(Cow::Borrowed("")));
+        result.insert("inAsset".into(), Value::Str("".into()));
         result.insert("inAmount".into(), Value::Float(0.0));
-        result.insert("outAsset".into(), Value::Str(Cow::Borrowed("")));
+        result.insert("outAsset".into(), Value::Str("".into()));
         result.insert("outAmount".into(), Value::Float(0.0));
-        result.insert("orderId".into(), Value::Str(Cow::Borrowed("")));
-        result.insert("clientOrderId".into(), Value::Str(Cow::Borrowed("")));
-        result.insert("errorCode".into(), Value::Str(Cow::Borrowed("")));
+        result.insert("orderId".into(), Value::Str("".into()));
+        result.insert("clientOrderId".into(), Value::Str("".into()));
+        result.insert("errorCode".into(), Value::Str("".into()));
         result.insert("placementAttempted".into(), Value::Bool(false));
         let mut result = Value::Map(result);
 
@@ -2831,13 +2865,13 @@ impl OrderRouter {
         // cannot have reached a venue.
         let order = if strategy == "limit_protected" {
             self.place_protected_limit(
-                venue.as_ref(), step, &symbol, &side, amount, price, &order_params, options,
+                venue, step, &symbol, &side, amount, price, &order_params, options,
                 report, &mut result,
             )
             .await
         } else {
             self.place_immediate_order(
-                venue.as_ref(), &symbol, &side, amount, price, &order_params, options, &mut result,
+                venue, &symbol, &side, amount, price, &order_params, options, &mut result,
             )
             .await
         };
@@ -2875,17 +2909,17 @@ impl OrderRouter {
                 return result;
             }
         };
-        self.settle_order_into_result(&order, step, &mut result, venue.as_ref(), &symbol, &exchange_id, amount, price, report, strategy).await;
+        self.settle_order_into_result(&order, step, &mut result, venue, &symbol, &exchange_id, amount, price, report, strategy).await;
         result
     }
 }
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Places an immediate-or-cancel limit order, or — only with explicit
     /// opt-in — a market order on a venue that cannot do IOC.
     async fn place_immediate_order(
         &self,
-        venue: &dyn RouterVenue,
+        venue: &V,
         symbol: &str,
         side: &str,
         amount: f64,
@@ -2935,7 +2969,7 @@ impl OrderRouter {
     #[allow(clippy::too_many_arguments)]
     async fn place_protected_limit(
         &self,
-        venue: &dyn RouterVenue,
+        venue: &V,
         step: &Value,
         symbol: &str,
         side: &str,
@@ -2995,7 +3029,7 @@ impl OrderRouter {
         order: &Value,
         step: &Value,
         result: &mut Value,
-        venue: &dyn RouterVenue,
+        venue: &V,
         symbol: &str,
         exchange_id: &str,
         amount: f64,
@@ -3144,13 +3178,13 @@ impl OrderRouter {
 }
 
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Places one step, re-placing it up to `options["retryFailedSteps"]` times
     /// when — and ONLY when — the venue definitively rejected it.
     async fn place_step_with_retry(
         &self,
         step: &Value,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         options: &Value,
         usd_rates: &Value,
         strategy: &str,
@@ -3257,14 +3291,14 @@ impl OrderRouter {
     }
 }
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Places one order at a time in plan order, reconciling after each and
     /// obeying the halt verdict.
     async fn execute_sequential(
         &self,
         report: &mut Value,
         steps: &mut Vec<Value>,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         options: &Value,
         usd_rates: &Value,
         strategy: &str,
@@ -3274,7 +3308,7 @@ impl OrderRouter {
             let result = self.place_step_with_retry(&step, venues, options, usd_rates, strategy, report).await;
             let mut results = self.list_at(report, "steps");
             results[i] = result.clone();
-            Self::put(report, "steps", Value::List(results));
+            Self::put(report, "steps", Value::from(results));
             let status = self.string_at(&result, "status", "");
             if status == "failed" || status == "outcome_unknown" {
                 Self::put(report, "halted", Value::Bool(true));
@@ -3291,7 +3325,7 @@ impl OrderRouter {
                 return;
             }
             let mut reconcile_plan = HashMap::new();
-            reconcile_plan.insert("steps".to_string(), Value::List(steps.clone()));
+            reconcile_plan.insert("steps".to_string(), Value::from(steps.clone()));
             reconcile_plan.insert(
                 "reconcileToleranceRatio".to_string(),
                 Value::Float(self.number_at(report, "reconcileToleranceRatio", DEFAULT_RECONCILE_TOLERANCE)),
@@ -3336,7 +3370,7 @@ impl OrderRouter {
         &self,
         report: &mut Value,
         steps: &mut Vec<Value>,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         options: &Value,
         usd_rates: &Value,
     ) {
@@ -3380,7 +3414,7 @@ impl OrderRouter {
                         .await;
                     let mut results = self.list_at(report, "steps");
                     results[i] = result;
-                    Self::put(report, "steps", Value::List(results));
+                    Self::put(report, "steps", Value::from(results));
                 }
             }
             for i in cursor..end {
@@ -3397,7 +3431,7 @@ impl OrderRouter {
                     return;
                 }
                 let mut reconcile_plan = HashMap::new();
-                reconcile_plan.insert("steps".to_string(), Value::List(steps.clone()));
+                reconcile_plan.insert("steps".to_string(), Value::from(steps.clone()));
                 reconcile_plan.insert(
                     "reconcileToleranceRatio".to_string(),
                     Value::Float(self.number_at(report, "reconcileToleranceRatio", DEFAULT_RECONCILE_TOLERANCE)),
@@ -3436,7 +3470,7 @@ impl OrderRouter {
         &self,
         report: &mut Value,
         steps: &mut [Value],
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         options: &Value,
         usd_rates: &Value,
     ) {
@@ -3447,14 +3481,14 @@ impl OrderRouter {
             if placed >= max_orders {
                 Self::put(&mut results[i], "status", Value::Str("skipped".into()));
                 Self::put(&mut results[i], "errorCode", Value::Str("max_orders_reached".into()));
-                Self::put(report, "steps", Value::List(results));
+                Self::put(report, "steps", Value::from(results));
                 continue;
             }
             let step = steps[i].clone();
             let result = self.place_step_with_retry(&step, venues, options, usd_rates, "best_effort", report).await;
             let mut results = self.list_at(report, "steps");
             results[i] = result.clone();
-            Self::put(report, "steps", Value::List(results));
+            Self::put(report, "steps", Value::from(results));
             placed += 1.0;
             // No reconciliation and no halt: that is the whole point of the strategy, and why
             // it is refused on anything but a single hop. The hook is still offered every step,
@@ -3496,7 +3530,7 @@ impl OrderRouter {
     pub async fn execute(
         &self,
         plan: &Value,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         options: &Value,
     ) -> RouterResult<Value> {
         //  the argument wins; the router's own venues are the fallback. Nothing is ever
@@ -3584,8 +3618,8 @@ impl OrderRouter {
             return Err(bad_request("OrderRouter: refusing to execute live without an identity, the plan carries no requestId — pass options.idempotencyKey"));
         }
         if !self.bool_at(options, "allowReexecution", false) {
-            let ledger = self.executed_plan_ids.lock().unwrap();
-            if ledger.contains(&plan_id) {
+            let id = plan_id.clone();
+            if self.shared_op(move |s| s.ledger.contains(&id)) {
                 return Err(bad_request("OrderRouter: refusing to re-execute a plan this instance already executed, pass allowReexecution to override"));
             }
         }
@@ -3676,8 +3710,8 @@ impl OrderRouter {
         // recorded completed runs would wave through exactly the retry that
         // double-fills.
         {
-            let mut ledger = self.executed_plan_ids.lock().unwrap();
-            ledger.record(plan_id.clone());
+            let id = plan_id.clone();
+            self.shared_op(move |s| s.ledger.record(id));
         }
         // From here orders go out, so whatever balances were cached are about to be
         // wrong. Dropped BEFORE dispatch, for the same reason the ledger is written
@@ -3701,7 +3735,7 @@ impl OrderRouter {
     }
 }
 
-impl OrderRouter {
+impl<V: RouterVenue> OrderRouter<V> {
     /// Verifies every step's input is already sitting on its venue, which is what
     /// `atomic_ish` actually requires. There is no cross-venue atomicity and there
     /// cannot be, so the strategy names its own hedge: pre-fund the whole route,
@@ -3711,7 +3745,7 @@ impl OrderRouter {
     async fn assert_prefunded(
         &self,
         steps: &[Value],
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
     ) -> RouterResult<()> {
         // Built as a Vec, not a map, so the first shortfall reported is the same
         // one in all six languages.
@@ -3770,7 +3804,7 @@ impl OrderRouter {
     //  nothing to read.
 
     /// Refuses plan-shaping options alongside an already-built plan, where they cannot apply.
-    pub fn assert_no_plan_shaping_options(&self, options: &Value) -> RouterResult<()> {
+    fn assert_no_plan_shaping_options(&self, options: &Value) -> RouterResult<()> {
         for key in ["slippageBps", "reconcileToleranceRatio"] {
             if field(options, key).is_some() {
                 return Err(bad_request(&format!(
@@ -3822,7 +3856,7 @@ impl OrderRouter {
                     if amount > 0.0 {
                         //  no venue: a bare ASSET:amount means "wherever you hold it"
                         let mut entry = HashMap::new();
-                        entry.insert("exchangeId".to_string(), Value::Str(Cow::Borrowed("")));
+                        entry.insert("exchangeId".to_string(), Value::Str("".into()));
                         entry.insert("asset".to_string(), Value::Str(outer.clone().into()));
                         entry.insert("amount".to_string(), Value::Float(amount));
                         entries.push(Value::Map(entry));
@@ -3870,53 +3904,40 @@ impl OrderRouter {
             return Ok(String::new());
         }
         if !reload {
-            if let Ok(guard) = self.balances_cache.lock() {
-                if let Some(cached) = guard.as_ref() {
-                    return Ok(cached.clone());
-                }
+            if let Some(cached) = self.shared_op(|s| s.balances.clone()) {
+                return Ok(cached);
             }
         }
-        let generation = self
-            .balances_generation
-            .load(std::sync::atomic::Ordering::SeqCst);
+        let generation = self.shared_op(|s| s.generation);
         let (balances, _dropped) = self.collect_balances(&self.venues).await?;
         //  an invalidation landed while these wallets were being read, which means money
         //  moved under this snapshot. It is still the right answer for THIS caller, but it
         //  must not become the cache the next quote trusts.
-        if generation
-            == self
-                .balances_generation
-                .load(std::sync::atomic::Ordering::SeqCst)
-        {
-            if let Ok(mut guard) = self.balances_cache.lock() {
-                *guard = Some(balances.clone());
-            }
-        }
+        let snapshot = balances.clone();
+        self.shared_op(move |s| {
+            if s.generation == generation { s.balances = Some(snapshot); }
+        });
         Ok(balances)
     }
 
     /// Drops the cached balances, so the next quote re-reads the wallets.
     pub fn invalidate_balances(&self) {
-        self.balances_generation
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        if let Ok(mut guard) = self.balances_cache.lock() {
-            *guard = None;
-        }
+        self.shared_op(|s| {
+            s.generation = s.generation.wrapping_add(1);
+            s.balances = None;
+        });
     }
 
     /// Reports whether a balances snapshot is currently cached.
     pub fn balances_are_loaded(&self) -> bool {
-        match self.balances_cache.lock() {
-            Ok(guard) => guard.is_some(),
-            Err(_) => false,
-        }
+        self.shared_op(|s| s.balances.is_some())
     }
 
     /// Reads every supplied venue's wallet and renders it as the router's balances string,
     /// trimmed to the router's caps. Returns the string and the entries that did not fit.
-    pub async fn collect_balances(
+    async fn collect_balances(
         &self,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
     ) -> RouterResult<(String, Vec<Value>)> {
         let mut entries: Vec<Value> = Vec::new();
         let mut dropped: Vec<Value> = Vec::new();
@@ -3993,7 +4014,7 @@ impl OrderRouter {
         &self,
         from_asset: &str,
         to_asset: &str,
-        venues: &std::collections::BTreeMap<String, Box<dyn RouterVenue>>,
+        venues: &std::collections::BTreeMap<String, V>,
         params: &Value,
     ) -> RouterResult<Value> {
         let require_applied = self.bool_at(params, "requireBalancesApplied", true);
@@ -4017,7 +4038,7 @@ impl OrderRouter {
             ));
         }
         Self::put(&mut route, "balancesUsed", Value::Str(balances.into()));
-        Self::put(&mut route, "balancesDropped", Value::List(dropped));
+        Self::put(&mut route, "balancesDropped", Value::from(dropped));
         Ok(route)
     }
 }

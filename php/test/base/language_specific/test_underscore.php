@@ -19,6 +19,7 @@ function test_underscore() {
         'fetchADLRank' => 'fetch_adl_rank',
         'fetchPositionsADLRank' => 'fetch_positions_adl_rank',
         'fetchOHLCVWs' => 'fetch_ohlcv_ws',
+        'isUTAEnabled' => 'is_uta_enabled',
         'fetchTicker' => 'fetch_ticker',
         'fetch_ticker' => 'fetch_ticker',
     );

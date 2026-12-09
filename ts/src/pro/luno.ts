@@ -4,14 +4,15 @@ import lunoRest from '../luno.js';
 import { Precise } from '../base/Precise.js';
 import { ExchangeError, InvalidNonce } from '../base/errors.js';
 import { ArrayCache } from '../base/ws/Cache.js';
-import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str } from '../base/types.js';
+import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class luno extends lunoRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -57,7 +58,8 @@ export default class luno extends lunoRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const subscriptionHash = '/stream/' + market['id'];
+        const marketId = this.safeString (market, 'id', '');
+        const subscriptionHash = '/stream/' + marketId;
         const subscription: Dict = { 'symbol': symbolValue };
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
@@ -99,22 +101,23 @@ export default class luno extends lunoRest {
         if (length === 0) {
             return;
         }
-        const symbol: string = subscription['symbol'];
+        const symbol: string = this.safeString (subscription, 'symbol', '');
         const market = this.market (symbol);
-        const messageHash = 'trades:' + symbol;
-        let stored = this.safeValue (this.trades, symbol);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const messageHash = 'trades:' + symbolValue;
+        let stored = this.safeValue (this.trades, symbolValue);
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             stored = new ArrayCache (limit);
-            this.trades[symbol] = stored;
+            this.trades[symbolValue] = stored;
         }
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
             const trade = this.parseTrade (rawTrade, market);
             stored.append (trade);
         }
-        this.trades[symbol] = stored;
-        client.resolve (this.trades[symbol], messageHash);
+        this.trades[symbolValue] = stored;
+        client.resolve (stored, messageHash);
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
@@ -129,12 +132,7 @@ export default class luno extends lunoRest {
         //       "order_id": "BXEEU4S2BWF5WRB"
         //     }
         //
-        let symbol: Str = undefined;
-        if (market === undefined) {
-            symbol = undefined;
-        } else {
-            symbol = market['symbol'];
-        }
+        const symbol = this.safeString (market, 'symbol');
         return this.safeTrade ({
             'info': trade,
             'id': undefined,
@@ -171,7 +169,8 @@ export default class luno extends lunoRest {
         }
         const market = this.market (symbol);
         const symbolValue: string = market['symbol'];
-        const subscriptionHash = '/stream/' + market['id'];
+        const marketId = this.safeString (market, 'id', '');
+        const subscriptionHash = '/stream/' + marketId;
         const subscription: Dict = { 'symbol': symbolValue };
         const wsUrl = this.safeString (this.urls['api'], 'ws');
         if (wsUrl === undefined) {
@@ -221,7 +220,7 @@ export default class luno extends lunoRest {
         //         "timestamp": 1660598775360
         //     }
         //
-        const symbol: string = subscription['symbol'];
+        const symbol = this.safeString (subscription, 'symbol', '');
         const messageHash = 'orderbook:' + symbol;
         const timestamp = this.safeInteger (message, 'timestamp');
         if (!(symbol in this.orderbooks)) {
@@ -248,7 +247,7 @@ export default class luno extends lunoRest {
         client.resolve (orderbook, messageHash);
     }
 
-    customParseOrderBook (orderbook: Dict, symbol: Str, timestamp: Int = undefined, bidsKey: Str = 'bids', asksKey: IndexType = 'asks', priceKey: IndexType = 'price', amountKey: IndexType = 'volume', countOrIdKey: IndexType = 2) {
+    customParseOrderBook (orderbook: Dict, symbol: Str, timestamp: Int = undefined, bidsKey: Str = 'bids', asksKey: IndexType = 'asks', priceKey: IndexType = 'price', amountKey: IndexType = 'volume', countOrIdKey: IndexType = 2): Dict {
         const bids = this.parseOrderBookBidsAsks (this.safeList (orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
         const asks = this.parseOrderBookBidsAsks (this.safeList (orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
@@ -270,13 +269,12 @@ export default class luno extends lunoRest {
         return result;
     }
 
-    customParseBidAsk (bidask: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2) {
+    customParseBidAsk (bidask: any, priceKey: IndexType = 'price', amountKey: IndexType = 'volume', thirdKey: IndexType = 2): List {
         const price = this.safeNumber (bidask, priceKey);
         const amount = this.safeNumber (bidask, amountKey);
         const result = [ price, amount ];
         if (thirdKey !== undefined) {
-            const thirdValue = this.safeString (bidask, thirdKey) as any;
-            result.push (thirdValue);
+            result.push (this.safeString (bidask, thirdKey) as any);
         }
         return result;
     }
@@ -329,7 +327,7 @@ export default class luno extends lunoRest {
         const bidsOrderSide = orderbook['bids'];
         // trade updates are applied first, matching the ordering of the
         // reference luno streaming client
-        const tradeUpdates = this.safeList (message, 'trade_updates', []);
+        const tradeUpdates: Dict[] = this.safeList (message, 'trade_updates', []);
         for (let i = 0; i < tradeUpdates.length; i++) {
             const tradeUpdate = tradeUpdates[i];
             const makerOrderId = this.safeString (tradeUpdate, 'maker_order_id');
@@ -372,7 +370,7 @@ export default class luno extends lunoRest {
      * @param {string} tradedAmount the traded amount in base currency, as a string
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
-    reduceOrderVolume (orderSide: any, orderId: string, tradedAmount: string): boolean {
+    reduceOrderVolume (orderSide: OrderBookSide, orderId: string, tradedAmount: string): boolean {
         const sideLength = orderSide.length;
         for (let i = 0; i < sideLength; i++) {
             const order = orderSide[i];
@@ -420,7 +418,7 @@ export default class luno extends lunoRest {
             // an old or replayed frame, discard it
             return false;
         }
-        const expectedSequence = storedNonce + 1;
+        const expectedSequence = this.parseToInt (storedNonce) + 1;
         if (messageSequence !== expectedSequence) {
             // a gap in the sequence means a lost message and the book is
             // unrecoverable on a live connection, because luno only sends
@@ -433,13 +431,15 @@ export default class luno extends lunoRest {
             // the cached book is kept so references returned by earlier
             // watchOrderBook calls stay live: clearing its nonce discards
             // deltas until the fresh snapshot resets the book in place
-            const error = new InvalidNonce (this.id + ' watchOrderBook() received an out-of-sequence update for ' + symbol + ', expected ' + expectedSequence.toString () + ' but got ' + messageSequence.toString ());
             orderbook['nonce'] = undefined;
             const market = this.market (symbol);
-            const subscriptionHash = '/stream/' + market['id'];
+            const symbolValue = this.safeString (market, 'symbol', '');
+            const marketId = this.safeString (market, 'id', '');
+            const subscriptionHash = '/stream/' + marketId;
             if (subscriptionHash in client.subscriptions) {
                 delete client.subscriptions[subscriptionHash];
             }
+            const error = new InvalidNonce (this.id + ' watchOrderBook() received an out-of-sequence update for ' + symbolValue + ', expected ' + expectedSequence.toString () + ' but got ' + messageSequence.toString ());
             client.reset (error);
             delete this.clients[client.url];
             return false;
@@ -447,10 +447,7 @@ export default class luno extends lunoRest {
         return true;
     }
 
-    override handleMessage (client: Client, message: any) {
-        if (message === '') {
-            return;
-        }
+    override handleMessage (client: Client, message: Dict) {
         const subscriptions = Object.values (client.subscriptions);
         const subscriptionsLength = subscriptions.length;
         if (subscriptionsLength === 0) {
@@ -458,10 +455,8 @@ export default class luno extends lunoRest {
             // frames still arriving until the client resubscribes
             return;
         }
-        const handlers = [ this.handleOrderBook, this.handleTrades ];
-        for (let j = 0; j < handlers.length; j++) {
-            const handler = handlers[j];
-            handler.call (this, client, message, subscriptions[0]);
-        }
+        const subscription: Dict = this.safeDict (subscriptions, 0, {});
+        this.handleOrderBook (client, message, subscription);
+        this.handleTrades (client, message, subscription);
     }
 }

@@ -1,8 +1,8 @@
 import pacificaRest from '../pacifica.js';
 import Client from '../base/ws/Client.js';
-import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, Bool } from '../base/types.js';
+import { Int, Str, Market, OrderBook, Trade, OHLCV, Order, Dict, Strings, Ticker, Tickers, type Num, OrderType, OrderSide, type int } from '../base/types.js';
 export default class pacifica extends pacificaRest {
-    describe(): any;
+    describe(): Dict;
     setupApiKeyHeaders(key?: Str): void;
     /**
      * @method
@@ -172,7 +172,6 @@ export default class pacifica extends pacificaRest {
      */
     unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
     handleWsTickers(client: Client, message: Dict): boolean;
-    parseWsTicker(rawTicker: Dict, market?: Market): Ticker;
     handleMyTrades(client: Client, message: Dict): void;
     /**
      * @method
@@ -248,7 +247,7 @@ export default class pacifica extends pacificaRest {
      */
     unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
     handleOrder(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleOrderBookUnsubscription(client: Client, subscription: Dict): void;
     handleTradesUnsubscription(client: Client, subscription: Dict): void;
     handleTickersUnsubscription(client: Client, subscription: Dict): void;
@@ -256,12 +255,12 @@ export default class pacifica extends pacificaRest {
     handleOrderUnsubscription(client: Client, subscription: Dict): void;
     handleMyTradesUnsubscription(client: Client, subscription: Dict): void;
     handleSubscriptionResponse(client: Client, message: Dict): void;
-    handleMessage(client: Client, message: any): void;
+    handleMessage(client: Client, message: Dict): void;
     ping(client: Client): {
         method: string;
     };
     handlePong(client: Client, message: Dict): Dict;
-    requestId(): string;
-    wrapAsPostAction(operationType: Str, request: Dict): Dict;
+    requestId(): int;
+    wrapAsPostAction(operationType: string, request: Dict): Dict;
     handleWsPost(client: Client, message: Dict): void;
 }

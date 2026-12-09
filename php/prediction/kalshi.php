@@ -16,7 +16,7 @@ use React\Async;
 use React\Promise\PromiseInterface;
 
 class kalshi extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'kalshi',
             'name' => 'Kalshi',
@@ -279,11 +279,11 @@ class kalshi extends Exchange {
                 $parsed = $this->parse_binary_market_to_outcomes($raw);
                 $eventTicker = $this->safe_string($raw, 'event_ticker');
                 $eventTitle = $this->safe_string($raw, 'title', $eventTicker);
-                $eventKey = ($eventTitle !== null && $eventTitle !== '') ? $this->shorten_slug($eventTitle) : '';
                 for ($j = 0; $j < count($parsed); $j++) {
                     $m = $parsed[$j];
                     $flatMarkets[] = $m;
-                    if ($eventKey !== '') {
+                    if ($eventTitle !== null && $eventTitle !== '') {
+                        $eventKey = $this->shorten_slug($eventTitle);
                         if (!(is_array($eventsDict) && array_key_exists($eventKey ?? '', $eventsDict))) {
                             $eventsDict[$eventKey] = array(
                                 'id' => $eventTicker,
@@ -419,12 +419,14 @@ class kalshi extends Exchange {
          */
         $tickers = array();
         $seen = array();
-        for ($i = 0; $i < count($outcomeSymbols); $i++) {
+        $outcomeSymbolsLength = count($outcomeSymbols);
+        for ($i = 0; $i < $outcomeSymbolsLength; $i++) {
             $outcomeSymbol = $outcomeSymbols[$i];
             if (mb_strpos($outcomeSymbol, ':') !== false) {
                 continue;
             }
-            $baseTicker = $outcomeSymbol;
+            $tickerText = $this->safe_string($outcomeSymbols, $i, '');
+            $baseTicker = $tickerText;
             if (str_ends_with($outcomeSymbol, '-NO')) {
                 $baseTicker = mb_substr($outcomeSymbol, 0, -3 - 0);
             }
@@ -463,15 +465,16 @@ class kalshi extends Exchange {
                 $this->index_market_outcomes($parsed);
             }
         }
-        for ($i = 0; $i < count($outcomeSymbols); $i++) {
-            if (!$this->has_outcome($outcomeSymbols[$i])) {
-                Async\await($this->fetch_outcome($outcomeSymbols[$i]));
+        for ($i = 0; $i < $outcomeSymbolsLength; $i++) {
+            $pendingSymbol = $this->safe_string($outcomeSymbols, $i, '');
+            if (!$this->has_outcome($pendingSymbol)) {
+                Async\await($this->fetch_outcome($pendingSymbol));
             }
         }
         return $this->outcomes;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // kalshi returns { "error": { "code": "...", ... } } with a 4xx; map known codes to ccxt
         // errors (e.g. not_found -> BadSymbol) so callers can distinguish them from a transport
         // outage (the base otherwise maps a bare 404 to the exchange-not-available error). unmapped codes fall
@@ -573,20 +576,23 @@ class kalshi extends Exchange {
         // resolution: kalshi sets `result` to 'yes'/'no' once the market settles (empty while trading)
         $result = $this->safe_string_lower($raw, 'result');
         $resolved = ($status === 'settled') || (($result !== null) && ($result !== ''));
-        $endDate = $this->safe_string($raw, 'expiration_time');
+        $endDate = $this->safe_string_2($raw, 'latest_expiration_time', 'expiration_time');
         $volume = $this->safe_number_2($raw, 'volume_fp', 'volume');
         $liquidity = $this->safe_number_2($raw, 'liquidity_dollars', 'liquidity');
         $openInt = $this->safe_number_2($raw, 'open_interest_fp', 'open_interest');
         // Derive series ticker: drop last hyphen-segment from event_ticker
-        $eventParts = array();
+        $seriesTicker = $eventTicker;
         if (($eventTicker !== null) && ($eventTicker !== '')) {
             $eventParts = explode('-', $eventTicker);
-        }
-        $seriesTicker = $eventTicker;
-        $eventPartsLength = count($eventParts);
-        if ($eventPartsLength > 1) {
-            $seriesParts = $this->array_slice($eventParts, 0, $eventPartsLength - 1);
-            $seriesTicker = implode('-', $seriesParts);
+            $eventPartsLength = count($eventParts);
+            if ($eventPartsLength > 1) {
+                $seriesParts = array();
+                for ($si = 0; $si < $eventPartsLength - 1; $si++) {
+                    $seriesPart = $this->safe_string($eventParts, $si, '');
+                    $seriesParts[] = $seriesPart;
+                }
+                $seriesTicker = implode('-', $seriesParts);
+            }
         }
         // market symbol (no outcome suffix)
         $subtitleOrTicker = $ticker;
@@ -610,16 +616,16 @@ class kalshi extends Exchange {
         );
         // Build outcomes
         $outcomeLabels = array( 'YES', 'NO' );
-        $outcomeIds = array( $ticker, $ticker . '-NO' );
         $outcomes = array();
         $resolvedOutcome = null;
+        $resultText = $this->safe_string_lower($raw, 'result', '');
         for ($oi = 0; $oi < count($outcomeLabels); $oi++) {
             $label = $outcomeLabels[$oi];
             $outcomeHandle = $this->slug_to_outcome_symbol($eventTicker, $subtitleOrTicker, $label);
             $winnerRaw = null;
             $settleFractionRaw = null;
             if ($resolved && ($result !== null) && ($result !== '')) {
-                $winnerRaw = (strtolower($label) === $result);
+                $winnerRaw = (strtolower($label) === $resultText);
                 $settleFractionRaw = ($winnerRaw) ? 1 : 0;
                 if ($winnerRaw) {
                     $resolvedOutcome = $outcomeHandle;
@@ -629,9 +635,14 @@ class kalshi extends Exchange {
             // reassigned local into the anonymous inner class it emits for a map literal)
             $winner = $winnerRaw;
             $settleFraction = $settleFractionRaw;
+            $outcomeSuffix = '';
+            if ($oi > 0) {
+                $outcomeSuffix = '-NO';
+            }
+            $outcomeId = $ticker . $outcomeSuffix;
             $outcomes[] = array(
-                'id' => $outcomeIds[$oi],
-                'outcomeId' => $outcomeIds[$oi],
+                'id' => $outcomeId,
+                'outcomeId' => $outcomeId,
                 'outcome' => $outcomeHandle,
                 'market' => $marketSymbol,
                 'label' => $label,
@@ -784,7 +795,7 @@ class kalshi extends Exchange {
         //         }
         //     }
         //
-        $raw = $this->safe_dict($response, 'market', $response);
+        $raw = $this->extend(array(), $this->safe_dict($response, 'market', $response));
         return $this->parse_prediction_ticker($raw, $outcomeObj);
     }
 
@@ -922,9 +933,8 @@ class kalshi extends Exchange {
         //         }
         //     }
         //
-        $marketAny = $market;
-        $outcomeObj = $this->safe_outcome($this->safe_string($marketAny, 'outcome'), $marketAny);
-        $outcomeLabel = ($market !== null && $market !== null) ? $this->safe_string_upper($market, 'label', $this->safe_string_upper($market['info'], 'outcomeLabel', 'YES')) : 'YES';
+        $outcomeObj = $this->safe_outcome($this->safe_string($market, 'outcome'), $market);
+        $outcomeLabel = ($market !== null && $market !== null) ? $this->safe_string_upper($market, 'label', $this->safe_string_upper($this->safe_dict($market, 'info'), 'outcomeLabel', 'YES')) : 'YES';
         $isNo = $outcomeLabel === 'NO';
         $timestamp = $this->parse8601($this->safe_string($raw, 'updated_time'));
         $outcome = $this->safe_string($outcomeObj, 'outcome');
@@ -1015,15 +1025,11 @@ class kalshi extends Exchange {
         }
         // batch-resolve the uncached outcomes (one markets request per 100 tickers)
         Async\await($this->load_outcomes($outcomes));
-        $targets = array();
-        for ($i = 0; $i < count($outcomes); $i++) {
-            $targets[] = $outcomes[$i];
-        }
         // group requested outcomes by their market ticker, yes and no outcomes share one market
         $outcomesByTicker = array();
         $tickers = array();
-        for ($i = 0; $i < count($targets); $i++) {
-            $outcomeObj = $this->outcome($targets[$i]);
+        for ($i = 0; $i < count($outcomes); $i++) {
+            $outcomeObj = $this->outcome($outcomes[$i]);
             $ticker = $this->safe_string($outcomeObj['info'], 'ticker');
             if ($ticker === null) {
                 continue;
@@ -1033,7 +1039,7 @@ class kalshi extends Exchange {
                 $tickers[] = $ticker;
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            $grouped = $outcomesByTicker[$ticker];
+            $grouped = $this->safe_list($outcomesByTicker, $ticker, array());
             $grouped[] = $outcomeObj;
             $outcomesByTicker[$ticker] = $grouped;
         }
@@ -1057,14 +1063,14 @@ class kalshi extends Exchange {
             $response = Async\await($this->kalshiPublicGetMarkets($this->extend($request, $params)));
             $rawMarkets = $this->safe_list($response, 'markets', array());
             for ($i = 0; $i < count($rawMarkets); $i++) {
-                $raw = $rawMarkets[$i];
+                $raw = $this->safe_dict($rawMarkets, $i, array());
                 $marketTicker = $this->safe_string($raw, 'ticker');
                 if (($marketTicker === null) || !(is_array($outcomesByTicker) && array_key_exists($marketTicker ?? '', $outcomesByTicker))) {
                     continue;
                 }
                 $grouped = $outcomesByTicker[$marketTicker];
                 for ($j = 0; $j < count($grouped); $j++) {
-                    $ticker = $this->parse_prediction_ticker($raw, $grouped[$j]);
+                    $ticker = $this->parse_prediction_ticker($raw, $this->safe_dict($grouped, $j));
                     $symbolKey = $this->safe_string($ticker, 'outcome');
                     if ($symbolKey !== null) {
                         $result[$symbolKey] = $ticker;
@@ -1388,8 +1394,7 @@ class kalshi extends Exchange {
         $amountFp = $this->safe_number_2($trade, 'count_fp', 'size_fp');
         $amount = $this->safe_number($trade, 'count', $amountFp);
         $rawSide = $this->safe_string_lower($trade, 'taker_side');
-        $marketAny = $market;
-        $outcomeObj = $this->safe_outcome($this->safe_string($marketAny, 'outcome'), $marketAny);
+        $outcomeObj = $this->safe_outcome($this->safe_string($market, 'outcome'), $market);
         $marketInfo = $this->safe_dict($outcomeObj, 'info', array());
         $requestedOutcomeLabel = $this->safe_string_lower($outcomeObj, 'label', $this->safe_string_lower($marketInfo, 'outcomeLabel'));
         $outcomeSymbol = $this->safe_string($outcomeObj, 'outcome');
@@ -1571,7 +1576,7 @@ class kalshi extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         /**
          * @ignore
          * parses a kalshi balance $response (cents) into a unified balances object with a USD entry
@@ -1672,7 +1677,7 @@ class kalshi extends Exchange {
         $rawSettlementsLength = count($rawSettlements);
         $parsed = array();
         for ($i = 0; $i < $rawSettlementsLength; $i++) {
-            $parsed[] = $this->parse_settlement($rawSettlements[$i]);
+            $parsed[] = $this->parse_settlement($this->extend(array(), $rawSettlements[$i]));
         }
         $wantedOutcomeObj = ($outcome !== null) ? $this->outcome($outcome) : array();
         $wantedOutcome = $this->safe_string($wantedOutcomeObj, 'outcome');
@@ -1705,11 +1710,9 @@ class kalshi extends Exchange {
         }
         $tickerMissing = ($ticker === null);
         $useHeldYesTicker = ($heldYes || $tickerMissing);
-        $heldTicker = null;
-        if ($useHeldYesTicker) {
-            $heldTicker = $ticker;
-        } else {
-            $heldTicker = ($ticker . '-NO');
+        $heldTicker = $ticker;
+        if (!$useHeldYesTicker) {
+            $heldTicker = $this->safe_string($settlement, 'ticker', '') . '-NO';
         }
         $mkt = $this->safe_outcome($heldTicker, $market);
         // which leg won; market_result is yes or no
@@ -1927,7 +1930,7 @@ class kalshi extends Exchange {
             Async\await($this->load_outcome($outcome));
         }
         $response = Async\await($this->kalshiPrivateGetPortfolioOrdersOrderId($this->extend(array( 'order_id' => $id ), $params)));
-        return $this->parse_prediction_order($this->safe_dict($response, 'order', $response));
+        return $this->parse_prediction_order($this->extend(array(), $this->safe_dict($response, 'order', $response)));
     }
 
     public function parse_prediction_order(array $order, ?array $market = null): array {
@@ -2111,7 +2114,7 @@ class kalshi extends Exchange {
         $filledCount = $this->safe_number($response, 'fill_count');
         if ($filledCount !== null) {
             $order['filled'] = $filledCount;
-        } elseif (($remainingCount !== null) && ($amount !== null)) {
+        } elseif ($remainingCount !== null) {
             $order['filled'] = $amount - $remainingCount;
         }
         if ($remainingCount !== null) {
@@ -2185,7 +2188,7 @@ class kalshi extends Exchange {
         $response = Async\await($this->kalshiPrivateDeletePortfolioEventsOrdersOrderId($this->extend(array( 'order_id' => $id ), $params)));
         // the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
         // the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
-        $order = $this->parse_prediction_order($this->safe_dict($response, 'order', $response), $outcomeObj);
+        $order = $this->parse_prediction_order($this->extend(array(), $this->safe_dict($response, 'order', $response)), $outcomeObj);
         if ($this->safe_string($order, 'id') === null) {
             $order['id'] = $id;
         }
@@ -2225,13 +2228,12 @@ class kalshi extends Exchange {
         $restingOrdersLength = count($restingOrders);
         $canceledOrders = array();
         for ($i = 0; $i < $restingOrdersLength; $i++) {
-            $restingOrder = $restingOrders[$i];
-            $orderId = $this->safe_string($restingOrder, 'order_id');
+            $orderId = $this->safe_string($restingOrders[$i], 'order_id');
             if ($orderId !== null) {
                 Async\await($this->kalshiPrivateDeletePortfolioEventsOrdersOrderId($this->extend(array( 'order_id' => $orderId ), $params)));
                 // the DELETE body is minimal — parse the already-fetched resting order instead, which
                 // carries the true side/outcome/price/count, then mark it canceled
-                $parsed = $this->parse_prediction_order($restingOrder);
+                $parsed = $this->parse_prediction_order($this->safe_dict($restingOrders, $i, array()));
                 $parsed['status'] = 'canceled';
                 $canceledOrders[] = $parsed;
             }
@@ -2310,14 +2312,16 @@ class kalshi extends Exchange {
         $rawEventsLength = count($rawEvents);
         $result = array();
         for ($di = 0; $di < $rawEventsLength; $di++) {
-            $parsedEvent = $this->parse_event($rawEvents[$di]);
+            $parsedEvent = $this->parse_event($this->extend(array(), $rawEvents[$di]));
             $result[] = $parsedEvent;
             // register the parsed markets so populateOutcomes can index their outcomes
             $parsedMarkets = $parsedEvent['markets'];
             $parsedMarketsLength = count($parsedMarkets);
             for ($mi = 0; $mi < $parsedMarketsLength; $mi++) {
-                $m = $parsedMarkets[$mi];
-                $this->markets[$m['market']] = $m;
+                $marketKey = $this->safe_string($parsedMarkets[$mi], 'market');
+                if ($marketKey !== null) {
+                    $this->markets[$marketKey] = $parsedMarkets[$mi];
+                }
             }
         }
         $this->populate_outcomes();
@@ -2503,7 +2507,7 @@ class kalshi extends Exchange {
             $cursor = null;
             for ($page = 0; $page < $maxPages; $page++) {
                 $reqLimit = $pageLimit;
-                if ($hasLimit && ($limitValue !== null)) {
+                if ($hasLimit) {
                     $collectedSoFar = count($rawEvents);
                     $remaining = $this->parse_to_int($limitValue - $collectedSoFar);
                     if ($remaining < $reqLimit) {
@@ -2514,7 +2518,7 @@ class kalshi extends Exchange {
                     }
                 }
                 $request = array(
-                    'series_ticker' => $seriesTickers[$si],
+                    'series_ticker' => $this->safe_string($seriesTickers, $si),
                     'status' => $status,
                     'with_nested_markets' => true,
                     'limit' => $reqLimit,
@@ -2556,7 +2560,7 @@ class kalshi extends Exchange {
          * @return {array} a [prediction $event structure](https://docs.ccxt.com/#/?$id=prediction-$event-structure)
          */
         $fullEvent = Async\await($this->fetch_raw_event_by_ticker($id, $params));
-        $event = $this->parse_event($fullEvent);
+        $event = $this->parse_event($this->extend(array(), $fullEvent));
         $this->index_event_outcomes($event);
         return $event;
     }
@@ -2729,9 +2733,10 @@ class kalshi extends Exchange {
          * @return {array} a dictionary with $url, $method, body and headers
          */
         $apiGroup = $api[0];
-        $access = $this->safe_string($api, 1, 'public');
+        $access = $api[1];
         $baseUrls = $this->urls['api'];
-        $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['kalshi']);
+        $baseUrlDefault = $this->safe_string($baseUrls, 'kalshi', '');
+        $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrlDefault);
         $implodedPath = $this->implode_params($path, $params);
         $url = $baseUrl . '/' . $implodedPath;
         $query = $this->omit($params, $this->extract_params($path));

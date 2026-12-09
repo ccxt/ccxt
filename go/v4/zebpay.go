@@ -12,11 +12,10 @@ type Zebpay struct {
 
 func newZebpay() *Zebpay {
 	p := &Zebpay{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Zebpay) Describe() any {
+func (this *Zebpay) Describe() map[string]any {
 	return this.DeepExtend(this.Exchange.Describe(), map[string]any{
 		"id":        "zebpay",
 		"name":      "Zebpay",
@@ -355,7 +354,7 @@ func (this *Zebpay) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchStatus", nil, params)
 	var isSpot bool = (typeVar != nil && *typeVar == "spot")
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	if isSpot {
 
 		r := <-this.PublicSpotGetV2SystemStatus(paramsMarketType)
@@ -371,7 +370,10 @@ func (this *Zebpay) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 			panic(r1.Err)
 		}
 		response = r1.Value
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	}
 	//
 	// {
@@ -418,7 +420,7 @@ func (this *Zebpay) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchTime", nil, params)
 	var isSpot bool = (typeVar != nil && *typeVar == "spot")
 	var response map[string]any = nil
-	var data any = map[string]any{}
+	var data map[string]any = map[string]any{}
 	if isSpot {
 
 		r := <-this.PublicSpotGetV2SystemTime(paramsMarketType)
@@ -434,7 +436,10 @@ func (this *Zebpay) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...a
 			panic(r1.Err)
 		}
 		response = r1.Value
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	}
 	//
 	// {
@@ -472,28 +477,44 @@ func (this *Zebpay) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var promisesUnresolved []any = []any{}
-	var fetchMarketsOptions map[string]any = SafeMapTyped(this.Options, "fetchMarkets")
+	var promisesUnresolved []<-chan AsyncResult[[]MarketInterface]
+	var fetchMarketsOptions, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var defaultMarkets []any = []any{"spot", "swap"}
-	var types any = this.SafeList(fetchMarketsOptions, "types", defaultMarkets)
-	for i := 0; i < GetArrayLength(types); i++ {
-		var typeVar *string = this.SafeString(types, i)
-		if typeVar != nil && *typeVar == "spot" {
+	var types []any
+	types, _ = fetchMarketsOptions["types"].([]any)
+	if types == nil {
+		types = defaultMarkets
+	}
+	for i := 0; i < len(types); i++ {
+		var typeVar string = *this.SafeString(types, i, "")
+		if typeVar == "spot" {
 			promisesUnresolved = append(promisesUnresolved, this.FetchSpotMarketsAsync(params))
-		} else if typeVar != nil && *typeVar == "swap" {
+		} else if typeVar == "swap" {
 			promisesUnresolved = append(promisesUnresolved, this.FetchSwapMarketsAsync(params))
 		} else {
-			panic(ExchangeError(Add(Add(this.Id+" fetchMarkets() this.options fetchMarkets \"", typeVar), "\" is not a supported market type")))
+			panic(ExchangeError(this.Id + " fetchMarkets() this.options fetchMarkets \"" + typeVar + "\" is not a supported market type"))
 		}
 	}
 
-	r := <-promiseAll(promisesUnresolved)
+	r := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](promisesUnresolved...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promises []any = ListTyped(r.Value)
-	var spotMarkets []any = SafeListTypedDefault(promises, 0, []any{})
-	var futureMarkets []any = SafeListTypedDefault(promises, 1, []any{})
+	var promises [][]any = StructListsToLists(r.Value, MarketInterfaceToMap)
+	var spotMarkets []any
+	if 0 < len(promises) {
+		spotMarkets = promises[0]
+	}
+	if spotMarkets == nil {
+		spotMarkets = []any{}
+	}
+	var futureMarkets []any
+	if 1 < len(promises) {
+		futureMarkets = promises[1]
+	}
+	if futureMarkets == nil {
+		futureMarkets = []any{}
+	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(spotMarkets, futureMarkets))}
 	return nil
@@ -554,7 +575,11 @@ func (this *Zebpay) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	//             ]
 	//     }
 	//
-	var rows []any = SafeListTypedDefault(response, "data", []any{})
+	var rows []any
+	rows, _ = response["data"].([]any)
+	if rows == nil {
+		rows = []any{}
+	}
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(rows)}
 	return nil
@@ -563,63 +588,49 @@ func (this *Zebpay) ParseCurrency(rawCurrency any) map[string]any {
 	var currencyId *string = this.SafeString(rawCurrency, "currency")
 	var code *string = this.SafeCurrencyCode(currencyId)
 	var name *string = this.SafeString(rawCurrency, "name")
-	var precision *float64 = Float64PtrTyped(this.ParseNumber(this.ParsePrecision(this.SafeString(rawCurrency, "precision"))))
-	var chains []any = SafeListTyped(rawCurrency, "chains")
+	var precision *float64 = this.ParseNumber(this.ParsePrecision(this.SafeString(rawCurrency, "precision")))
+	var chains []map[string]any = this.SafeListMapsTyped(rawCurrency, "chains")
 	var networks map[string]any = map[string]any{}
-	var minWithdrawFeeString any = nil
-	var minWithdrawString any = nil
-	var minDepositString any = nil
-	var deposit any = false
-	var withdraw any = false
+	var minWithdrawFeeString *string = nil
+	var minWithdrawString *string = nil
+	var minDepositString *string = nil
+	var deposit bool = false
+	var withdraw bool = false
 	for j := 0; j < len(chains); j++ {
-		var chain any = func() any {
-			if j >= 0 && j < len(chains) {
-				return DerefScalar(chains[j])
-			}
-			return nil
-		}()
+		var chain map[string]any = chains[j]
 		var networkId *string = this.SafeString(chain, "chainId")
 		var networkCode *string = this.NetworkIdToCode(networkId, code)
 		var depositAllowed *bool = this.SafeBool(chain, "isDepositEnabled", false)
-		deposit = func() any {
-			if depositAllowed != nil && *depositAllowed {
-				return depositAllowed
-			}
-			return deposit
-		}()
+		if depositAllowed != nil && *depositAllowed {
+			deposit = true
+		}
 		var withdrawAllowed *bool = this.SafeBool(chain, "isWithdrawEnabled", false)
-		withdraw = func() any {
-			if withdrawAllowed != nil && *withdrawAllowed {
-				return withdrawAllowed
-			}
-			return withdraw
-		}()
+		if withdrawAllowed != nil && *withdrawAllowed {
+			withdraw = true
+		}
 		var withdrawFeeString *string = this.SafeString(chain, "withdrawalFee")
 		if withdrawFeeString != nil {
-			minWithdrawFeeString = func() any {
-				if IsEqual(minWithdrawFeeString, nil) {
-					return withdrawFeeString
-				}
-				return Precise.StringMin(withdrawFeeString, minWithdrawFeeString)
-			}()
+			if minWithdrawFeeString == nil {
+				minWithdrawFeeString = withdrawFeeString
+			} else {
+				minWithdrawFeeString = Precise.StringMin(withdrawFeeString, minWithdrawFeeString)
+			}
 		}
 		var minNetworkWithdrawString *string = this.SafeString(chain, "withdrawalMinSize")
 		if minNetworkWithdrawString != nil {
-			minWithdrawString = func() any {
-				if IsEqual(minWithdrawString, nil) {
-					return minNetworkWithdrawString
-				}
-				return Precise.StringMin(minNetworkWithdrawString, minWithdrawString)
-			}()
+			if minWithdrawString == nil {
+				minWithdrawString = minNetworkWithdrawString
+			} else {
+				minWithdrawString = Precise.StringMin(minNetworkWithdrawString, minWithdrawString)
+			}
 		}
 		var minNetworkDepositString *string = this.SafeString(chain, "depositMinSize")
 		if minNetworkDepositString != nil {
-			minDepositString = func() any {
-				if IsEqual(minDepositString, nil) {
-					return minNetworkDepositString
-				}
-				return Precise.StringMin(minNetworkDepositString, minDepositString)
-			}()
+			if minDepositString == nil {
+				minDepositString = minNetworkDepositString
+			} else {
+				minDepositString = Precise.StringMin(minNetworkDepositString, minDepositString)
+			}
 		}
 		if networkCode != nil {
 			networks[*networkCode] = map[string]any{
@@ -649,7 +660,7 @@ func (this *Zebpay) ParseCurrency(rawCurrency any) map[string]any {
 		"code":      code,
 		"id":        currencyId,
 		"name":      name,
-		"active":    EvalTruthy(deposit) && EvalTruthy(withdraw),
+		"active":    deposit && withdraw,
 		"deposit":   deposit,
 		"withdraw":  withdraw,
 		"fee":       this.ParseNumber(minWithdrawFeeString),
@@ -693,20 +704,20 @@ func (this *Zebpay) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var response map[string]any = nil
-	var data any = nil
+	var data map[string]any = nil
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
-	if market["spot"] == true {
+	if *this.SafeBool(market, "spot", false) {
 
 		r1 := <-this.PrivateSpotGetV2ExTradefee(this.Extend(request, params))
 		if r1.Err != nil {
@@ -725,7 +736,10 @@ func (this *Zebpay) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 		//       } ,
 		//     "statusCode": 200,
 		// }
-		data = this.SafeDict(response, "data", map[string]any{})
+		data, _ = response["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+		}
 	} else {
 
 		r2 := <-this.PublicSwapGetV1ExchangeTradefee(this.Extend(request, params))
@@ -748,8 +762,16 @@ func (this *Zebpay) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 		//     "customMessage": ["OK"]
 		// }
 		//
-		var responseData []any = SafeListTyped(response, "data")
-		data = this.SafeDict(responseData, 0, map[string]any{})
+		var responseData []any
+		responseData, _ = response["data"].([]any)
+		if 0 < len(responseData) {
+			data, _ = responseData[0].(map[string]any)
+		} else {
+			data = nil
+		}
+		if data == nil {
+			data = map[string]any{}
+		}
 	}
 
 	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(data, market)}
@@ -805,16 +827,16 @@ func (this *Zebpay) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingF
 	//     "customMessage": ["OK"]
 	// }
 	//
-	var fees []any = SafeListTyped(response, "data")
+	var fees []any
+	fees, _ = response["data"].([]any)
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(fees); i++ {
-		var fee map[string]any = TradingFeeInterfaceToMap(this.ParseTradingFee(func() any {
-			if i >= 0 && i < len(fees) {
-				return DerefScalar(fees[i])
-			}
-			return nil
-		}()))
-		var symbol *string = SafeStringPtr(fee["symbol"])
+		var feeRow, _ = fees[i].(map[string]any)
+		if feeRow == nil {
+			feeRow = map[string]any{}
+		}
+		var fee map[string]any = TradingFeeInterfaceToMap(this.ParseTradingFee(feeRow))
+		var symbol *string = this.SafeString(fee, "symbol")
 		if symbol != nil {
 			result[*symbol] = fee
 		}
@@ -847,22 +869,25 @@ func (this *Zebpay) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
-		"symbol": market["id"],
+		"symbol": nil,
+	}
+	if market.Id != nil {
+		request["symbol"] = *market.Id
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var response map[string]any = nil
-	if market["spot"] == true {
+	if market.Spot {
 		//
 		//       {
 		//         "asks": [
@@ -889,8 +914,12 @@ func (this *Zebpay) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 		}
 		response = r2.Value
 	}
-	var bookData map[string]any = this.SafeDictMap(response, "data", map[string]any{})
-	var orderbook map[string]any = this.ParseOrderBook(bookData, market["symbol"], nil, "bids", "asks", 0, 1)
+	var bookData map[string]any
+	bookData, _ = response["data"].(map[string]any)
+	if bookData == nil {
+		bookData = map[string]any{}
+	}
+	var orderbook map[string]any = this.ParseOrderBook(bookData, market.Symbol, nil, "bids", "asks", 0, 1)
 	orderbook["nonce"] = this.SafeInteger(bookData, "nonce")
 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(orderbook)}
@@ -917,19 +946,19 @@ func (this *Zebpay) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
 	var response map[string]any = nil
-	if market["spot"] == true {
+	if *this.SafeBool(market, "spot", false) {
 
 		r1 := <-this.PublicSpotGetV2MarketTicker(this.Extend(request, params))
 		if r1.Err != nil {
@@ -944,7 +973,11 @@ func (this *Zebpay) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 		}
 		response = r2.Value
 	}
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Ticker]{Value: this.ParseTicker(data, market)}
 	return nil
@@ -975,14 +1008,14 @@ func (this *Zebpay) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	if typeVar == nil || *typeVar != "spot" {
 		panic(NotSupported(this.Id + " fetchTickers() does not support " + *typeVar + " markets"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r1 := <-this.PublicSpotGetV2MarketAllTickers(paramsMarketType)
 	if r1.Err != nil {
@@ -1007,7 +1040,11 @@ func (this *Zebpay) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	//        }
 	//     ]
 	//
-	var tickerList []any = SafeListTypedDefault(response, "data", []any{})
+	var tickerList []any
+	tickerList, _ = response["data"].([]any)
+	if tickerList == nil {
+		tickerList = []any{}
+	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickerList, symbolsNormalized))}
 	return nil
@@ -1029,44 +1066,45 @@ func (this *Zebpay) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
  * @param {string} [params.priceType] *swap only* LTP (default) or MARK_PRICE
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Zebpay) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *Zebpay) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Zebpay) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Zebpay) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
 	var until *int64 = this.SafeInteger2(params, "until", "endtime")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"until", "endtime", "endTime", "interval", "startTime"})
 	var response map[string]any = nil
-	var limitResolved any = limit
-	if market["spot"] == true {
+	var limitResolved *int64 = limit
+	if *this.SafeBool(market, "spot", false) {
 		if limit == nil {
-			limitResolved = 100
+			limitResolvedValue := int64(100)
+			limitResolved = &limitResolvedValue
 		}
 		request["interval"] = this.SafeString(this.Timeframes, timeframe, timeframe)
 		if since != nil {
-			request["startTime"] = since
+			request["startTime"] = *since
 		}
 		if until != nil {
 			request["endTime"] = until
@@ -1084,10 +1122,10 @@ func (this *Zebpay) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	} else {
 		request["timeframe"] = timeframe
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 		if since != nil {
-			request["since"] = since
+			request["since"] = *since
 		}
 		if until != nil {
 			if since == nil {
@@ -1133,9 +1171,12 @@ func (this *Zebpay) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	//                 ]
 	//             ]
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limitResolved))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limitResolved, false))}
 	return nil
 }
 
@@ -1151,36 +1192,33 @@ func (this *Zebpay) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Zebpay) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Zebpay) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Zebpay) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, optionalArgs ...any) any {
+func (this *Zebpay) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
-	if (market["spot"] == true) && (limit != nil) {
-		request["limit"] = limit
+	if (*this.SafeBool(market, "spot", false)) && (limit != nil) {
+		request["limit"] = *limit
 	}
 	var response map[string]any = nil
-	if market["spot"] == true {
+	if *this.SafeBool(market, "spot", false) {
 
 		r1 := <-this.PublicSpotGetV2MarketTrades(this.Extend(request, params))
 		if r1.Err != nil {
@@ -1207,7 +1245,11 @@ func (this *Zebpay) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, op
 	//         }
 	//     ]
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(data, market, since, limit))}
 	return nil
@@ -1224,25 +1266,20 @@ func (this *Zebpay) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, op
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Zebpay) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Zebpay) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Zebpay) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Zebpay) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1263,8 +1300,12 @@ func (this *Zebpay) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 		}
 		response = r1.Value
 	}
-	var data map[string]any = SafeMapTyped(response, "data")
-	var items []any = SafeListTypedDefault(data, "items", []any{})
+	var data, _ = response["data"].(map[string]any)
+	var items []any
+	items, _ = data["items"].([]any)
+	if items == nil {
+		items = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(items, market, since, limit))}
 	return nil
@@ -1302,9 +1343,9 @@ func (this *Zebpay) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
 	if typeVar == nil || *typeVar != "spot" {
 		panic(NotSupported(this.Id + " fetchOrderTrades() does not support " + *typeVar + " markets"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1335,7 +1376,11 @@ func (this *Zebpay) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
 	//             "fees": "0.00145",
 	//         }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var trades []any = []any{data}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades))}
@@ -1381,7 +1426,7 @@ func (this *Zebpay) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var timestamp *int64 = this.SafeInteger2(trade, "timestamp", "tradeTime")
 	var marketId *string = this.SafeString(trade, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, "_")
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var side *string = this.SafeStringLower(trade, "side")
 	var priceString *string = this.SafeString(trade, "price")
 	var amountString *string = this.SafeString2(trade, "amount", "quantity")
@@ -1421,9 +1466,9 @@ func (this *Zebpay) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1488,42 +1533,39 @@ func (this *Zebpay) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
  * @param {string} [params.positionId] PositionId of the order.
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Zebpay) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Zebpay) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var upperCaseType string = strings.ToUpper(typeVar)
 	var takeProfitPrice *string = this.SafeString(params, "takeProfitPrice")
 	var stopLossPrice *string = this.SafeString(params, "stopLossPrice")
 	var query map[string]any = this.OmitDict(params, []any{"marginAsset", "takeProfitPrice", "takeProfitPrice"})
-	this.CheckRequiredArgument("createOrder", side, "side")
-	var request any = map[string]any{
+	this.CheckRequiredArgument("createOrder", &side, "side")
+	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 		"side":   strings.ToUpper(side),
 	}
 	var response map[string]any = nil
-	if market["spot"] == true {
-		requestqueryVariable := this.OrderRequest(symbol, typeVar, amount, request, price, query)
-		request = GetValue(requestqueryVariable, 0)
-		query = MapTyped(requestqueryVariable[1])
+	if *this.SafeBool(market, "spot", false) {
 
-		r1 := <-this.PrivateSpotPostV2ExOrders(this.Extend(request, query))
+		r1 := <-this.PrivateSpotPostV2ExOrders(this.SpotOrderBody(symbol, typeVar, &amount, request, price, query))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1531,17 +1573,17 @@ func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	} else {
 		var marginAsset *string = this.SafeString(query, "marginAsset", "INR")
 		var formType *string = this.SafeStringUpper(query, "formType", "ORDER_FORM")
-		AddElementToObject(request, "formType", formType)
-		AddElementToObject(request, "amount", this.ParseToNumeric(this.AmountToPrecision(market["id"], amount)))
-		AddElementToObject(request, "marginAsset", marginAsset)
+		request["formType"] = formType
+		request["amount"] = this.ParseToNumeric(this.AmountToPrecision(this.SafeString(market, "id"), amount))
+		request["marginAsset"] = marginAsset
 		var hasTP bool = (takeProfitPrice != nil)
 		var hasSL bool = (stopLossPrice != nil)
 		if hasTP || hasSL {
 			if hasTP {
-				AddElementToObject(request, "takeProfitPrice", this.ParseToNumeric(this.PriceToPrecision(symbol, takeProfitPrice)))
+				request["takeProfitPrice"] = this.ParseToNumeric(this.PriceToPrecision(&symbol, takeProfitPrice))
 			}
 			if hasSL {
-				AddElementToObject(request, "stopLossPrice", this.ParseToNumeric(this.PriceToPrecision(symbol, stopLossPrice)))
+				request["stopLossPrice"] = this.ParseToNumeric(this.PriceToPrecision(&symbol, stopLossPrice))
 			}
 
 			r2 := <-this.PrivateSwapPostV1TradeOrderAddTPSL(this.Extend(request, query))
@@ -1550,12 +1592,12 @@ func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 			}
 			response = r2.Value
 		} else {
-			AddElementToObject(request, "type", upperCaseType)
+			request["type"] = upperCaseType
 			if typeVar == "limit" {
 				if price == nil {
 					panic(ArgumentsRequired(this.Id + " createOrder() requires a price argument for limit orders"))
 				}
-				AddElementToObject(request, "price", this.ParseToNumeric(this.PriceToPrecision(symbol, price)))
+				request["price"] = this.ParseToNumeric(this.PriceToPrecision(&symbol, price))
 			}
 
 			r3 := <-this.PrivateSwapPostV1TradeOrder(this.Extend(request, query))
@@ -1572,12 +1614,16 @@ func (this *Zebpay) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	//        },
 	//    }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
 	return nil
 }
-func (this *Zebpay) OrderRequest(symbol string, typeVar string, amount any, request any, optionalArgs ...any) []any {
+func (this *Zebpay) SpotOrderBody(symbol string, typeVar string, amount *float64, request map[string]any, optionalArgs ...any) map[string]any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1588,22 +1634,22 @@ func (this *Zebpay) OrderRequest(symbol string, typeVar string, amount any, requ
 	var timeInForce *string = this.SafeString(params, "timeInForce", "GTC")
 	var clientOrderId *string = this.SafeString(params, "clientOrderId", this.Uuid())
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"stopLossPrice", "cost", "timeInForce", "clientOrderId"})
-	AddElementToObject(request, "type", upperCaseType)
-	AddElementToObject(request, "clientOrderId", clientOrderId)
-	AddElementToObject(request, "timeInForce", timeInForce)
+	request["type"] = upperCaseType
+	request["clientOrderId"] = clientOrderId
+	request["timeInForce"] = timeInForce
 	if upperCaseType == "MARKET" {
 		if quoteOrderQty == nil {
 			panic(ExchangeError(this.Id + " spot market orders require cost in params"))
 		}
-		AddElementToObject(request, "quoteOrderAmount", this.CostToPrecision(symbol, quoteOrderQty))
+		request["quoteOrderAmount"] = this.CostToPrecision(&symbol, quoteOrderQty)
 	} else {
 		if triggerPrice != nil {
-			AddElementToObject(request, "stopLossPrice", this.PriceToPrecision(symbol, triggerPrice))
+			request["stopLossPrice"] = this.PriceToPrecision(&symbol, triggerPrice)
 		}
-		AddElementToObject(request, "amount", this.AmountToPrecision(symbol, amount))
-		AddElementToObject(request, "price", this.PriceToPrecision(symbol, price))
+		request["amount"] = this.AmountToPrecision(&symbol, amount)
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
-	return []any{request, paramsOmitted}
+	return this.Extend(request, paramsOmitted)
 }
 
 /**
@@ -1618,29 +1664,29 @@ func (this *Zebpay) OrderRequest(symbol string, typeVar string, amount any, requ
  * @param {object} [params.timestamp] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Zebpay) CancelOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Zebpay) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) cancelOrderBody(ch chan AsyncResult[Order], id any, optionalArgs ...any) any {
+func (this *Zebpay) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
 	var response map[string]any = nil
 	var request map[string]any = map[string]any{}
-	if market["spot"] == true {
+	if market.Spot {
 		request["orderId"] = id
 
 		r1 := <-this.PrivateSpotDeleteV2ExOrder(this.Extend(request, params))
@@ -1654,7 +1700,10 @@ func (this *Zebpay) cancelOrderBody(ch chan AsyncResult[Order], id any, optional
 			panic(ArgumentsRequired(this.Id + " cancelOrder() requires a clientOrderId parameter for swap orders"))
 		}
 		request["clientOrderId"] = clientOrderId
-		request["symbol"] = market["id"]
+		request["symbol"] = nil
+		if market.Id != nil {
+			request["symbol"] = *market.Id
+		}
 
 		r2 := <-this.PrivateSwapDeleteV1TradeOrder(this.Extend(request, params))
 		if r2.Err != nil {
@@ -1671,7 +1720,11 @@ func (this *Zebpay) cancelOrderBody(ch chan AsyncResult[Order], id any, optional
 	//        },
 	//    }
 	//
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.SafeDict(response, "data", map[string]any{}))}
+	responseDict117532, _ := response["data"].(map[string]any)
+	if responseDict117532 == nil {
+		responseDict117532 = map[string]any{}
+	}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict117532)}
 	return nil
 }
 
@@ -1701,9 +1754,9 @@ func (this *Zebpay) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	if typeVar == nil || *typeVar != "spot" {
 		panic(NotSupported(this.Id + " cancelAllOrders() does not support " + *typeVar + " markets"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1722,7 +1775,11 @@ func (this *Zebpay) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	//        },
 	//    }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var parsedOrder map[string]any = OrderToMap(this.ParseOrder(data))
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{parsedOrder})}
@@ -1741,25 +1798,20 @@ func (this *Zebpay) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Zebpay) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Zebpay) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Zebpay) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Zebpay) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1770,10 +1822,10 @@ func (this *Zebpay) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	}
 	var response map[string]any = nil
 	var orders []any = []any{}
-	if market["spot"] == true {
+	if *this.SafeBool(market, "spot", false) {
 		request["currentPage"] = 1
 		if limit != nil {
-			request["pageSize"] = limit
+			request["pageSize"] = *limit
 		}
 
 		r1 := <-this.PrivateSpotGetV2ExOrders(this.Extend(request, params))
@@ -1781,14 +1833,17 @@ func (this *Zebpay) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 			panic(r1.Err)
 		}
 		response = r1.Value
-		var responseData map[string]any = SafeMapTyped(response, "data")
-		orders = ArrayTyped(this.SafeList(responseData, "items", []any{}))
+		var responseData, _ = response["data"].(map[string]any)
+		orders, _ = responseData["items"].([]any)
+		if orders == nil {
+			orders = []any{}
+		}
 	} else {
 		if since != nil {
-			request["since"] = since
+			request["since"] = *since
 		}
 		if limit != nil {
-			request["limit"] = limit
+			request["limit"] = *limit
 		}
 
 		r2 := <-this.PrivateSwapGetV1TradeOrderOpenOrders(this.Extend(request, params))
@@ -1796,8 +1851,11 @@ func (this *Zebpay) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 			panic(r2.Err)
 		}
 		response = r2.Value
-		var responseData map[string]any = SafeMapTyped(response, "data")
-		orders = ArrayTyped(this.SafeList(responseData, "data", []any{}))
+		var responseData, _ = response["data"].(map[string]any)
+		orders, _ = responseData["data"].([]any)
+		if orders == nil {
+			orders = []any{}
+		}
 	}
 
 	//
@@ -1842,21 +1900,21 @@ func (this *Zebpay) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalAr
  * @param {string} [params.timestamp] cancel order by client order id
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Zebpay) FetchOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Zebpay) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) fetchOrderBody(ch chan AsyncResult[Order], id any, optionalArgs ...any) any {
+func (this *Zebpay) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1864,7 +1922,7 @@ func (this *Zebpay) fetchOrderBody(ch chan AsyncResult[Order], id any, optionalA
 	var market map[string]any = this.Market(symbol)
 	var request map[string]any = map[string]any{}
 	var response map[string]any = nil
-	if market["spot"] == true {
+	if *this.SafeBool(market, "spot", false) {
 		request["orderId"] = id
 
 		r1 := <-this.PrivateSpotGetV2ExOrder(this.Extend(request, params))
@@ -1906,12 +1964,16 @@ func (this *Zebpay) fetchOrderBody(ch chan AsyncResult[Order], id any, optionalA
 	//         }
 	//     }
 	//
-	var responseData map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var responseData map[string]any
+	responseData, _ = response["data"].(map[string]any)
+	if responseData == nil {
+		responseData = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseData, market)}
 	return nil
 }
-func (this *Zebpay) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Zebpay) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
 	//      {
 	//          "clientOrderId": "64507d02921f1c0001ff6892-123-zeb",
@@ -1933,7 +1995,7 @@ func (this *Zebpay) ParseOrder(order any, optionalArgs ...any) Order {
 	_ = market
 	var marketId *string = this.SafeString(order, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var typeVar *string = this.SafeString(order, "type")
 	var timestamp *float64 = this.SafeNumber(order, "timestamp")
 	var datetime *string = this.Iso8601(timestamp)
@@ -1995,14 +2057,14 @@ func (this *Zebpay) closePositionBody(ch chan AsyncResult[Order], symbol string,
 	_ = side
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 	}
@@ -2012,7 +2074,11 @@ func (this *Zebpay) closePositionBody(ch chan AsyncResult[Order], symbol string,
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
 	return nil
@@ -2039,9 +2105,9 @@ func (this *Zebpay) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage],
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2064,7 +2130,11 @@ func (this *Zebpay) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage],
 	//         ]
 	//     }
 	//
-	var leveragePreferences []any = SafeListTypedDefault(response, "data", []any{})
+	var leveragePreferences []any
+	leveragePreferences, _ = response["data"].([]any)
+	if leveragePreferences == nil {
+		leveragePreferences = []any{}
+	}
 
 	ch <- AsyncResult[map[string]Leverage]{Value: LeverageMapFromMap(this.ParseLeverages(leveragePreferences, symbols, "symbol"))}
 	return nil
@@ -2079,24 +2149,24 @@ func (this *Zebpay) fetchLeveragesBody(ch chan AsyncResult[map[string]Leverage],
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
  */
-func (this *Zebpay) FetchLeverageAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[Leverage] {
+func (this *Zebpay) FetchLeverageAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Leverage] {
 	ch := make(chan AsyncResult[Leverage], 1)
 	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol any, optionalArgs ...any) any {
+func (this *Zebpay) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": this.SafeStringUpper(market, "id"),
 	}
@@ -2111,7 +2181,11 @@ func (this *Zebpay) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol any,
 	//         "data": { symbol: "ETHINR", longLeverage: 1, shortLeverage: 1, marginMode: "isolated" }
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(data, market)}
 	return nil
@@ -2142,17 +2216,20 @@ func (this *Zebpay) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " setLeverage() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
 	var request map[string]any = map[string]any{
 		"leverage": leverage,
-		"symbol":   market["id"],
+		"symbol":   nil,
+	}
+	if market.Id != nil {
+		request["symbol"] = *market.Id
 	}
 	//
 	// { data: { "symbol", "longLeverage": 10, "shortLeverage": 1, "marginMode": "isolated" }
@@ -2162,7 +2239,7 @@ func (this *Zebpay) setLeverageBody(ch chan AsyncResult[map[string]any], leverag
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 
 	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
@@ -2189,9 +2266,9 @@ func (this *Zebpay) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2219,8 +2296,12 @@ func (this *Zebpay) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 	//        ],
 	//    }
 	//
-	var positions []any = SafeListTypedDefault(response, "data", []any{})
-	var result any = this.ParsePositions(positions)
+	var positions []any
+	positions, _ = response["data"].([]any)
+	if positions == nil {
+		positions = []any{}
+	}
+	var result []any = this.ParsePositions(positions)
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbols))}
 	return nil
@@ -2238,24 +2319,24 @@ func (this *Zebpay) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
  * @param {string} [params.timestamp] Tiemstamp.
  * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
  */
-func (this *Zebpay) AddMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+func (this *Zebpay) AddMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
 	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount any, optionalArgs ...any) any {
+func (this *Zebpay) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 		"amount": amount,
@@ -2284,7 +2365,11 @@ func (this *Zebpay) addMarginBody(ch chan AsyncResult[MarginModification], symbo
 	//        "msg":"Position does not exist"
 	//    }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(data, market), map[string]any{
 		"amount":    amount,
@@ -2305,24 +2390,24 @@ func (this *Zebpay) addMarginBody(ch chan AsyncResult[MarginModification], symbo
  * @param {string} [params.timestamp] Tiemstamp.
  * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
  */
-func (this *Zebpay) ReduceMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+func (this *Zebpay) ReduceMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
 	ch := make(chan AsyncResult[MarginModification], 1)
 	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
 	return ch
 }
-func (this *Zebpay) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount any, optionalArgs ...any) any {
+func (this *Zebpay) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"symbol": market["id"],
 		"amount": amount,
@@ -2345,7 +2430,11 @@ func (this *Zebpay) reduceMarginBody(ch chan AsyncResult[MarginModification], sy
 	//        }
 	//    }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(data, market), map[string]any{
 		"amount":    amount,
@@ -2388,15 +2477,10 @@ func (this *Zebpay) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface],
 	//    }
 	//
 	var result []any = []any{}
-	var data map[string]any = SafeMapTyped(response, "data")
-	var markets []any = SafeListTyped(data, "symbols")
+	var data, _ = response["data"].(map[string]any)
+	var markets []map[string]any = this.SafeListMapsTyped(data, "symbols")
 	for i := 0; i < len(markets); i++ {
-		var market any = func() any {
-			if i >= 0 && i < len(markets) {
-				return DerefScalar(markets[i])
-			}
-			return nil
-		}()
+		var market map[string]any = markets[i]
 		var id *string = this.SafeString(market, "symbol")
 		var baseId *string = this.SafeString(market, "baseAsset")
 		var quoteId *string = this.SafeString(market, "quoteAsset")
@@ -2490,15 +2574,10 @@ func (this *Zebpay) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface],
 	//    }
 	//
 	var result []any = []any{}
-	var data map[string]any = SafeMapTyped(response, "data")
-	var markets []any = SafeListTyped(data, "symbols")
+	var data, _ = response["data"].(map[string]any)
+	var markets []map[string]any = this.SafeListMapsTyped(data, "symbols")
 	for i := 0; i < len(markets); i++ {
-		var market any = func() any {
-			if i >= 0 && i < len(markets) {
-				return DerefScalar(markets[i])
-			}
-			return nil
-		}()
+		var market map[string]any = markets[i]
 		var id *string = this.SafeString(market, "symbol")
 		var baseId *string = this.SafeString(market, "baseAsset")
 		var quoteId *string = this.SafeString(market, "quoteAsset")
@@ -2507,12 +2586,11 @@ func (this *Zebpay) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface],
 		if (base == nil) || (quote == nil) {
 			continue
 		}
-		var settle *string = this.SafeCurrencyCode(quoteId)
 		var status *string = this.SafeString(market, "status")
 		var symbol string = *base + "/" + *quote
 		result = append(result, this.SafeMarketStructure(map[string]any{
 			"id":         id,
-			"symbol":     Add(symbol+":", settle),
+			"symbol":     symbol + ":" + *quote,
 			"base":       base,
 			"quote":      quote,
 			"baseId":     baseId,
@@ -2546,15 +2624,16 @@ func (this *Zebpay) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface],
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
 	return nil
 }
-func (this *Zebpay) ParseBalance(response any) map[string]any {
+func (this *Zebpay) ParseBalance(response map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info":      response,
 		"timestamp": nil,
 		"datetime":  nil,
 	}
-	var currencyList []any = SafeListTyped(response, "data")
+	var currencyList []any
+	currencyList, _ = response["data"].([]any)
 	for i := 0; i < len(currencyList); i++ {
-		var entry map[string]any = SafeMapTyped(currencyList, i)
+		var entry, _ = currencyList[i].(map[string]any)
 		var account map[string]any = this.Account()
 		account["total"] = this.SafeString(entry, "total")
 		account["free"] = this.SafeString(entry, "free")
@@ -2567,7 +2646,7 @@ func (this *Zebpay) ParseBalance(response any) map[string]any {
 	}
 	return this.SafeBalance(result).(map[string]any)
 }
-func (this *Zebpay) ParsePosition(position any, optionalArgs ...any) Position {
+func (this *Zebpay) ParsePosition(position map[string]any, optionalArgs ...any) Position {
 	//
 	// isolated
 	//    {
@@ -2618,11 +2697,11 @@ func (this *Zebpay) ParsePosition(position any, optionalArgs ...any) Position {
 		"percentage":                  nil,
 	})
 }
-func (this *Zebpay) ParseLeverage(leverage any, optionalArgs ...any) Leverage {
+func (this *Zebpay) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketId *string = this.SafeString(leverage, "symbol")
-	var info map[string]any = SafeMapTyped(leverage, "info")
+	var info, _ = leverage["info"].(map[string]any)
 	var leverageValue *int64 = this.SafeInteger(leverage, "longLeverage")
 	var leverageValueShort *int64 = this.SafeInteger(leverage, "shortLeverage")
 	var marginMode *string = this.SafeString(leverage, "marginMode")
@@ -2648,7 +2727,7 @@ func (this *Zebpay) ParseTradingFee(fee any, optionalArgs ...any) TradingFeeInte
 		"tierBased":  nil,
 	})
 }
-func (this *Zebpay) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Zebpay) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	//
 	//     [
 	//        {
@@ -2701,7 +2780,7 @@ func (this *Zebpay) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 		"info":          ticker,
 	}, marketResolved)
 }
-func (this *Zebpay) ParseMarginModification(info any, optionalArgs ...any) map[string]any {
+func (this *Zebpay) ParseMarginModification(info map[string]any, optionalArgs ...any) map[string]any {
 	//
 	//    {
 	//         "symbol": "BTCINR",
@@ -2726,16 +2805,16 @@ func (this *Zebpay) ParseMarginModification(info any, optionalArgs ...any) map[s
 		"datetime":   nil,
 	}
 }
-func (this *Zebpay) Sign(path string, optionalArgs ...any) any {
-	api := GetArg(optionalArgs, 0, []any{"public"})
+func (this *Zebpay) Sign(path string, optionalArgs ...any) map[string]any {
+	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var bodySigned any = nil
-	var headersSigned any = nil
-	var paramsOmitted any = this.Omit(params, "defaultType")
+	var bodySigned *string = nil
+	var headersSigned map[string]any = nil
+	var paramsOmitted map[string]any = this.OmitDict(params, "defaultType")
 	var isV1 bool = (strings.Index(path, "v1/") > -1)
 	var marketType string = "spot"
 	if isV1 {
@@ -2745,56 +2824,59 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) any {
 	if baseApiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
-	var url any = baseApiUrl
 	var tail string = "/api/" + this.ImplodeParams(path, paramsOmitted)
-	url = Add(url, tail)
+	var suffix string = ""
 	var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
 	var signature string = ""
-	var query any = this.Omit(paramsOmitted, this.ExtractParams(path))
-	var queryLength int = len(ObjectKeys(query))
-	var access *string = this.SafeString(api, 0, "public")
-	if access != nil && *access == "public" {
+	var query map[string]any = this.OmitDict(paramsOmitted, this.ExtractParams(path))
+	var access string = api[0]
+	if access == "public" {
 		if (method == "GET") || (method == "DELETE") {
-			if queryLength != 0 {
-				url = Add(url, "?"+this.Urlencode(query))
+			if len(query) != 0 {
+				suffix = "?" + this.Urlencode(query)
 			}
 		} else {
 			var priceType *string = this.SafeString(paramsOmitted, "priceType")
-			var paramsBody any = this.Omit(paramsOmitted, "priceType")
+			var paramsBody map[string]any = this.OmitDict(paramsOmitted, "priceType")
 			if priceType != nil {
-				url = Add(url, "?"+this.Urlencode(map[string]any{
+				suffix = "?" + this.Urlencode(map[string]any{
 					"priceType": priceType,
-				}))
+				})
 			}
-			bodySigned = JsonStringify(paramsBody)
+			bodySignedStr := this.Json(paramsBody)
+			bodySigned = &bodySignedStr
 			headersSigned = map[string]any{
 				"Referrer":     "ccxt",
 				"Content-Type": "application/json",
 			}
 		}
 	} else {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var isSpot bool = (marketType == "spot")
-		AddElementToObject(paramsOmitted, "timestamp", timestamp)
+		var paramsSigned map[string]any = this.Extend(paramsOmitted, map[string]any{
+			"timestamp": timestamp,
+		})
 		if (method == "GET") || ((method == "DELETE") && isSpot) {
 			// For GET/DELETE: Append params to URL and sign the query string
-			var queryString string = this.Urlencode(paramsOmitted)
+			var queryString string = this.Urlencode(paramsSigned)
 			signature = this.Hmac(this.Encode(queryString), this.Encode(this.Secret), sha256, "hex")
-			url = Add(url, "?"+queryString)
+			suffix = "?" + queryString
 		} else {
 			// For POST/PUT: Convert body to JSON and sign the stringified payload
-			bodySigned = this.Json(paramsOmitted)
+			bodySignedStr2 := this.Json(paramsSigned)
+			bodySigned = &bodySignedStr2
 			signature = this.Hmac(this.Encode(bodySigned), this.Encode(this.Secret), sha256, "hex")
 		}
 		headersSigned = map[string]any{
 			"Referrer":         "ccxt",
 			"X-AUTH-APIKEY":    this.ApiKey,
 			"X-AUTH-SIGNATURE": signature,
+			"Content-Type":     "application/json",
 		}
-		AddElementToObject(headersSigned, "Content-Type", "application/json")
 	}
-	var headersResolved any = headersSigned
-	var bodyResolved any = bodySigned
+	var url string = *baseApiUrl + tail + suffix
+	var headersResolved map[string]any = headersSigned
+	var bodyResolved *string = bodySigned
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -2802,9 +2884,9 @@ func (this *Zebpay) Sign(path string, optionalArgs ...any) any {
 		"headers": headersResolved,
 	}
 }
-func (this *Zebpay) HandleErrors(code any, reason any, url any, method any, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Zebpay) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], body, body)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, body)
 		return nil
 	}
 	//
@@ -2815,11 +2897,11 @@ func (this *Zebpay) HandleErrors(code any, reason any, url any, method any, head
 	// {"statusDescription":"Order quantity is out of range","data":{},"statusCode":400,"customMessage":["Order quantity is out of range"]}
 	//
 	var errorCode *string = this.SafeString2(response, "code", "statusCode")
-	var message *string = this.SafeString2(response, "msg", "statusDescription")
-	var feedback *string = SafeStringPtr(Add(this.Id+" ", message))
-	this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-	this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
+	var message *string = this.SafeString2(response, "msg", "statusDescription", "")
+	var feedback string = this.Id + " " + *message
+	this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
 	return nil
 }
 
@@ -2832,7 +2914,7 @@ func NewZebpay(userConfig map[string]any) *Zebpay {
 func (this *Zebpay) Init(userConfig map[string]any) {
 	this.Exchange = Exchange{}
 	this.Exchange.DerivedExchange = this
-	this.Exchange.InitParent(userConfig, this.Describe().(map[string]any), this)
+	this.Exchange.InitParent(userConfig, this.Describe(), this)
 }
 
 // typed methods
@@ -2869,7 +2951,10 @@ func (this *Zebpay) FetchTime(params ...any) (int64, error) {
 	if r.Err != nil {
 		return -1, r.Err
 	}
-	var res int64 = ParseInt(r.Value)
+	var res int64 = 0
+	if r.Value != nil {
+		res = *r.Value
+	}
 	return res, nil
 }
 
@@ -3049,7 +3134,11 @@ func (this *Zebpay) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]O
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3076,7 +3165,11 @@ func (this *Zebpay) FetchTrades(symbol string, options ...FetchTradesOptions) ([
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3102,7 +3195,11 @@ func (this *Zebpay) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, err
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -3260,7 +3357,11 @@ func (this *Zebpay) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order,
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

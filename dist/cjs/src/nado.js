@@ -91,11 +91,29 @@ class nado extends nado$1["default"] {
                     'public': {
                         'get': {
                             'symbols': { 'cost': 2 },
-                            'query': { 'cost': 1 },
+                            'query': {
+                                'cost': 2,
+                                'byType': {
+                                    'status': 1,
+                                    'contracts': 1,
+                                    'order': 1,
+                                    'subaccount_orders': 2,
+                                    'subaccount_info': 2,
+                                },
+                            },
                             'edge/query': { 'cost': 1 },
                         },
                         'post': {
-                            'query': { 'cost': 1 },
+                            'query': {
+                                'cost': 2,
+                                'byType': {
+                                    'status': 1,
+                                    'contracts': 1,
+                                    'order': 1,
+                                    'subaccount_orders': 2,
+                                    'subaccount_info': 2,
+                                },
+                            },
                             'edge/query': { 'cost': 1 },
                         },
                     },
@@ -109,23 +127,33 @@ class nado extends nado$1["default"] {
                     'public': {
                         'get': {
                             'assets': { 'cost': 2 },
-                            'pairs': { 'cost': 1 },
+                            'pairs': { 'cost': 2 },
                             'orderbook': { 'cost': 1 },
                         },
                     },
                 },
                 'archive': {
                     'post': {
-                        '': { 'cost': 1 },
+                        '': {
+                            'cost': 2,
+                            // [ base weight, rows per extra weight unit ]
+                            'byQuery': {
+                                'candlesticks': [2, 100],
+                                'events': [2, 10],
+                                'matches': [2, 10],
+                                'orders': [2, 20],
+                                'interest_and_funding': [5],
+                            },
+                        },
                     },
                 },
                 'archiveV2': {
                     'public': {
                         'get': {
-                            'tickers': { 'cost': 1 },
-                            'contracts': { 'cost': 1 },
-                            'trades': { 'cost': 1 },
-                            'symbols': { 'cost': 1 },
+                            'tickers': { 'cost': 2 },
+                            'contracts': { 'cost': 2 },
+                            'trades': { 'cost': 4, 'byRows': [2, 50] },
+                            'symbols': { 'cost': 2 },
                         },
                     },
                 },
@@ -527,15 +555,15 @@ class nado extends nado$1["default"] {
         const isTriggerOrder = isStopOrder || isStopLossOrder || isTakeProfitOrder;
         if (isStopOrder) {
             // the final omit drops triggerDirection from the request
-            const triggerDirectionAndParams = this.handleTriggerDirectionAndParams(paramsRecvWindow);
-            const triggerDirection = triggerDirectionAndParams[0];
+            const [triggerDirection] = this.handleTriggerDirectionAndParams(paramsRecvWindow);
             let directionSuffix = 'below';
             if (triggerDirection === 'ascending') {
                 directionSuffix = 'above';
             }
             const triggerPriceX18 = this.convertToX18(triggerPrice);
             const priceRequirement = {};
-            priceRequirement['oracle_price_' + directionSuffix] = triggerPriceX18;
+            const oracleKey = 'oracle_price_' + directionSuffix;
+            priceRequirement[oracleKey] = triggerPriceX18;
             const trigger = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -559,7 +587,8 @@ class nado extends nado$1["default"] {
             }
             const triggerPriceX18 = this.convertToX18(triggerPrice);
             const priceRequirement = {};
-            priceRequirement['oracle_price_' + oracleSide] = triggerPriceX18;
+            const oracleKey = 'oracle_price_' + oracleSide;
+            priceRequirement[oracleKey] = triggerPriceX18;
             const trigger = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -1047,7 +1076,7 @@ class nado extends nado$1["default"] {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            productIds.push(this.parseToInt(market['id']));
+            productIds.push(this.parseToInt(this.safeString(market, 'id')));
         }
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(params, 'fetchOrders', 'subaccount', 'default');
         const sender = this.createSubaccount(this.walletAddress, subaccount);
@@ -1059,7 +1088,7 @@ class nado extends nado$1["default"] {
         const [recvWindow, paramsRecvWindow] = this.handleOptionIntegerAndParams(paramsOmitted, 'fetchOrders', 'recvWindow', 5000);
         const tx = {
             'sender': sender,
-            'recvTime': this.numberToString(this.milliseconds() + recvWindow),
+            'recvTime': this.numberToString(this.sum(this.milliseconds(), recvWindow)),
         };
         const request = {
             'tx': tx,
@@ -1218,12 +1247,12 @@ class nado extends nado$1["default"] {
             ],
         };
         if (market !== undefined) {
-            ordersRequest['product_ids'] = [this.parseToInt(market['id'])];
+            ordersRequest['product_ids'] = [this.parseToInt(this.safeString(market, 'id'))];
+        }
+        if (limit !== undefined) {
+            ordersRequest['limit'] = Math.min(limit, 500);
         }
         const [ordersRequestUntil, paramsUntil] = this.handleUntilOption('max_time', ordersRequest, paramsSubaccount, 0.001);
-        if (limit !== undefined) {
-            ordersRequestUntil['limit'] = Math.min(limit, 500);
-        }
         const request = {
             'orders': ordersRequestUntil,
         };
@@ -1324,12 +1353,12 @@ class nado extends nado$1["default"] {
             ],
         };
         if (market !== undefined) {
-            matchesRequest['product_ids'] = [this.parseToInt(market['id'])];
+            matchesRequest['product_ids'] = [this.parseToInt(this.safeString(market, 'id'))];
+        }
+        if (limit !== undefined) {
+            matchesRequest['limit'] = Math.min(limit, 500);
         }
         const [matchesRequestUntil, paramsUntil] = this.handleUntilOption('max_time', matchesRequest, paramsSubaccount, 0.001);
-        if (limit !== undefined) {
-            matchesRequestUntil['limit'] = Math.min(limit, 500);
-        }
         const request = {
             'matches': matchesRequestUntil,
         };
@@ -1523,10 +1552,9 @@ class nado extends nado$1["default"] {
             const submissionIdx = this.safeString(event, 'submission_idx');
             let tx = {};
             for (let j = 0; j < txs.length; j++) {
-                const rawTx = txs[j];
-                const txSubmissionIdx = this.safeString(rawTx, 'submission_idx');
+                const txSubmissionIdx = this.safeString(txs[j], 'submission_idx');
                 if (txSubmissionIdx === submissionIdx) {
-                    tx = rawTx;
+                    tx = txs[j];
                     break;
                 }
             }
@@ -1600,10 +1628,9 @@ class nado extends nado$1["default"] {
             const productId = this.safeString(position, 'product_id');
             let product = {};
             for (let j = 0; j < products.length; j++) {
-                const rawProduct = products[j];
-                const rawProductId = this.safeString(rawProduct, 'product_id');
+                const rawProductId = this.safeString(products[j], 'product_id');
                 if (rawProductId === productId) {
-                    product = rawProduct;
+                    product = products[j];
                     break;
                 }
             }
@@ -1752,14 +1779,14 @@ class nado extends nado$1["default"] {
             const settle = contract ? quote : undefined;
             let symbol = base + '/' + quote;
             if (contract) {
-                symbol += ':' + settle;
+                symbol = base + '/' + quote + ':' + quote;
             }
             const tradingStatus = this.safeString(market, 'trading_status');
             const active = (tradingStatus !== 'not_tradable');
             const priceIncrement = this.parseX18(this.safeString(market, 'price_increment_x18'));
             const amountIncrement = this.parseX18(this.safeString(market, 'size_increment'));
             const minCost = this.parseX18(this.safeString(market, 'min_size'));
-            markets.push(this.safeMarketStructure({
+            const marketEntry = {
                 'id': id,
                 'lowercaseId': undefined,
                 'symbol': symbol,
@@ -1777,11 +1804,11 @@ class nado extends nado$1["default"] {
                 'option': false,
                 'active': active,
                 'contract': contract,
-                'linear': contract ? true : undefined,
-                'inverse': contract ? false : undefined,
+                'linear': undefined,
+                'inverse': undefined,
                 'taker': this.parseX18(this.safeString(market, 'taker_fee_rate_x18')),
                 'maker': this.parseX18(this.safeString(market, 'maker_fee_rate_x18')),
-                'contractSize': contract ? 1 : undefined,
+                'contractSize': undefined,
                 'expiry': undefined,
                 'expiryDatetime': undefined,
                 'strike': undefined,
@@ -1815,7 +1842,13 @@ class nado extends nado$1["default"] {
                     'v2Pair': pair,
                     'v2Asset': asset,
                 }),
-            }));
+            };
+            if (contract) {
+                marketEntry['linear'] = true;
+                marketEntry['inverse'] = false;
+                marketEntry['contractSize'] = 1;
+            }
+            markets.push(this.safeMarketStructure(marketEntry));
         }
         return markets;
     }
@@ -1832,7 +1865,7 @@ class nado extends nado$1["default"] {
         const result = {};
         const assets = this.toArray(response);
         for (let i = 0; i < assets.length; i++) {
-            const currency = assets[i];
+            const currency = this.safeValue(assets, i);
             const parsed = this.parseCurrency(currency);
             const code = this.safeString(parsed, 'code');
             if (code === undefined) {
@@ -1896,7 +1929,7 @@ class nado extends nado$1["default"] {
     async fetchTicker(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const tickers = await this.fetchTickers([symbolValue], params);
         const ticker = this.safeDict(tickers, symbolValue);
         if (ticker === undefined) {
@@ -1917,7 +1950,7 @@ class nado extends nado$1["default"] {
     async fetchFundingRate(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new errors.BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const tickerId = this.safeString(market['info'], 'ticker_id');
@@ -1969,7 +2002,7 @@ class nado extends nado$1["default"] {
         }
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new errors.BadSymbol(this.id + ' fetchFundingHistory() supports swap contracts only');
         }
         const [subaccount, paramsSubaccount] = this.handleOptionStringAndParams(params, 'fetchFundingHistory', 'subaccount', 'default');
@@ -2070,7 +2103,7 @@ class nado extends nado$1["default"] {
     async fetchOpenInterest(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new errors.BadSymbol(this.id + ' fetchOpenInterest() supports swap contracts only');
         }
         const tickerId = this.safeString(market['info'], 'ticker_id');
@@ -2240,18 +2273,19 @@ class nado extends nado$1["default"] {
         const market = this.market(symbol);
         const until = this.safeInteger(params, 'until');
         const paramsOmitted = this.omit(params, 'until');
-        const request = {
-            'candlesticks': {
-                'product_id': this.parseToInt(market['id']),
-                'granularity': this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)),
-            },
+        const candlesticks = {
+            'product_id': this.parseToInt(market['id']),
+            'granularity': this.safeInteger(this.timeframes, timeframe, this.parseTimeframe(timeframe)),
         };
         if (limit !== undefined) {
-            request['candlesticks']['limit'] = Math.min(limit, 500);
+            candlesticks['limit'] = Math.min(limit, 500);
         }
         if (until !== undefined) {
-            request['candlesticks']['max_time'] = this.parseToInt(until / 1000);
+            candlesticks['max_time'] = this.parseToInt(until / 1000);
         }
+        const request = {
+            'candlesticks': candlesticks,
+        };
         const response = await this.archivePost(this.deepExtend(request, paramsOmitted));
         //
         //     {
@@ -2860,7 +2894,9 @@ class nado extends nado$1["default"] {
             }
             filled = this.parseX18(Precise["default"].stringAbs(archiveFilled));
             const costString = this.safeString(order, 'quote_filled');
-            cost = (costString === undefined) ? undefined : this.parseX18(Precise["default"].stringAbs(costString));
+            if (costString !== undefined) {
+                cost = this.parseX18(Precise["default"].stringAbs(costString));
+            }
             if ((filled !== undefined) && (cost !== undefined)) {
                 average = Precise["default"].stringDiv(this.numberToString(cost), this.numberToString(filled));
             }
@@ -3001,7 +3037,7 @@ class nado extends nado$1["default"] {
         // | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         // | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
         const reduceOnly = this.safeBool(params, 'reduceOnly', false);
-        const postOnly = this.isPostOnly(false, undefined, params);
+        const postOnly = this.isPostOnly(false, false, params);
         const timeInForce = this.safeStringUpper(params, 'timeInForce');
         let orderType = 0;
         if (timeInForce === 'IOC') {
@@ -3051,7 +3087,8 @@ class nado extends nado$1["default"] {
         return '0x' + address + this.padHex(encoded, 24, false);
     }
     async queryContracts(params = {}) {
-        if (this.safeDict(this.options, 'gatewayContracts') === undefined) {
+        const gatewayContracts = this.safeDict(this.options, 'gatewayContracts');
+        if (gatewayContracts === undefined) {
             const request = {
                 'type': 'contracts',
             };
@@ -3064,17 +3101,15 @@ class nado extends nado$1["default"] {
         return '0x' + this.padHex(this.intToBase16(productId), 40);
     }
     padHex(value, length, left = true) {
-        if (length === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' padHex() requires length');
-        }
         const zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
         if (left) {
             const paddedLeft = zeros + value;
-            const start = paddedLeft.length - this.parseToInt(length);
-            return paddedLeft.slice(start, paddedLeft.length);
+            const start = paddedLeft.length - length;
+            return paddedLeft.slice(start);
         }
         const paddedRight = value + zeros;
-        return paddedRight.slice(0, length);
+        const end = this.parseToInt(length);
+        return paddedRight.slice(0, end);
     }
     signOrder(order, productId, chainId) {
         const domain = {
@@ -3094,8 +3129,7 @@ class nado extends nado$1["default"] {
             ],
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, order);
-        const hash = '0x' + this.hash(encoded, sha3_js.keccak_256, 'hex');
-        return this.signHash(hash, this.privateKey);
+        return this.signHash(this.hash(encoded, sha3_js.keccak_256, 'hex'), this.privateKey);
     }
     signCancellation(cancellation, chainId, endpointAddress) {
         const domain = {
@@ -3113,8 +3147,7 @@ class nado extends nado$1["default"] {
             ],
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, cancellation);
-        const hash = '0x' + this.hash(encoded, sha3_js.keccak_256, 'hex');
-        return this.signHash(hash, this.privateKey);
+        return this.signHash(this.hash(encoded, sha3_js.keccak_256, 'hex'), this.privateKey);
     }
     signCancellationProducts(cancellation, chainId, endpointAddress) {
         const domain = {
@@ -3131,8 +3164,7 @@ class nado extends nado$1["default"] {
             ],
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, cancellation);
-        const hash = '0x' + this.hash(encoded, sha3_js.keccak_256, 'hex');
-        return this.signHash(hash, this.privateKey);
+        return this.signHash(this.hash(encoded, sha3_js.keccak_256, 'hex'), this.privateKey);
     }
     signFetchTriggerOrders(tx, chainId, endpointAddress) {
         const domain = {
@@ -3148,16 +3180,15 @@ class nado extends nado$1["default"] {
             ],
         };
         const encoded = this.ethEncodeStructuredData(domain, messageTypes, tx);
-        const hash = '0x' + this.hash(encoded, sha3_js.keccak_256, 'hex');
-        return this.signHash(hash, this.privateKey);
+        return this.signHash(this.hash(encoded, sha3_js.keccak_256, 'hex'), this.privateKey);
     }
     signHash(hash, privateKey) {
         if (privateKey === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' signHash() requires privateKey');
         }
-        const signature = crypto.ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1_js.secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const signature = crypto.ecdsa(hash, privateKey.slice(-64), secp256k1_js.secp256k1, undefined);
+        const r = this.safeString(signature, 'r', '');
+        const s = this.safeString(signature, 's', '');
         const v = this.intToBase16(this.sum(27, signature['v'])).toLowerCase();
         return '0x' + this.padHex(r, 64) + this.padHex(s, 64) + v;
     }
@@ -3170,6 +3201,54 @@ class nado extends nado$1["default"] {
         }
         return marketId;
     }
+    calculateRateLimiterCost(api, method, path, params, config = {}) {
+        // the gateway weighs a query by its 'type' param, the archive by the query key of the
+        // body, and every archive weight grows with the number of rows requested
+        if ('byType' in config) {
+            const byType = config['byType'];
+            const queryType = this.safeString(params, 'type');
+            if (queryType !== undefined) {
+                const typeCost = this.safeInteger(byType, queryType);
+                if (typeCost !== undefined) {
+                    return typeCost;
+                }
+            }
+        }
+        const byQuery = this.safeDict(config, 'byQuery');
+        if (byQuery !== undefined) {
+            const queryNames = Object.keys(byQuery);
+            for (let i = 0; i < queryNames.length; i++) {
+                const queryName = queryNames[i];
+                if (queryName in params) {
+                    const weights = this.safeList(byQuery, queryName, []);
+                    const baseWeight = this.safeInteger(weights, 0, 2);
+                    const rowsPerWeight = this.safeInteger(weights, 1);
+                    if ((rowsPerWeight === undefined) || (rowsPerWeight <= 0)) {
+                        return baseWeight;
+                    }
+                    const query = this.safeDict(params, queryName, {});
+                    let rows = this.safeInteger(query, 'limit', 100); // the archive default page
+                    const nestedLimit = this.safeDict(query, 'limit'); // the events query sends { 'raw': 100 }
+                    if (nestedLimit !== undefined) {
+                        rows = this.safeInteger(nestedLimit, 'raw', 100);
+                    }
+                    return this.sum(baseWeight, this.parseToInt(rows / rowsPerWeight));
+                }
+            }
+        }
+        const byRows = this.safeList(config, 'byRows');
+        if (byRows !== undefined) {
+            // distinct local names: the C# emitter rejects a name already used in a sibling block
+            const rowsBaseWeight = this.safeInteger(byRows, 0, 2);
+            const rowsDivisor = this.safeInteger(byRows, 1, 50);
+            if (rowsDivisor <= 0) {
+                return rowsBaseWeight;
+            }
+            const rowCount = this.safeInteger(params, 'limit', 100); // the v2 default page
+            return this.sum(rowsBaseWeight, this.parseToInt(rowCount / rowsDivisor));
+        }
+        return this.safeValue(config, 'cost', 1);
+    }
     sign(path, api = [], method = 'GET', params = {}) {
         let requestBody = undefined;
         const endpoint = api[0];
@@ -3177,7 +3256,10 @@ class nado extends nado$1["default"] {
         if (baseApiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        const pathSuffix = (path !== '') ? ('/' + this.implodeParams(path, params)) : '';
+        let pathSuffix = '';
+        if (path !== '') {
+            pathSuffix = '/' + this.implodeParams(path, params);
+        }
         let url = baseApiUrl + pathSuffix;
         const query = this.omit(params, this.extractParams(path));
         const headersValue = {};
@@ -3186,7 +3268,7 @@ class nado extends nado$1["default"] {
         }
         if (method === 'GET') {
             if (Object.keys(query).length > 0) {
-                url += '?' + this.urlencode(query);
+                url = baseApiUrl + pathSuffix + '?' + this.urlencode(query);
             }
         }
         else {
@@ -3196,7 +3278,7 @@ class nado extends nado$1["default"] {
         const bodyResult = requestBody;
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }

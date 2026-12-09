@@ -18,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class cex extends \ccxt\async\cex {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -59,12 +59,12 @@ class cex extends \ccxt\async\cex {
         ));
     }
 
-    public function request_id(): string {
+    public function request_id(): int {
         $this->lock_id();
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         $this->unlock_id();
-        return (string) $requestId;
+        return $requestId;
     }
 
     public function watch_balance($params = array()): PromiseInterface {
@@ -81,8 +81,8 @@ class cex extends \ccxt\async\cex {
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
         Async\await($this->authenticate($params));
-        $messageHash = $this->request_id();
-        $url = $this->urls['api']['ws'];
+        $messageHash = (string) $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $subscribe = array(
             'e' => 'get-balance',
             'data' => array(),
@@ -157,17 +157,19 @@ class cex extends \ccxt\async\cex {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
          */
-        $currentSymbol = $this->safe_string($this->options['watchTrades'], 'symbol');
-        if ($currentSymbol !== null && $currentSymbol !== $symbol) {
+        $currentSymbol = $this->safe_string($this->options['watchTrades'], 'symbol', '');
+        if ($currentSymbol !== '' && $currentSymbol !== $symbol) {
             throw new ArgumentsRequired($this->id . ' : this exchange only supports watching trades for one symbol per instance. You should either set .options["watchTrades"]["symbol"] to new symbol, or create a new instance');
         }
-        $this->options['watchTrades']['symbol'] = $symbol;
+        $watchTradesDict = $this->extend(array(), $this->safe_dict($this->options, 'watchTrades', array()));
+        $watchTradesDict['symbol'] = $symbol;
+        $this->options['watchTrades'] = $watchTradesDict;
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
-        $url = $this->urls['api']['ws'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $messageHash = 'trades';
         $subscriptionHash = 'old:' . $symbolValue;
         $client = $this->safe_value($this->clients, $url);
@@ -184,9 +186,11 @@ class cex extends \ccxt\async\cex {
                 }
             }
         }
+        $baseId = $this->safe_string($market, 'base', '');
+        $quoteId = $this->safe_string($market, 'quote', '');
         $message = array(
             'e' => 'subscribe',
-            'rooms' => array( 'pair-' . $market['base'] . '-' . $market['quote'] ),
+            'rooms' => array( 'pair-' . $baseId . '-' . $quoteId ),
         );
         $request = $this->deep_extend($message, $params);
         $trades = Async\await($this->watch($url, $messageHash, $request, $subscriptionHash));
@@ -217,7 +221,7 @@ class cex extends \ccxt\async\cex {
         //    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         //
         $tradeParts = $trade;
-        if ((gettype($trade) !== 'array' || array_keys($trade) !== array_keys(array_keys($trade)))) {
+        if (gettype($trade) === 'string') {
             $tradeParts = explode(':', $trade);
         }
         $side = $this->safe_string($tradeParts, 0);
@@ -255,6 +259,7 @@ class cex extends \ccxt\async\cex {
     }
 
     public function handle_trades_inner(Client $client, array $message) {
+        // elements are 'side:ts:amount:price:id' strings (history) or lists (history-update), never dicts
         $data = $this->safe_list($message, 'data', array());
         $symbol = $this->safe_string($this->options['watchTrades'], 'symbol');
         if ($symbol === null) {
@@ -269,13 +274,12 @@ class cex extends \ccxt\async\cex {
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
             $index = $dataLength - 1 - $i;
-            $rawTrade = $data[$index];
-            $parsed = $this->parse_ws_old_trade($rawTrade, $market);
+            $parsed = $this->parse_ws_old_trade($data[$index], $market);
             $stored->append($parsed);
         }
         $messageHash = 'trades';
         $this->trades[$symbol] = $stored;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -297,8 +301,8 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
-        $url = $this->urls['api']['ws'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $messageHash = 'ticker:' . $symbolValue;
         $method = $this->safe_string($params, 'method', 'private'); // default to private because the specified ticker is received quicker
         $message = array(
@@ -315,7 +319,7 @@ class cex extends \ccxt\async\cex {
                 'data' => array(
                     $market['baseId'], $market['quoteId'],
                 ),
-                'oid' => $this->request_id(),
+                'oid' => (string) $this->request_id(),
             );
             $subscriptionHash = 'ticker:' . $symbolValue;
         }
@@ -341,7 +345,7 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $messageHash = 'tickers';
         $message = array(
             'e' => 'subscribe',
@@ -351,13 +355,15 @@ class cex extends \ccxt\async\cex {
         );
         $request = $this->deep_extend($message, $params);
         $ticker = Async\await($this->watch($url, $messageHash, $request, $messageHash));
-        $tickerSymbol = $ticker['symbol'];
+        $tickerSymbol = $this->safe_string($ticker, 'symbol');
         if ($symbolsNormalized !== null && !$this->in_array($tickerSymbol, $symbolsNormalized)) {
             return Async\await($this->watch_tickers($symbolsNormalized, $params));
         }
         if ($this->newUpdates) {
             $result = array();
-            $result[$tickerSymbol] = $ticker;
+            if ($tickerSymbol !== null) {
+                $result[$tickerSymbol] = $ticker;
+            }
             return $result;
         }
         return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
@@ -381,8 +387,8 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $url = $this->urls['api']['ws'];
-        $messageHash = $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $messageHash = (string) $this->request_id();
         $request = $this->extend(array(
             'e' => 'ticker',
             'oid' => $messageHash,
@@ -406,7 +412,7 @@ class cex extends \ccxt\async\cex {
         //
         $data = $this->safe_dict($message, 'data', array());
         $ticker = $this->parse_ws_ticker($data);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         if ($symbol === null) {
             return;
         }
@@ -501,8 +507,8 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $url = $this->urls['api']['ws'];
-        $messageHash = $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $messageHash = (string) $this->request_id();
         $request = $this->extend(array(
             'e' => 'get-balance',
             'oid' => $messageHash,
@@ -533,9 +539,9 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'orders:' . $symbolValue;
         $message = array(
             'e' => 'open-orders',
@@ -579,10 +585,11 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $market = $this->market($symbol);
-        $messageHash = 'myTrades:' . $market['symbol'];
-        $subscriptionHash = 'orders:' . $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'myTrades:' . $symbolValue;
+        $subscriptionHash = 'orders:' . $symbolValue;
         $message = array(
             'e' => 'open-orders',
             'data' => array(
@@ -652,15 +659,15 @@ class cex extends \ccxt\async\cex {
         //         }
         //     }
         $data = $this->safe_dict($message, 'data', array());
-        $stored = $this->myTrades;
-        if ($stored === null) {
+        if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCacheBySymbolById($limit);
-            $this->myTrades = $stored;
+            $this->myTrades = new ArrayCacheBySymbolById($limit);
         }
+        $stored = $this->myTrades;
         $trade = $this->parse_ws_trade($data);
         $stored->append($trade);
-        $messageHash = 'myTrades:' . $trade['symbol'];
+        $tradeSymbol = $this->safe_string($trade, 'symbol', '');
+        $messageHash = 'myTrades:' . $tradeSymbol;
         $client->resolve($stored, $messageHash);
     }
 
@@ -804,7 +811,7 @@ class cex extends \ccxt\async\cex {
         $data = $this->safe_dict($message, 'data', array());
         $isTransaction = $this->safe_string($message, 'e') === 'tx';
         $orderId = $this->safe_string_2($data, 'id', 'order');
-        $remains = $this->safe_string($data, 'remains');
+        $remainsPrecision = $this->safe_string($data, 'remains');
         $baseId = $this->safe_string($data, 'symbol');
         $quoteId = $this->safe_string($data, 'symbol2');
         $pair = $this->safe_dict($data, 'pair');
@@ -819,43 +826,45 @@ class cex extends \ccxt\async\cex {
         }
         $symbol = $base . '/' . $quote;
         $market = $this->safe_market($symbol);
-        $remains = $this->currency_from_precision($base, $remains);
+        $remains = $this->currency_from_precision($base, $remainsPrecision);
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
         $storedOrders = $this->orders;
         $ordersBySymbol = $this->safe_dict($storedOrders->hashmap, $symbol, array());
-        $order = $this->safe_value($ordersBySymbol, $orderId);
+        $order = $this->safe_dict($ordersBySymbol, $orderId);
         if ($order === null) {
+            // market comes from safeMarket, so the parser never takes its undefined returns here
             $order = $this->parse_ws_order_update($data, $market);
         }
-        $order['remaining'] = $remains;
+        $orderUpdate = array();
+        $orderUpdate['remaining'] = $remains;
         $canceled = $this->safe_bool($data, 'cancel', false);
         if ($canceled) {
-            $order['status'] = 'canceled';
+            $orderUpdate['status'] = 'canceled';
         }
         if ($isTransaction) {
-            $order['status'] = 'closed';
+            $orderUpdate['status'] = 'closed';
         }
         $fee = $this->safe_number($data, 'fee');
         if ($fee !== null) {
-            $order['fee'] = array(
+            $orderUpdate['fee'] = array(
                 'cost' => $fee,
                 'currency' => $quote,
                 'rate' => null,
             );
         }
         $timestamp = $this->safe_integer($data, 'time');
-        $order['timestamp'] = $timestamp;
-        $order['datetime'] = $this->iso8601($timestamp);
-        $order = $this->safe_order($order);
-        $storedOrders->append($order);
+        $orderUpdate['timestamp'] = $timestamp;
+        $orderUpdate['datetime'] = $this->iso8601($timestamp);
+        $parsedOrder = $this->safe_order($this->extend($order, $orderUpdate));
+        $storedOrders->append($parsedOrder);
         $messageHash = 'orders:' . $symbol;
         $client->resolve($storedOrders, $messageHash);
     }
 
-    public function parse_ws_order_update(array $order, ?array $market = null) {
+    public function parse_ws_order_update(array $order, ?array $market = null): ?array {
         //
         //      {
         //          "id": "150714937",
@@ -899,14 +908,16 @@ class cex extends \ccxt\async\cex {
             if ($market === null) {
                 return null;
             }
-            $remaining = $this->currency_from_precision($market['base'], $remainsPrecision);
+            $remainingBase = $this->safe_string($market, 'base', '');
+            $remaining = $this->currency_from_precision($remainingBase, $remainsPrecision);
         }
         $amount = $this->safe_string($order, 'amount');
         if (!$isTransaction) {
             if ($market === null) {
                 return null;
             }
-            $this->currency_from_precision($market['base'], $amount);
+            $amountBase = $this->safe_string($market, 'base', '');
+            $this->currency_from_precision($amountBase, $amount);
         }
         $baseId = $this->safe_string($order, 'symbol');
         $quoteId = $this->safe_string($order, 'symbol2');
@@ -968,17 +979,17 @@ class cex extends \ccxt\async\cex {
         return $this->safe_order($parsedOrder, $marketResolved);
     }
 
-    public function from_precision(mixed $amount, mixed $scale): ?string {
+    public function from_precision(?string $amount, ?int $scale): ?string {
         if ($amount === null) {
             return null;
         }
         $precise = new Precise($amount);
-        $precise->decimals = $this->sum($precise->decimals, $scale);
+        $precise->decimals = $this->sum($precise->decimals, $this->safe_integer(array( $scale ), 0, 0));
         $precise->reduce();
         return (string) $precise;
     }
 
-    public function currency_from_precision(string $currency, mixed $amount): ?string {
+    public function currency_from_precision(string $currency, ?string $amount): ?string {
         $scale = $this->safe_integer($this->currencies[$currency], 'precision', 0);
         return $this->from_precision($amount, $scale);
     }
@@ -999,21 +1010,19 @@ class cex extends \ccxt\async\cex {
         //         "ok": "ok"
         //     }
         //
-        $symbol = $this->safe_string($message, 'oid'); // symbol is set as requestId in watchOrders
+        $symbol = $this->safe_string($message, 'oid', ''); // symbol is set as requestId in watchOrders
         $rawOrders = $this->safe_list($message, 'data', array());
-        $myOrders = $this->orders;
-        if ($myOrders === null) {
+        if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
-            $myOrders = new ArrayCacheBySymbolById($limit);
+            $this->orders = new ArrayCacheBySymbolById($limit);
         }
+        $myOrders = $this->orders;
         for ($i = 0; $i < count($rawOrders); $i++) {
-            $rawOrder = $rawOrders[$i];
             $market = $this->safe_market($symbol);
-            $order = $this->parse_order($rawOrder, $market);
+            $order = $this->parse_order($this->safe_dict($rawOrders, $i, array()), $market);
             $order['status'] = 'open';
             $myOrders->append($order);
         }
-        $this->orders = $myOrders;
         $messageHash = 'orders:' . $symbol;
         $ordersLength = count($myOrders);
         if ($ordersLength > 0) {
@@ -1041,8 +1050,8 @@ class cex extends \ccxt\async\cex {
         }
         Async\await($this->authenticate());
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
-        $url = $this->urls['api']['ws'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $messageHash = 'orderbook:' . $symbolValue;
         $depth = ($limit === null) ? 0 : $limit;
         $subscribe = array(
@@ -1055,7 +1064,7 @@ class cex extends \ccxt\async\cex {
                 'subscribe' => true,
                 'depth' => $depth,
             ),
-            'oid' => $this->request_id(),
+            'oid' => (string) $this->request_id(),
         );
         $request = $this->deep_extend($subscribe, $params);
         $orderbook = Async\await($this->watch($url, $messageHash, $request, $messageHash));
@@ -1088,7 +1097,7 @@ class cex extends \ccxt\async\cex {
         $data = $this->safe_dict($message, 'data', array());
         $pair = $this->safe_string($data, 'pair');
         $symbol = $this->pair_to_symbol($pair);
-        if ($symbol === null) {
+        if ($symbol === '') {
             return;
         }
         $messageHash = 'orderbook:' . $symbol;
@@ -1100,24 +1109,26 @@ class cex extends \ccxt\async\cex {
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book(array());
         }
-        $orderbook = $this->orderbooks[$symbol];
+        $orderbook = $this->safe_value($this->orderbooks, $symbol);
         $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks');
         $snapshot['nonce'] = $incrementalId;
         $orderbook->reset($snapshot);
-        $this->options['orderbook'][$symbol] = array(
+        $orderbookOptions = $this->safe_dict($this->options, 'orderbook', array());
+        $orderbookOptions[$symbol] = array(
             'incrementalId' => $incrementalId,
         );
+        $this->options['orderbook'] = $orderbookOptions;
         $client->resolve($orderbook, $messageHash);
     }
 
-    public function pair_to_symbol(mixed $pair): ?string {
+    public function pair_to_symbol(?string $pair): string {
         $parts = explode(':', $pair);
         $baseId = $this->safe_string($parts, 0);
         $quoteId = $this->safe_string($parts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         if (($base === null) || ($quote === null)) {
-            return null;
+            return '';
         }
         $symbol = $base . '/' . $quote;
         return $symbol;
@@ -1142,7 +1153,7 @@ class cex extends \ccxt\async\cex {
         $incrementalId = $this->safe_integer($data, 'id');
         $pair = $this->safe_string($data, 'pair', '');
         $symbol = $this->pair_to_symbol($pair);
-        if ($symbol === null) {
+        if ($symbol === '') {
             return;
         }
         $storedOrderBook = $this->safe_value($this->orderbooks, $symbol);
@@ -1197,14 +1208,16 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'ohlcv:' . $symbolValue;
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $baseId = $this->safe_string($market, 'baseId', '');
+        $quoteId = $this->safe_string($market, 'quoteId', '');
         $request = array(
             'e' => 'init-ohlcv',
             'i' => $timeframe,
             'rooms' => array(
-                'pair-' . $market['baseId'] . '-' . $market['quoteId'],
+                'pair-' . $baseId . '-' . $quoteId,
             ),
         );
         $ohlcv = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
@@ -1299,7 +1312,7 @@ class cex extends \ccxt\async\cex {
         $data = $this->safe_dict($message, 'data', array());
         $pair = $this->safe_string($data, 'pair');
         $symbol = $this->pair_to_symbol($pair);
-        if ($symbol === null) {
+        if ($symbol === '') {
             return;
         }
         $messageHash = 'ohlcv:' . $symbol;
@@ -1311,7 +1324,7 @@ class cex extends \ccxt\async\cex {
             $this->safe_number($data, 'c'),
             $this->safe_number($data, 'v'),
         );
-        $stored = $this->safe_value($this->ohlcvs, $symbol);
+        $stored = $this->safe_value($this->ohlcvs[$symbol], 'unknown');
         $stored->append($ohlcv);
         $client->resolve($stored, $messageHash);
     }
@@ -1329,7 +1342,7 @@ class cex extends \ccxt\async\cex {
         $data = $this->safe_list($message, 'data', array());
         $pair = $this->safe_string($message, 'pair');
         $symbol = $this->pair_to_symbol($pair);
-        if ($symbol === null) {
+        if ($symbol === '') {
             return;
         }
         $messageHash = 'ohlcv:' . $symbol;
@@ -1378,15 +1391,15 @@ class cex extends \ccxt\async\cex {
         $data = $this->extend(array(
             'order_id' => (string) $id,
         ), $params);
-        $url = $this->urls['api']['ws'];
-        $messageHash = $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $messageHash = (string) $this->request_id();
         $request = array(
             'e' => 'get-order',
             'oid' => $messageHash,
             'data' => $data,
         );
         $response = Async\await($this->watch($url, $messageHash, $request, $messageHash));
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function fetch_open_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1413,8 +1426,8 @@ class cex extends \ccxt\async\cex {
         }
         Async\await($this->authenticate());
         $market = $this->market($symbol);
-        $url = $this->urls['api']['ws'];
-        $messageHash = $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $messageHash = (string) $this->request_id();
         $data = $this->extend(array(
             'pair' => array( $market['baseId'], $market['quoteId'] ),
         ), $params);
@@ -1454,8 +1467,8 @@ class cex extends \ccxt\async\cex {
         }
         Async\await($this->authenticate());
         $market = $this->market($symbol);
-        $url = $this->urls['api']['ws'];
-        $messageHash = $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
+        $messageHash = (string) $this->request_id();
         $data = $this->extend(array(
             'pair' => array( $market['baseId'], $market['quoteId'] ),
             'amount' => $amount,
@@ -1468,7 +1481,7 @@ class cex extends \ccxt\async\cex {
             'data' => $data,
         );
         $rawOrder = Async\await($this->watch($url, $messageHash, $request, $messageHash));
-        return $this->parse_order($rawOrder, $market);
+        return $this->parse_order($this->extend(array(), $rawOrder), $market);
     }
 
     public function edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
@@ -1508,15 +1521,15 @@ class cex extends \ccxt\async\cex {
             'price' => $price,
             'order_id' => $id,
         ), $params);
-        $messageHash = $this->request_id();
-        $url = $this->urls['api']['ws'];
+        $messageHash = (string) $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $request = array(
             'e' => 'cancel-replace-order',
             'oid' => $messageHash,
             'data' => $data,
         );
         $response = Async\await($this->watch($url, $messageHash, $request, $messageHash, $messageHash));
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function cancel_order_ws(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1545,15 +1558,15 @@ class cex extends \ccxt\async\cex {
         $data = $this->extend(array(
             'order_id' => $id,
         ), $params);
-        $messageHash = $this->request_id();
-        $url = $this->urls['api']['ws'];
+        $messageHash = (string) $this->request_id();
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $request = array(
             'e' => 'cancel-order',
             'oid' => $messageHash,
             'data' => $data,
         );
         $response = Async\await($this->watch($url, $messageHash, $request, $messageHash, $messageHash));
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function cancel_orders_ws(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1578,11 +1591,11 @@ class cex extends \ccxt\async\cex {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $messageHash = $this->request_id();
+        $messageHash = (string) $this->request_id();
         $data = $this->extend(array(
             'cancel-orders' => $ids,
         ), $params);
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $request = array(
             'e' => 'mass-cancel-place-orders',
             'oid' => $messageHash,
@@ -1635,7 +1648,7 @@ class cex extends \ccxt\async\cex {
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "e": "get-balance",
@@ -1654,7 +1667,7 @@ class cex extends \ccxt\async\cex {
             throw new ExchangeError($feedback);
         } catch (Exception $error) {
             $messageHash = $this->safe_string($message, 'oid');
-            $future = $this->safe_value($client['futures'], $messageHash);
+            $future = $this->safe_value($client->futures, $messageHash);
             if ($future !== null) {
                 $client->reject($error, $messageHash);
                 return true;
@@ -1722,7 +1735,7 @@ class cex extends \ccxt\async\cex {
     }
 
     private function do_authenticate($params = array()) {
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture('authenticated');

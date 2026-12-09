@@ -3,16 +3,17 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import backpackRest from '../backpack.js';
 import { ArgumentsRequired, BadRequest, BadSymbol, ExchangeError, NotSupported } from '../base/errors.js';
-import type { Balances, Bool, Dict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Balances, Bool, Dict, NullableDict, Fee, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
 import { eddsa } from '../base/functions/crypto.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class backpack extends backpackRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -118,7 +119,7 @@ export default class backpack extends backpackRest {
      * @param {boolean} [unwatch] whether to unsubscribe
      * @returns {object} unified tickers
      */
-    async subscribeWsTickers (methodName: string, symbols: Strings = undefined, params: Dict = {}, bidAsk = false, unwatch = false): Promise<Tickers> {
+    async subscribeWsTickers (methodName: string, symbols: Strings = undefined, params: Dict = {}, bidAsk: boolean = false, unwatch: boolean = false): Promise<Tickers> {
         const query = await this.prepareWsStockParams (methodName, params);
         const stock = this.safeBool (query, 'stock', false);
         const explicitSource = this.safeString (query, 'source');
@@ -126,8 +127,11 @@ export default class backpack extends backpackRest {
         const normalized = this.marketSymbols (symbols, undefined, false);
         const symbolsResolved: string[] = [];
         const topics: string[] = [];
+        const topicNames: string[] = [];
         const messageHashes: string[] = [];
-        const url = this.urls['api']['ws']['public'];
+        const apiUrls = this.safeDict (this.urls, 'api', {});
+        const wsUrls = this.safeDict (apiUrls, 'ws', {});
+        const url = this.safeString (wsUrls, 'public', '');
         const client = this.client (url);
         const kind = (bidAsk) ? 'bidask' : 'ticker';
         for (let i = 0; i < normalized.length; i++) {
@@ -135,9 +139,7 @@ export default class backpack extends backpackRest {
             if ((symbols === undefined) && (stock || (explicitSource === 'External') || (channel !== undefined)) && (market['stock'] !== true)) {
                 continue;
             }
-            const marketSelection = this.handleStockParams (methodName, query, market);
-            const marketStock = this.safeBool (marketSelection, 0, false);
-            const marketParams = this.safeDict (marketSelection, 1, {});
+            const [ marketStock, marketParams ] = this.handleStockParams (methodName, query, market);
             const isRfq = this.safeString (market['info'], 'marketType') === 'RFQ';
             let source = explicitSource;
             if (source === undefined) {
@@ -145,7 +147,8 @@ export default class backpack extends backpackRest {
             }
             const requestParams: Dict = this.extend (marketParams, { 'stock': marketStock, 'source': source });
             const request = this.stockDataRequest (methodName, requestParams, market);
-            let topic = 'ticker.' + this.safeString (request, 'symbol');
+            const tickerSymbol = this.safeString (request, 'symbol', '');
+            let topic = 'ticker.' + tickerSymbol;
             if (channel !== undefined) {
                 if ((channel !== 'stockPrice') && (channel !== 'stockIndicativeQuote')) {
                     throw new BadRequest (this.id + ' ' + methodName + '() channel must be stockPrice or stockIndicativeQuote');
@@ -166,34 +169,41 @@ export default class backpack extends backpackRest {
                     const quoteChannel = (source === 'External') ? 'stockPrice' : 'stockIndicativeQuote';
                     topic = quoteChannel + '.' + ticker;
                 } else {
-                    topic = 'bookTicker.' + this.wsVenueMarketId (methodName, market, query);
+                    this.wsVenueMarketId (methodName, market, query);
+                    topic = 'bookTicker.' + this.safeString (market, 'id', '');
                 }
             } else if (source === 'External') {
-                topic = 'externalTicker.' + market['baseId'] + '_USDC';
+                const externalBaseId = this.safeString (market, 'baseId', '');
+                topic = 'externalTicker.' + externalBaseId + '_USDC';
             } else if ((this.safeString (market, 'executionModel') === 'rfq') && (market['stock'] !== true)) {
                 throw new NotSupported (this.id + ' ' + methodName + '() RFQ venue tickers are only mapped for stock data');
             }
-            const symbol = market['symbol'];
+            const symbol: string = this.safeString (market, 'symbol', '');
             const messageHash = kind + ':' + symbol + '@' + topic;
             const subscriptionKey = 'marketData:' + topic;
             let subscriptions = this.safeDict (client.subscriptions, subscriptionKey, {});
             if (unwatch) {
                 subscriptions = this.omit (subscriptions, messageHash);
-                this.cleanUnsubscription (client, messageHash, 'unsubscribe:' + messageHash);
+                const unsubHash = 'unsubscribe:' + messageHash;
+                this.cleanUnsubscription (client, messageHash, unsubHash);
                 if (bidAsk) {
                     delete this.bidsasks[symbol];
                 } else {
                     delete this.tickers[symbol];
                 }
             } else {
-                subscriptions[messageHash] = { 'symbol': symbol, 'bidAsk': bidAsk };
+                const added: Dict = {};
+                added[messageHash] = { 'symbol': symbol, 'bidAsk': bidAsk };
+                subscriptions = this.extend (subscriptions, added);
                 messageHashes.push (messageHash);
             }
             client.subscriptions[subscriptionKey] = subscriptions;
-            const subscriptionHashes = Object.keys (subscriptions);
+            const remaining: Dict = this.extend ({}, subscriptions);
+            const subscriptionHashes = Object.keys (remaining);
             const subscriptionsLength = subscriptionHashes.length;
             if (!unwatch || (subscriptionsLength === 0)) {
                 if (!this.inArray (topic, topics)) {
+                    topicNames.push (topic);
                     topics.push (topic);
                 }
             }
@@ -208,22 +218,26 @@ export default class backpack extends backpackRest {
             const topicsLength = topics.length;
             if (topicsLength > 0) {
                 const request: Dict = this.extend ({ 'method': 'UNSUBSCRIBE', 'params': topics }, payload);
-                const messageHash = 'unsubscribe:marketData:' + topics.join (',');
+                const messageHash = 'unsubscribe:marketData:' + topicNames.join (',');
                 this.watchMultiple (url, [ messageHash ], request);
                 client.resolve (true, messageHash);
             }
         } else {
             await this.watchPublic (topics, messageHashes, payload);
         }
-        const tickers = (bidAsk) ? this.bidsasks : this.tickers;
-        return this.filterByArray (tickers, 'symbol', symbolsResolved);
+        if (bidAsk) {
+            return this.filterByArray (this.bidsasks, 'symbol', symbolsResolved);
+        }
+        return this.filterByArray (this.tickers, 'symbol', symbolsResolved);
     }
 
     async watchPublic (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false) {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const url = this.urls['api']['ws']['public'];
+        const apiUrls = this.safeDict (this.urls, 'api', {});
+        const wsUrls = this.safeDict (apiUrls, 'ws', {});
+        const url = this.safeString (wsUrls, 'public', '');
         let method: Str = 'SUBSCRIBE';
         if (unwatch) {
             method = 'UNSUBSCRIBE';
@@ -242,9 +256,11 @@ export default class backpack extends backpackRest {
 
     async watchPrivate (topics: string[], messageHashes: string[], params: Dict = {}, unwatch: boolean = false) {
         this.checkRequiredCredentials ();
-        const url = this.urls['api']['ws']['private'];
+        const apiUrls = this.safeDict (this.urls, 'api', {});
+        const wsUrls = this.safeDict (apiUrls, 'ws', {});
+        const url = this.safeString (wsUrls, 'private', '');
         const instruction = 'subscribe';
-        const ts = this.nonce ().toString ();
+        const ts = this.numberToString (this.nonce ());
         let method: Str = 'SUBSCRIBE';
         if (unwatch) {
             method = 'UNSUBSCRIBE';
@@ -271,7 +287,7 @@ export default class backpack extends backpackRest {
         const client = this.client (url);
         this.watchMultiple (url, messageHashes, message, messageHashes);
         for (let i = 0; i < messageHashes.length; i++) {
-            const messageHash = messageHashes[i];
+            const messageHash = this.safeString (messageHashes, i, '');
             const subMessageHash = messageHash.replace ('unsubscribe:', '');
             this.cleanUnsubscription (client, subMessageHash, messageHash);
             if (messageHash.indexOf ('ticker') >= 0) {
@@ -305,34 +321,13 @@ export default class backpack extends backpackRest {
                 }
             } else if (messageHash.indexOf ('orders') >= 0) {
                 if (messageHash === 'unsubscribe:orders') {
-                    const cache = this.orders as Dict;
-                    if (cache !== undefined) {
-                        const keys = Object.keys (cache);
-                        for (let j = 0; j < keys.length; j++) {
-                            const symbol = keys[j];
-                            delete cache[symbol];
-                        }
-                    }
-                } else {
-                    const symbol = messageHash.replace ('unsubscribe:orders:', '');
-                    const cache = this.orders as Dict;
-                    if ((cache !== undefined) && (symbol in cache)) {
-                        delete cache[symbol];
-                    }
+                    // the orders cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
+                    this.orders = undefined;
                 }
             } else if (messageHash.indexOf ('positions') >= 0) {
+                // the positions cache is one ArrayCacheBySymbolById: dropping it forgets every symbol
                 if (messageHash === 'unsubscribe:positions') {
-                    const cache: ArrayCacheBySymbolById = this.positions;
-                    const keys = Object.keys (cache);
-                    for (let j = 0; j < keys.length; j++) {
-                        const symbol = keys[j];
-                        delete this.positions[symbol];
-                    }
-                } else {
-                    const symbol = messageHash.replace ('unsubscribe:positions:', '');
-                    if (symbol in this.positions) {
-                        delete this.positions[symbol];
-                    }
+                    this.positions = undefined;
                 }
             }
         }
@@ -369,7 +364,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.channel] stockPrice or stockIndicativeQuote, matching the subscription
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTicker (symbol: string, params = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
         await this.subscribeWsTickers ('watchTicker', [ symbol ], params, false, true);
         return undefined;
     }
@@ -429,7 +424,7 @@ export default class backpack extends backpackRest {
         //
         const ticker = this.safeDict (message, 'data', {});
         const stream = this.safeString (message, 'stream', '');
-        const subscriptions = this.safeDict (client.subscriptions, 'marketData:' + stream, {});
+        const subscriptions: Dict = this.extend ({}, this.safeDict (client.subscriptions, 'marketData:' + stream, {}));
         const hashes = Object.keys (subscriptions);
         const hashesLength = hashes.length;
         for (let i = 0; i < hashesLength; i++) {
@@ -516,7 +511,7 @@ export default class backpack extends backpackRest {
     handleStockTicker (client: Client, message: Dict): boolean {
         const data = this.safeDict (message, 'data', {});
         const stream = this.safeString (message, 'stream', '');
-        const subscriptions = this.safeDict (client.subscriptions, 'marketData:' + stream, {});
+        const subscriptions: Dict = this.extend ({}, this.safeDict (client.subscriptions, 'marketData:' + stream, {}));
         const hashes = Object.keys (subscriptions);
         const hashesLength = hashes.length;
         for (let i = 0; i < hashesLength; i++) {
@@ -598,7 +593,7 @@ export default class backpack extends backpackRest {
         //     }
         const data = this.safeDict (message, 'data', {});
         const stream = this.safeString (message, 'stream', '');
-        const subscriptions = this.safeDict (client.subscriptions, 'marketData:' + stream, {});
+        const subscriptions: Dict = this.extend ({}, this.safeDict (client.subscriptions, 'marketData:' + stream, {}));
         const hashes = Object.keys (subscriptions);
         const hashesLength = hashes.length;
         for (let i = 0; i < hashesLength; i++) {
@@ -674,10 +669,11 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
+    override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         const query = await this.prepareWsStockParams ('watchOHLCV', params);
         const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, query);
-        return result[symbol][timeframe];
+        const bySymbol: Dict = result[symbol];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -692,7 +688,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
         const query = await this.prepareWsStockParams ('watchOHLCV', params);
         return await this.unWatchOHLCVForSymbols ([ [ symbol, timeframe ] ], query);
     }
@@ -721,14 +717,14 @@ export default class backpack extends backpackRest {
         }
         const topics: string[] = [];
         const messageHashes: string[] = [];
-        for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const symbolAndTimeframe = this.safeList (symbolsAndTimeframes, i);
-            const marketId = this.safeString (symbolAndTimeframe, 0);
+        for (let i = 0; i < symbolsLength; i++) {
+            const marketId = this.safeString (this.safeList (symbolsAndTimeframes, i), 0);
             const market = this.market (marketId);
-            const tf = this.safeString (symbolAndTimeframe, 1);
+            const tf = this.safeString (this.safeList (symbolsAndTimeframes, i), 1, '');
             const interval = this.safeString (this.timeframes, tf, tf);
-            topics.push ('kline.' + interval + '.' + this.wsVenueMarketId ('watchOHLCVForSymbols', market, query));
-            messageHashes.push ('candles:' + market['symbol'] + ':' + interval);
+            this.wsVenueMarketId ('watchOHLCVForSymbols', market, query);
+            topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
+            messageHashes.push ('candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
         }
         const [ symbol, timeframe, candles ] = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
         let limitResolved: Int = limit;
@@ -761,14 +757,14 @@ export default class backpack extends backpackRest {
         }
         const topics: string[] = [];
         const messageHashes: string[] = [];
-        for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const symbolAndTimeframe = this.safeList (symbolsAndTimeframes, i);
-            const marketId = this.safeString (symbolAndTimeframe, 0);
+        for (let i = 0; i < symbolsLength; i++) {
+            const marketId = this.safeString (this.safeList (symbolsAndTimeframes, i), 0);
             const market = this.market (marketId);
-            const tf = this.safeString (symbolAndTimeframe, 1);
+            const tf = this.safeString (this.safeList (symbolsAndTimeframes, i), 1, '');
             const interval = this.safeString (this.timeframes, tf, tf);
-            topics.push ('kline.' + interval + '.' + this.wsVenueMarketId ('watchOHLCVForSymbols', market, query));
-            messageHashes.push ('unsubscribe:candles:' + market['symbol'] + ':' + interval);
+            this.wsVenueMarketId ('watchOHLCVForSymbols', market, query);
+            topics.push ('kline.' + interval + '.' + this.safeString (market, 'id', ''));
+            messageHashes.push ('unsubscribe:candles:' + this.safeString (market, 'symbol', '') + ':' + interval);
         }
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }
@@ -796,7 +792,7 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const market = this.market (marketId);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const stream = this.safeString (message, 'stream', '');
         const parts = stream.split ('.');
         const timeframe = this.safeString (parts, 1, '');
@@ -833,7 +829,7 @@ export default class backpack extends backpackRest {
         //     },
         //
         return [
-            this.parse8601 (this.safeString (ohlcv, 'T')),
+            this.parse8601 (this.safeString (ohlcv, 't')),
             this.safeNumber (ohlcv, 'o'),
             this.safeNumber (ohlcv, 'h'),
             this.safeNumber (ohlcv, 'l'),
@@ -871,7 +867,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override async unWatchTrades (symbol: string, params = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
         const query = await this.prepareWsStockParams ('watchTrades', params);
         return await this.unWatchTradesForSymbols ([ symbol ], query);
     }
@@ -903,11 +899,12 @@ export default class backpack extends backpackRest {
         const messageHashes: string[] = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
-            const marketId = this.wsVenueMarketId ('watchTradesForSymbols', this.market (symbol), query);
-            topics.push ('trade.' + marketId);
+            const market = this.market (symbol);
+            this.wsVenueMarketId ('watchTradesForSymbols', market, query);
+            topics.push ('trade.' + this.safeString (market, 'id', ''));
             messageHashes.push ('trades:' + symbol);
         }
-        const trades = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
+        const trades: ArrayCache = await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]));
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -943,8 +940,9 @@ export default class backpack extends backpackRest {
         const messageHashes: string[] = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
-            const marketId = this.wsVenueMarketId ('watchTradesForSymbols', this.market (symbol), query);
-            topics.push ('trade.' + marketId);
+            const market = this.market (symbol);
+            this.wsVenueMarketId ('watchTradesForSymbols', market, query);
+            topics.push ('trade.' + this.safeString (market, 'id', ''));
             messageHashes.push ('unsubscribe:trades:' + symbol);
         }
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
@@ -971,7 +969,7 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const market = this.market (marketId);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const stored = new ArrayCache (limit);
@@ -1085,9 +1083,9 @@ export default class backpack extends backpackRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             messageHashes.push ('orderbook:' + symbol);
-            const marketId = this.wsVenueMarketId ('watchOrderBookForSymbols', this.market (symbol), query);
-            const topic = 'depth.' + marketId;
-            topics.push (topic);
+            const market = this.market (symbol);
+            this.wsVenueMarketId ('watchOrderBookForSymbols', market, query);
+            topics.push ('depth.' + this.safeString (market, 'id', ''));
             if (!(symbol in this.orderbooks)) {
                 this.orderbooks[symbol] = this.orderBook ({}, limit);
             }
@@ -1106,7 +1104,7 @@ export default class backpack extends backpackRest {
      * @param {string} [params.source] Venue only
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBook (symbol: string, params = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
         const query = await this.prepareWsStockParams ('watchOrderBook', params);
         return await this.unWatchOrderBookForSymbols ([ symbol ], query);
     }
@@ -1133,9 +1131,9 @@ export default class backpack extends backpackRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             messageHashes.push ('unsubscribe:orderbook:' + symbol);
-            const marketId = this.wsVenueMarketId ('watchOrderBookForSymbols', this.market (symbol), query);
-            const topic = 'depth.' + marketId;
-            topics.push (topic);
+            const market = this.market (symbol);
+            this.wsVenueMarketId ('watchOrderBookForSymbols', market, query);
+            topics.push ('depth.' + this.safeString (market, 'id', ''));
         }
         return await this.watchPublic (topics, messageHashes, this.omit (query, [ 'stock', 'source' ]), true);
     }
@@ -1170,14 +1168,15 @@ export default class backpack extends backpackRest {
         const deltaNonce = this.safeInteger (data, 'u');
         const messageHash = 'orderbook:' + symbol;
         if (nonce === undefined) {
-            const cacheLength = storedOrderBook.cache.length;
+            const cacheSize = storedOrderBook.cache.length;
+            const cacheLength = this.parseToInt (cacheSize);
             // cache the triggering delta before a synchronous snapshot can inspect the cache
             storedOrderBook.cache.push (data);
             // stock streams can be quiet, so do not wait for more deltas to fetch their snapshot
             const market = this.market (symbol);
             const isStockMarket = (market['stock'] === true) || ((marketId !== undefined) && ((marketId.indexOf ('.US_') >= 0) || (marketId.indexOf ('.HK_') >= 0)));
             const defaultSnapshotDelay = isStockMarket ? 0 : 10;
-            const snapshotDelay = this.handleOption ('watchOrderBook', 'snapshotDelay', defaultSnapshotDelay);
+            const snapshotDelay = this.parseToInt (this.handleOption ('watchOrderBook', 'snapshotDelay', defaultSnapshotDelay));
             if (cacheLength === snapshotDelay) {
                 this.spawn (this.loadOrderBook, client, messageHash, symbol, undefined, {});
             }
@@ -1203,14 +1202,14 @@ export default class backpack extends backpackRest {
         this.handleBidAsks (storedAsks, asks);
     }
 
-    handleBidAsks (bookSide: any, bidAsks: any[]) {
+    handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {
         for (let i = 0; i < bidAsks.length; i++) {
             const bidAsk = this.parseOrderBookBidAsk (bidAsks[i]);
             bookSide.storeArray (bidAsk);
         }
     }
 
-    override getCacheIndex (orderbook: any, cache: any): number {
+    override getCacheIndex (orderbook: NullableDict, cache: any[]): number {
         //
         // {"E":"1759338824897386","T":"1759338824895616","U":1662976171,"a":[],"b":[["117357.0","0.00000"]],"e":"depth","s":"BTC_USDC_PERP","u":1662976171}
         const firstDelta = this.safeDict (cache, 0);
@@ -1266,17 +1265,17 @@ export default class backpack extends backpackRest {
         let topic = 'account.orderUpdate';
         let messageHash = 'orders';
         if (market !== undefined) {
-            topic = 'account.orderUpdate.' + market['id'];
+            topic = 'account.orderUpdate.' + this.safeString (market, 'id', '');
             if (this.safeString (market, 'executionModel') === 'rfq') {
-                topic = 'account.rfqUpdate.' + market['id'];
+                topic = 'account.rfqUpdate.' + this.safeString (market, 'id', '');
             }
-            messageHash = 'orders:' + symbolResolved;
+            messageHash = 'orders:' + this.safeString (market, 'symbol', '');
         }
         const topics = [ topic ];
         if (market === undefined) {
             topics.push ('account.rfqUpdate');
         }
-        const orders = await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'));
+        const orders: ArrayCacheBySymbolById = await this.watchPrivate (topics, [ messageHash ], this.omit (query, 'stock'));
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
@@ -1308,15 +1307,14 @@ export default class backpack extends backpackRest {
             market = this.market (symbol);
             this.handleStockParams ('watchOrders', query, market);
         }
-        const symbolResolved: Str = (market !== undefined) ? market['symbol'] : symbol;
         let topic = 'account.orderUpdate';
         let messageHash = 'unsubscribe:orders';
         if (market !== undefined) {
-            topic = 'account.orderUpdate.' + market['id'];
+            topic = 'account.orderUpdate.' + this.safeString (market, 'id', '');
             if (this.safeString (market, 'executionModel') === 'rfq') {
-                topic = 'account.rfqUpdate.' + market['id'];
+                topic = 'account.rfqUpdate.' + this.safeString (market, 'id', '');
             }
-            messageHash = 'unsubscribe:orders:' + symbolResolved;
+            messageHash = 'unsubscribe:orders:' + this.safeString (market, 'symbol', '');
         }
         const topics = [ topic ];
         if (market === undefined) {
@@ -1354,7 +1352,7 @@ export default class backpack extends backpackRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const event = this.safeString (data, 'e', '');
         let parsed: Order;
         if ((event.indexOf ('rfq') === 0) || (event.indexOf ('quote') === 0)) {
@@ -1529,7 +1527,7 @@ export default class backpack extends backpackRest {
         const status = this.parseWsOrderStatus (this.safeString (order, 'X'), market);
         const marketId = this.safeString (order, 's');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const type = this.safeStringLower (order, 'o');
         const timeInForce = this.safeString (order, 'f');
         const side = this.parseWsOrderSide (this.safeString (order, 'S'));
@@ -1614,7 +1612,8 @@ export default class backpack extends backpackRest {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 messageHashes.push ('positions' + ':' + symbol);
-                topics.push ('account.positionUpdate.' + this.marketId (symbol));
+                const marketId: string = this.safeString (this.market (symbol), 'id', '');
+                topics.push ('account.positionUpdate.' + marketId);
             }
         } else {
             messageHashes.push ('positions');
@@ -1647,7 +1646,8 @@ export default class backpack extends backpackRest {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 messageHashes.push ('unsubscribe:positions' + ':' + symbol);
-                topics.push ('account.positionUpdate.' + this.marketId (symbol));
+                const marketId: string = this.safeString (this.market (symbol), 'id', '');
+                topics.push ('account.positionUpdate.' + marketId);
             }
         } else {
             messageHashes.push ('unsubscribe:positions');
@@ -1685,14 +1685,14 @@ export default class backpack extends backpackRest {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolById ();
         }
-        const cache: ArrayCacheBySymbolById = this.positions;
+        const cache = this.positions;
         const parsedPosition = this.parseWsPosition (data);
         const microseconds = this.safeInteger (data, 'E', 0);
         const timestamp = this.parseToInt (microseconds / 1000);
         parsedPosition['timestamp'] = timestamp;
         parsedPosition['datetime'] = this.iso8601 (timestamp);
         cache.append (parsedPosition);
-        const symbolSpecificMessageHash = messageHash + ':' + parsedPosition['symbol'];
+        const symbolSpecificMessageHash = messageHash + ':' + this.safeString (parsedPosition, 'symbol', '');
         client.resolve ([ parsedPosition ], messageHash);
         client.resolve ([ parsedPosition ], symbolSpecificMessageHash);
     }
@@ -1721,7 +1721,7 @@ export default class backpack extends backpackRest {
         const id = this.safeString (position, 'i');
         const marketId = this.safeString (position, 's');
         const marketResolved = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const notional = this.safeString (position, 'n');
         const liquidationPrice = this.safeString (position, 'l');
         const entryPrice = this.safeString (position, 'b');
@@ -1731,14 +1731,14 @@ export default class backpack extends backpackRest {
         const markPrice = this.safeString (position, 'M');
         const netQuantity = this.safeNumber (position, 'q');
         let hedged: Bool = false;
-        let side: Str = 'long';
+        let side: Str = undefined;
         if (netQuantity !== undefined) {
+            side = 'long';
             if (0 > netQuantity) {
                 side = 'short';
             }
         } else {
             hedged = undefined;
-            side = undefined;
         }
         const microseconds = this.safeInteger (position, 'E', 0);
         const timestamp = this.parseToInt (microseconds / 1000);
@@ -1772,7 +1772,7 @@ export default class backpack extends backpackRest {
         });
     }
 
-    override handleMessage (client: Client, message: any) {
+    override handleMessage (client: Client, message: Dict) {
         if (this.handleErrorMessage (client, message) !== true) {
             return;
         }
@@ -1801,7 +1801,7 @@ export default class backpack extends backpackRest {
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //     {
         //         id: null,
@@ -1815,7 +1815,7 @@ export default class backpack extends backpackRest {
         const code = this.safeInteger (error, 'code');
         try {
             if (code !== undefined) {
-                const msg = this.safeString (error, 'message');
+                const msg = this.safeString (error, 'message', '');
                 throw new ExchangeError (this.id + ' ' + msg);
             }
             return true;

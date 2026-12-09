@@ -11,7 +11,7 @@ use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
 
 class coinone extends \ccxt\async\coinone {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -118,7 +118,8 @@ class coinone extends \ccxt\async\coinone {
         if (($base === null) || ($quote === null)) {
             return;
         }
-        $symbol = $this->symbol($base . '/' . $quote);
+        $marketSymbol = $base . '/' . $quote;
+        $symbol = $this->symbol($marketSymbol);
         $timestamp = $this->safe_integer($data, 'timestamp');
         $orderbook = $this->safe_value($this->orderbooks, $symbol);
         if ($orderbook === null) {
@@ -250,7 +251,8 @@ class coinone extends \ccxt\async\coinone {
         $quote = $this->safe_currency_code($quoteId);
         $symbol = null;
         if (($base !== null) && ($quote !== null)) {
-            $symbol = $this->symbol($base . '/' . $quote);
+            $marketSymbol = $base . '/' . $quote;
+            $symbol = $this->symbol($marketSymbol);
         }
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -333,7 +335,7 @@ class coinone extends \ccxt\async\coinone {
         //
         $data = $this->safe_dict($message, 'data', array());
         $trade = $this->parse_ws_trade($data);
-        $symbol = $trade['symbol'];
+        $symbol = $this->safe_string($trade, 'symbol', '');
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -391,7 +393,7 @@ class coinone extends \ccxt\async\coinone {
         ), $marketResolved);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "response_type": "ERROR",
@@ -430,7 +432,7 @@ class coinone extends \ccxt\async\coinone {
             $keys = is_array($methods) ? array_keys($methods) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $key = $keys[$i];
-                if (mb_strpos($topic, $keys[$i]) !== false) {
+                if (mb_strpos($topic, $key) !== false) {
                     $method = $methods[$key];
                     $method($client, $message);
                     return;

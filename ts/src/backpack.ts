@@ -15,7 +15,7 @@ import { eddsa } from './base/functions/crypto.js';
  * @augments Exchange
  */
 export default class backpack extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'backpack',
             'name': 'Backpack',
@@ -544,9 +544,7 @@ export default class backpack extends Exchange {
      * @returns {object} an associative dictionary of currencies
      */
     override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
-        const selection = this.handleStockParams ('fetchCurrencies', params);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stock, query ] = this.handleOptionBoolAndParams (params, 'fetchCurrencies', 'stock', false);
         const response = await this.publicGetApiV1Assets (query);
         //
         //     [
@@ -573,9 +571,10 @@ export default class backpack extends Exchange {
         //
         const currencies: Currencies = {};
         for (let i = 0; i < response.length; i++) {
-            const currency = this.parseCurrency (response[i]);
-            if ((stock !== true) || (this.safeString (currency, 'type') === 'stock')) {
-                currencies[currency['code']] = currency;
+            const currency = this.parseCurrency (this.safeDict (response, i, {}));
+            if (!stock || (this.safeString (currency, 'type') === 'stock')) {
+                const currencyCode: string = this.safeString (currency, 'code', '');
+                currencies[currencyCode] = currency;
             }
         }
         return currencies;
@@ -620,7 +619,9 @@ export default class backpack extends Exchange {
         let deposit: Bool = undefined;
         let withdraw: Bool = undefined;
         if (this.isEmpty (parsedNetworks)) { // if networks are not provided
-            active = (stock) ? undefined : false;
+            if (!stock) {
+                active = false;
+            }
             deposit = false;
             withdraw = false;
         }
@@ -664,17 +665,22 @@ export default class backpack extends Exchange {
         if (this.safeBool (this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference ();
         }
-        const selection = this.handleStockParams ('fetchMarkets', params);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stock, query ] = this.handleOptionBoolAndParams (params, 'fetchMarkets', 'stock', false);
         const marketType = this.safeString (query, 'marketType');
-        const defaultTypes = (marketType === undefined) ? [ 'SPOT', 'PERP', 'RFQ' ] : [ marketType ];
+        const defaultTypes: string[] = [];
+        if (marketType !== undefined) {
+            defaultTypes.push (marketType);
+        } else {
+            defaultTypes.push ('SPOT');
+            defaultTypes.push ('PERP');
+            defaultTypes.push ('RFQ');
+        }
         const requestedTypes = this.safeList (query, 'marketType', defaultTypes);
         const aliases: Dict = { 'spot': 'SPOT', 'swap': 'PERP', 'stock': 'RFQ' };
         const supportedTypes = [ 'SPOT', 'PERP', 'RFQ' ];
         const marketTypes: Strings = [];
         for (let i = 0; i < requestedTypes.length; i++) {
-            const requestedType = requestedTypes[i];
+            const requestedType = this.safeString (requestedTypes, i, '');
             const normalizedType = this.safeString (aliases, requestedType, requestedType);
             if (!this.inArray (normalizedType, supportedTypes)) {
                 throw new BadRequest (this.id + ' fetchMarkets() unsupported marketType ' + requestedType);
@@ -697,7 +703,7 @@ export default class backpack extends Exchange {
         const markets: Market[] = [];
         const marketIds: Dict = {};
         for (let i = 0; i < response.length; i++) {
-            const rawMarket = response[i];
+            const rawMarket = this.safeDict (response, i, {});
             const rawType = this.safeString (rawMarket, 'marketType', '');
             if (!this.inArray (rawType, marketTypes)) {
                 continue;
@@ -711,7 +717,7 @@ export default class backpack extends Exchange {
                     continue;
                 }
                 marketIds[marketId] = true;
-                if ((stock !== true) || (market['stock'] === true)) {
+                if (!stock || this.safeBool (market, 'stock', false)) {
                     markets.push (market);
                 }
             }
@@ -872,7 +878,7 @@ export default class backpack extends Exchange {
         const minPrice = this.safeNumber (priceFilter, 'minPrice');
         const pricePrecision = this.safeNumber (priceFilter, 'tickSize');
         const quantityFilter = this.safeDict (filters, 'quantity', {});
-        let maxQuantity = this.safeNumber (quantityFilter, 'maxQuantity');
+        let maxQuantity: Num = this.safeNumber (quantityFilter, 'maxQuantity');
         let minQuantity = this.safeNumber (quantityFilter, 'minQuantity');
         let amountPrecision = this.safeNumber (quantityFilter, 'stepSize');
         let type: MarketType | undefined = undefined;
@@ -916,7 +922,11 @@ export default class backpack extends Exchange {
                 if (sessionsLength > 0) {
                     amountPrecision = this.parseNumber (stepSize);
                     minQuantity = this.parseNumber (minimum);
-                    maxQuantity = (unbounded) ? undefined : this.parseNumber (maximum);
+                    if (unbounded) {
+                        maxQuantity = undefined;
+                    } else {
+                        maxQuantity = this.parseNumber (maximum);
+                    }
                 }
             }
         } else if (typeOfMarket === 'swap') {
@@ -925,8 +935,8 @@ export default class backpack extends Exchange {
             inverse = false;
             settleId = this.safeString (market, 'quoteSymbol');
             settle = this.safeCurrencyCode (settleId);
-            symbol += ':' + settle;
-            contractSize = 1;
+            symbol = base + '/' + quote + ':' + quote; // settle is the quote currency
+            contractSize = this.parseNumber ('1');
         } else {
             return undefined;
         }
@@ -998,13 +1008,16 @@ export default class backpack extends Exchange {
      * @param {object} [market] resolved market
      * @returns {Array} stock flag and remaining parameters
      */
-    handleStockParams (methodName: string, params: Dict, market: Market = undefined): List {
+    handleStockParams (methodName: string, params: Dict, market: Market = undefined): [ Bool, Dict ] {
         const defaultStock = this.safeBool (market, 'stock', false);
         const [ stock, query ] = this.handleOptionBoolAndParams (params, methodName, 'stock', defaultStock);
         if ((market !== undefined) && stock && !this.safeBool (market, 'stock', false)) {
             throw new BadSymbol (this.id + ' ' + methodName + '() requires a stock market');
         }
-        return [ stock, query ];
+        if (stock === true) {
+            return [ true, query ];
+        }
+        return [ false, query ];
     }
 
     /**
@@ -1035,23 +1048,22 @@ export default class backpack extends Exchange {
      * @param {boolean} [params.stock] selects tokenized stock data; inferred from symbol when omitted
      * @returns {object} indicative quote with availability, session constraints and non-guaranteed prices
      */
-    async fetchStockIndicativeQuote (symbol: string, side: OrderSide, amount: number, params: Dict = {}): Promise<Dict> {
+    async fetchStockIndicativeQuote (symbol: Str, side: OrderSide, amount: number, params: Dict = {}): Promise<Dict> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('fetchStockIndicativeQuote', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('fetchStockIndicativeQuote', params, market);
         if (market['stock'] !== true) {
             throw new BadSymbol (this.id + ' fetchStockIndicativeQuote() requires a stock market');
         }
         if ((side !== 'buy') && (side !== 'sell')) {
             throw new BadRequest (this.id + ' fetchStockIndicativeQuote() requires buy or sell');
         }
-        if ((amount === undefined) || !Precise.stringGt (this.numberToString (amount), '0')) {
+        const amountString = this.numberToString (amount);
+        if ((amountString === undefined) || !Precise.stringGt (amountString, '0')) {
             throw new InvalidOrder (this.id + ' fetchStockIndicativeQuote() requires a positive base share quantity');
         }
         const request: Dict = { 'symbol': market['baseId'], 'side': this.encodeOrderSide (side), 'quantity': this.numberToString (amount) };
-        const requestMethod = 'publicGetApiV1StockIndicativeQuote';
-        return await this[requestMethod] (this.extend (query, request));
+        return await this.publicGetApiV1StockIndicativeQuote (this.extend (query, request));
     }
 
     /**
@@ -1069,8 +1081,12 @@ export default class backpack extends Exchange {
         if (fromIsStock === toIsStock) {
             throw new NotSupported (this.id + ' conversion requires exactly one stock currency');
         }
-        const stockCode = (fromIsStock) ? fromCode : toCode;
-        const quoteCode = (fromIsStock) ? toCode : fromCode;
+        let stockCode = fromCode;
+        let quoteCode = toCode;
+        if (!fromIsStock) {
+            stockCode = toCode;
+            quoteCode = fromCode;
+        }
         const symbol = stockCode + '.RFQ/' + quoteCode;
         const market = this.safeDict (this.markets, symbol);
         if ((market === undefined) || (this.safeString (market, 'executionModel') !== 'rfq') || !this.safeBool (market, 'stock', false)) {
@@ -1102,7 +1118,7 @@ export default class backpack extends Exchange {
         const fee = this.safeDict (order, 'fee');
         const timestamp = this.safeInteger (order, 'timestamp');
         return {
-            'info': order['info'],
+            'info': this.safeDict (order, 'info'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'id': this.safeString (order, 'id'),
@@ -1134,10 +1150,11 @@ export default class backpack extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.rfqConversionMarket (fromCode, toCode);
-        const fromIsBase = fromCode === market['base'];
+        const marketSymbol = this.safeString (market, 'symbol');
+        const fromIsBase = fromCode === this.safeString (market, 'base');
         const side: OrderSide = (fromIsBase) ? 'sell' : 'buy';
         if (!fromIsBase) {
-            const initialQuote = await this.fetchStockIndicativeQuote (market['symbol'], side, 1, { 'stock': true });
+            const initialQuote = await this.fetchStockIndicativeQuote (marketSymbol, side, 1, { 'stock': true });
             const initialPrice = this.safeString (initialQuote, 'price');
             if (!this.safeBool (initialQuote, 'available', false) || (initialPrice === undefined)) {
                 throw new InvalidOrder (this.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + this.safeString (initialQuote, 'reason', 'priceUnavailable'));
@@ -1150,7 +1167,7 @@ export default class backpack extends Exchange {
                 throw new InvalidOrder (this.id + ' fetchConvertQuote() price must be positive');
             }
             const rawQuantity = Precise.stringDiv (amountString, priceParam, 18);
-            const preciseQuantity = this.amountToPrecision (market['symbol'], this.parseNumber (rawQuantity));
+            const preciseQuantity = this.amountToPrecision (marketSymbol, this.parseNumber (rawQuantity));
             if (preciseQuantity === undefined) {
                 throw new InvalidOrder (this.id + ' fetchConvertQuote() could not determine a stock quantity');
             }
@@ -1159,7 +1176,7 @@ export default class backpack extends Exchange {
                 throw new InvalidOrder (this.id + ' fetchConvertQuote() amount is too small for one stock increment');
             }
         }
-        let quote = await this.fetchStockIndicativeQuote (market['symbol'], side, this.parseNumber (amountString), { 'stock': true });
+        let quote = await this.fetchStockIndicativeQuote (marketSymbol, side, this.parseNumber (amountString), { 'stock': true });
         if (!this.safeBool (quote, 'available', false) || (this.safeString (quote, 'price') === undefined)) {
             throw new InvalidOrder (this.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + this.safeString (quote, 'reason', 'priceUnavailable'));
         }
@@ -1173,7 +1190,7 @@ export default class backpack extends Exchange {
                     throw new InvalidOrder (this.id + ' fetchConvertQuote() amount is too small for one stock increment');
                 }
                 amountString = reducedQuantity;
-                quote = await this.fetchStockIndicativeQuote (market['symbol'], side, this.parseNumber (amountString), { 'stock': true });
+                quote = await this.fetchStockIndicativeQuote (marketSymbol, side, this.parseNumber (amountString), { 'stock': true });
                 if (!this.safeBool (quote, 'available', false) || (this.safeString (quote, 'price') === undefined)) {
                     throw new InvalidOrder (this.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + this.safeString (quote, 'reason', 'priceUnavailable'));
                 }
@@ -1221,18 +1238,18 @@ export default class backpack extends Exchange {
     override async createConvertTrade (id: string, fromCode: string, toCode: string, amount: Num = undefined, params: Dict = {}): Promise<Conversion> {
         await this.loadMarkets ();
         const market = this.rfqConversionMarket (fromCode, toCode);
-        const selection = this.handleStockParams ('createConvertTrade', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('createConvertTrade', params, market);
         const quoteId = this.safeString (query, 'quoteId');
         if (quoteId !== undefined) {
             const acceptParams = this.omit (query, [ 'quoteId', 'price', 'baseAmount', 'clientOrderId' ]);
-            const accepted: Order = await this.acceptRfqQuote (id, quoteId, market['symbol'], acceptParams);
+            const accepted: Order = await this.acceptRfqQuote (id, quoteId, this.safeSymbol (undefined, market), acceptParams);
             return this.parseConversion (accepted, this.currency (fromCode), this.currency (toCode));
         }
-        if ((amount === undefined) || !Precise.stringGt (this.numberToString (amount), '0')) {
+        const amountString = this.numberToString (amount);
+        if ((amountString === undefined) || !Precise.stringGt (amountString, '0')) {
             throw new ArgumentsRequired (this.id + ' createConvertTrade() requires a positive amount');
         }
-        const fromIsBase = fromCode === market['base'];
+        const fromIsBase = fromCode === this.safeString (market, 'base');
         const side: OrderSide = (fromIsBase) ? 'sell' : 'buy';
         let quantity = this.numberToString (amount);
         let price = this.safeNumber (query, 'price');
@@ -1242,7 +1259,7 @@ export default class backpack extends Exchange {
                 quantity = this.numberToString (baseAmount);
             } else {
                 if ((price === undefined) || !Precise.stringGt (this.numberToString (price), '0')) {
-                    const indicative = await this.fetchStockIndicativeQuote (market['symbol'], side, 1, { 'stock': true });
+                    const indicative = await this.fetchStockIndicativeQuote (this.safeSymbol (undefined, market), side, 1, { 'stock': true });
                     if (!this.safeBool (indicative, 'available', false)) {
                         throw new InvalidOrder (this.id + ' createConvertTrade() stock indicative quote unavailable: ' + this.safeString (indicative, 'reason', 'priceUnavailable'));
                     }
@@ -1252,14 +1269,14 @@ export default class backpack extends Exchange {
                     throw new InvalidOrder (this.id + ' createConvertTrade() buying stock requires a positive price bound');
                 }
                 const rawQuantity = Precise.stringDiv (this.numberToString (amount), this.numberToString (price), 18);
-                const preciseQuantity = this.amountToPrecision (market['symbol'], this.parseNumber (rawQuantity));
+                const preciseQuantity = this.amountToPrecision (this.safeSymbol (undefined, market), this.parseNumber (rawQuantity));
                 if (preciseQuantity === undefined) {
                     throw new InvalidOrder (this.id + ' createConvertTrade() could not determine a stock quantity');
                 }
                 quantity = preciseQuantity;
             }
             if ((price === undefined) || !Precise.stringGt (this.numberToString (price), '0')) {
-                const indicative = await this.fetchStockIndicativeQuote (market['symbol'], side, this.parseNumber (quantity), { 'stock': true });
+                const indicative = await this.fetchStockIndicativeQuote (this.safeSymbol (undefined, market), side, this.parseNumber (quantity), { 'stock': true });
                 if (!this.safeBool (indicative, 'available', false)) {
                     throw new InvalidOrder (this.id + ' createConvertTrade() stock indicative quote unavailable: ' + this.safeString (indicative, 'reason', 'priceUnavailable'));
                 }
@@ -1294,7 +1311,7 @@ export default class backpack extends Exchange {
         if (clientOrderId !== undefined) {
             orderParams['clientOrderId'] = clientOrderId;
         }
-        const order: Order = await this.createRfqOrder (market['symbol'], 'market', side, this.parseNumber (quantity), price, this.extend (orderParams, { 'stock': true }));
+        const order: Order = await this.createRfqOrder (this.safeSymbol (undefined, market), 'market', side, this.parseNumber (quantity), price, this.extend (orderParams, { 'stock': true }));
         return this.parseConversion (order, this.currency (fromCode), this.currency (toCode));
     }
 
@@ -1309,12 +1326,12 @@ export default class backpack extends Exchange {
      * @returns {object} market data parameters
      */
     stockDataRequest (methodName: string, params: Dict, market: Market = undefined): Dict {
-        const selection = this.handleStockParams (methodName, params, market);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stockValue, query ] = this.handleStockParams (methodName, params, market);
+        const stock: boolean = (stockValue === true);
         const request: Dict = this.extend ({}, query);
         let source = this.safeString (query, 'source');
-        const isRfq = (market !== undefined) && (this.safeString (market['info'], 'marketType') === 'RFQ');
+        const marketInfo = this.safeDict (market, 'info', {});
+        const isRfq = (market !== undefined) && (this.safeString (marketInfo, 'marketType') === 'RFQ');
         if (source === undefined) {
             source = (isRfq) ? 'External' : 'Venue';
         }
@@ -1325,7 +1342,7 @@ export default class backpack extends Exchange {
             if (!stock) {
                 throw new BadRequest (this.id + ' ' + methodName + '() External provider data requires a stock market symbol or params.stock=true when no symbol is provided');
             }
-            if ((market !== undefined) && (market['stock'] !== true)) {
+            if ((market !== undefined) && !this.safeBool (market, 'stock', false)) {
                 throw new BadSymbol (this.id + ' ' + methodName + '() External data requires a stock market');
             }
             request['source'] = source;
@@ -1345,11 +1362,11 @@ export default class backpack extends Exchange {
             }
         }
         if (market !== undefined) {
-            let marketId = market['id'];
-            if (this.safeString (market['info'], 'marketType') === 'RFQ') {
-                marketId = market['baseId'] + '_' + market['quoteId'];
+            if (isRfq) {
+                request['symbol'] = this.safeString (market, 'baseId', '') + '_' + this.safeString (market, 'quoteId', '');
+            } else {
+                request['symbol'] = this.safeString (market, 'id');
             }
-            request['symbol'] = marketId;
         }
         return request;
     }
@@ -1362,14 +1379,13 @@ export default class backpack extends Exchange {
      * @param {Array} entries parsed trades or orders
      * @returns {Array} tokenized stock structures
      */
-    filterStockStructures (entries: List): List {
+    filterStockStructures (entries: Dict[]): List {
         const result: List = [];
         for (let i = 0; i < entries.length; i++) {
-            const entry = entries[i];
-            const symbol = this.safeString (entry, 'symbol');
+            const symbol = this.safeString (entries[i], 'symbol');
             const market = this.safeDict (this.markets, symbol);
             if (this.safeBool (market, 'stock', false)) {
-                result.push (entry);
+                result.push (entries[i]);
             }
         }
         return result;
@@ -1404,21 +1420,21 @@ export default class backpack extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const selection = this.handleStockParams ('fetchTickers', params);
-        const stockOnly = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stockOnly, query ] = this.handleOptionBoolAndParams (params, 'fetchTickers', 'stock', false);
         const source = this.safeString (query, 'source', 'Venue');
         let symbolsLength = 0;
         if (symbols !== undefined) {
             symbolsLength = symbols.length;
         }
-        const symbolsNormalized = (symbolsLength === 0) ? undefined : this.marketSymbols (symbols, undefined, false);
-        const symbolsResolved: Strings = (symbolsNormalized === undefined) ? Object.keys (this.markets as Dict) : symbolsNormalized;
+        let symbolsResolved: string[] = Object.keys (this.markets as Dict);
+        if (symbolsLength !== 0) {
+            symbolsResolved = this.marketSymbols (symbols, undefined, false);
+        }
         let hasRfqSymbol = false;
         let hasStockSymbol = false;
         if (symbols !== undefined) {
             for (let i = 0; i < symbolsResolved.length; i++) {
-                const market = this.market (symbolsResolved[i]);
+                const market = this.market (this.safeString (symbolsResolved, i));
                 if (market['stock'] === true) {
                     hasStockSymbol = true;
                 }
@@ -1427,7 +1443,7 @@ export default class backpack extends Exchange {
                 }
             }
         }
-        const stockExplicitlyDisabled = this.safeValue2 (params, 'stock', 'defaultStock') === false;
+        const stockExplicitlyDisabled = !this.safeBool2 (params, 'stock', 'defaultStock', true);
         const needsExternalRfqTickers = (source === 'Venue') && (this.safeString (query, 'source') === undefined) && hasRfqSymbol && !stockExplicitlyDisabled;
         let requestParams: Dict = query;
         if ((source === 'External') && (stockOnly || hasStockSymbol) && !stockExplicitlyDisabled) {
@@ -1456,7 +1472,7 @@ export default class backpack extends Exchange {
             if ((ticker !== undefined) && ((source !== 'External') || (market['stock'] === true))) {
                 result[marketSymbol] = ticker as Ticker;
             } else if (marketIsRfq) {
-                const underlyingId = market['baseId'] + '_' + market['quoteId'];
+                const underlyingId = this.safeString (market, 'baseId', '') + '_' + this.safeString (market, 'quoteId', '');
                 const useExternal = (source === 'External') || needsExternalRfqTickers;
                 const tickerSource = (useExternal) ? externalResponseById : responseById;
                 const underlyingTicker = this.safeDict (tickerSource, underlyingId);
@@ -1509,7 +1525,6 @@ export default class backpack extends Exchange {
         //
         const marketId = this.safeString (ticker, 'symbol');
         const marketResolved: Market = (market === undefined) ? this.safeMarket (marketId) : market;
-        const symbol = marketResolved['symbol'];
         const open = this.safeString (ticker, 'firstPrice');
         const last = this.safeString (ticker, 'lastPrice');
         const high = this.safeString (ticker, 'high');
@@ -1524,7 +1539,7 @@ export default class backpack extends Exchange {
         }
         const change = this.safeString (ticker, 'priceChange');
         const parsedTicker = this.safeTicker ({
-            'symbol': symbol,
+            'symbol': this.safeString (marketResolved, 'symbol'),
             'timestamp': undefined,
             'datetime': undefined,
             'high': high,
@@ -1567,8 +1582,7 @@ export default class backpack extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('fetchOrderBook', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('fetchOrderBook', params, market);
         const source = this.safeString (query, 'source', 'Venue');
         if ((source !== 'Venue') || (this.safeString (market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported (this.id + ' fetchOrderBook() requires a venue order-book market; use fetchStockIndicativeQuote() for size-specific RFQ prices');
@@ -1621,42 +1635,40 @@ export default class backpack extends Exchange {
      * @param {int} [params.until] latest candle timestamp in milliseconds
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async fetchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
+    override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
-        const duration = this.parseTimeframe (timeframe);
+        const duration = this.parseTimeframe (timeframe) * 1000;
         const dataRequest = this.stockDataRequest ('fetchOHLCV', params, market);
-        const request: Dict = { 'symbol': dataRequest['symbol'], 'interval': interval };
+        const request: Dict = { 'symbol': this.safeString (dataRequest, 'symbol'), 'interval': interval };
         const [ until, paramsUntil ] = this.handleOptionIntegerAndParams (this.omit (dataRequest, 'symbol'), 'fetchOHLCV', 'until');
-        if (until !== undefined) {
-            request['endTime'] = this.parseToInt (until / 1000); // convert milliseconds to seconds
+        let windowLimit: number = 100;
+        if (limit !== undefined) {
+            windowLimit = this.parseToInt (Math.min (limit, 2000));
         }
-        const defaultLimit = 100;
-        let limitResolved: Int = limit;
-        if ((since === undefined) && (limit === undefined)) {
-            limitResolved = defaultLimit;
+        let limitResolved: Int = undefined;
+        if (limit !== undefined) {
+            limitResolved = windowLimit;
         }
-        const windowLimit = (limit === undefined) ? defaultLimit : limit;
-        let startTime: Int = undefined;
-        if (since === undefined) {
-            let endTime = this.seconds ();
-            if (until !== undefined && until !== null && until !== 0) {
-                endTime = this.parseToInt (until / 1000);
-            }
-            startTime = endTime - (windowLimit * duration);
-        } else {
-            startTime = this.parseToInt (since / 1000); // convert milliseconds to seconds
+        const now = this.milliseconds ();
+        const windowLength = windowLimit * duration;
+        const untilResolved = (until !== undefined) ? until : now;
+        const defaultStart = untilResolved - windowLength;
+        let startSeconds = this.parseToInt (defaultStart / 1000); // convert milliseconds to seconds
+        if (since !== undefined) {
+            startSeconds = this.parseToInt (since / 1000);
         }
-        request['startTime'] = startTime;
-        if (until === undefined) {
-            const currentMs = this.seconds (); // default to current time in seconds
-            const windowEnd = this.sum (startTime, windowLimit * duration);
-            const minTimestamp = Math.min (currentMs, windowEnd);
-            request['endTime'] = this.parseToInt (minTimestamp); // default to current time in seconds if until is not specified
+        let endSeconds = this.parseToInt (untilResolved / 1000);
+        if ((since !== undefined) && (until === undefined)) {
+            const windowEnd = this.parseToInt (this.sum (since, windowLength));
+            const cappedEnd = (windowEnd > now) ? now : windowEnd;
+            endSeconds = this.parseToInt (cappedEnd / 1000);
         }
+        request['startTime'] = startSeconds;
+        request['endTime'] = endSeconds;
         const price = this.safeString (paramsUntil, 'price');
         const paramsOmitted: Dict = (price !== undefined) ? this.omit (paramsUntil, 'price') : paramsUntil;
         if (price !== undefined) {
@@ -1708,7 +1720,7 @@ export default class backpack extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             throw new BadRequest (this.id + ' fetchFundingRate() symbol does not support market ' + symbol);
         }
         const request: Dict = {
@@ -1719,7 +1731,7 @@ export default class backpack extends Exchange {
         return this.parseFundingRate (data, market);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         //     {
         //         "fundingRate": "0.0001",
@@ -1769,7 +1781,7 @@ export default class backpack extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             throw new BadRequest (this.id + ' fetchOpenInterest() symbol does not support market ' + symbol);
         }
         const request: Dict = {
@@ -1794,8 +1806,8 @@ export default class backpack extends Exchange {
         const openInterest = this.safeNumber (interest, 'openInterest');
         return this.safeOpenInterest ({
             'symbol': this.safeString (market, 'symbol'),
-            'openInterestAmount': undefined,
-            'openInterestValue': openInterest,
+            'openInterestAmount': openInterest,
+            'openInterestValue': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'info': interest,
@@ -1838,7 +1850,7 @@ export default class backpack extends Exchange {
         //     ]
         //
         const rates: List = [];
-        const rawRates = this.toArray (response);
+        const rawRates: Dict[] = this.toArray (response);
         for (let i = 0; i < rawRates.length; i++) {
             const rate = rawRates[i];
             const datetime = this.safeString (rate, 'intervalEndTimestamp');
@@ -1874,8 +1886,7 @@ export default class backpack extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('fetchTrades', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('fetchTrades', params, market);
         if ((this.safeString (query, 'source', 'Venue') !== 'Venue') || (this.safeString (market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported (this.id + ' fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills');
         }
@@ -1923,11 +1934,10 @@ export default class backpack extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString (market, 'id');
         }
-        const selection = this.handleStockParams ('fetchMyTrades', params, market);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stockValue, query ] = this.handleStockParams ('fetchMyTrades', params, market);
+        const stock: boolean = (stockValue === true);
         const rfq = this.safeBool (query, 'rfq', false) || (this.safeString (this.safeDict (market, 'info'), 'marketType') === 'RFQ');
         const aggregate = stock && (market === undefined) && !rfq;
         if (rfq && (market !== undefined) && (this.safeString (market['info'], 'marketType') !== 'RFQ')) {
@@ -1938,7 +1948,7 @@ export default class backpack extends Exchange {
         if (rfq || aggregate) {
             const rfqRequest: Dict = {};
             if (market !== undefined) {
-                rfqRequest['symbol'] = market['id'];
+                rfqRequest['symbol'] = this.safeString (market, 'id');
             }
             if (limit !== undefined) {
                 rfqRequest['limit'] = Math.min (limit, 1000);
@@ -1956,10 +1966,9 @@ export default class backpack extends Exchange {
             }
             const filtered: Trade[] = [];
             for (let i = 0; i < rfqTrades.length; i++) {
-                const trade = rfqTrades[i];
-                const timestamp = this.safeInteger (trade, 'timestamp');
+                const timestamp = this.safeInteger (rfqTrades[i], 'timestamp');
                 if ((until === undefined) || ((timestamp !== undefined) && (timestamp <= until))) {
-                    filtered.push (trade);
+                    filtered.push (rfqTrades[i]);
                 }
             }
             const sorted = this.sortBy (filtered, 'timestamp');
@@ -2126,9 +2135,7 @@ export default class backpack extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const selection = this.handleStockParams ('fetchBalance', params);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stock, query ] = this.handleOptionBoolAndParams (params, 'fetchBalance', 'stock', false);
         const response = await this.privateGetApiV1Capital (query);
         if (stock) {
             let securities = this.safeList (this.options, 'securities');
@@ -2149,7 +2156,7 @@ export default class backpack extends Exchange {
         return this.parseBalance (response);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         //
         //     {
         //         "USDC": {
@@ -2501,13 +2508,11 @@ export default class backpack extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('createOrder', params, market);
-        const query = this.safeDict (selection, 1, {});
-        const orderParams = this.extend (query, { 'stock': this.safeBool (selection, 0, false) });
+        const [ stock, query ] = this.handleStockParams ('createOrder', params, market);
+        const orderParams = this.extend (query, { 'stock': stock });
         if (this.safeString (market['info'], 'marketType') === 'RFQ') {
             const rfqResponse = await this.createRfqOrder (symbol, type, side, amount, price, orderParams);
-            const rfqOrder = this.safeDict ({ 'order': rfqResponse }, 'order');
-            return rfqOrder as Order;
+            return rfqResponse;
         }
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, orderParams);
         const response = await this.privatePostApiV1Order (orderRequest);
@@ -2534,8 +2539,8 @@ export default class backpack extends Exchange {
     async createRfqOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('createRfqOrder', params, market);
-        const paramsResolved = this.safeDict (selection, 1, {});
+        const [ , rfqParams ] = this.handleStockParams ('createRfqOrder', params, market);
+        const paramsResolved: Dict = rfqParams;
         if (this.safeString (market['info'], 'marketType') !== 'RFQ') {
             throw new BadSymbol (this.id + ' createRfqOrder() requires an RFQ market');
         }
@@ -2545,7 +2550,8 @@ export default class backpack extends Exchange {
         if ((side !== 'buy') && (side !== 'sell')) {
             throw new InvalidOrder (this.id + ' createOrder() requires buy or sell');
         }
-        if ((amount === undefined) || !Precise.stringGt (this.numberToString (amount), '0')) {
+        const amountString = this.numberToString (amount);
+        if ((amountString === undefined) || !Precise.stringGt (amountString, '0')) {
             throw new InvalidOrder (this.id + ' createOrder() RFQs require a positive base quantity');
         }
         const unsupported = [ 'cost', 'quoteQuantity', 'postOnly', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'reduceOnly', 'timeInForce', 'selfTradePrevention' ];
@@ -2628,8 +2634,7 @@ export default class backpack extends Exchange {
     async acceptRfqQuote (id: string, quoteId: string, symbol: string, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('acceptRfqQuote', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('acceptRfqQuote', params, market);
         if (this.safeString (market['info'], 'marketType') !== 'RFQ') {
             throw new BadSymbol (this.id + ' acceptRfqQuote() requires an RFQ market');
         }
@@ -2649,14 +2654,11 @@ export default class backpack extends Exchange {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async createOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
-        const selection = this.handleStockParams ('createOrders', params);
-        const query = this.safeDict (selection, 1, {});
+        const [ stock, query ] = this.handleOptionBoolAndParams (params, 'createOrders', 'stock', false);
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const ordersRequests: List = [];
-        const stockOption = this.safeValue2 (params, 'stock', 'defaultStock');
-        const stock = this.safeBool (selection, 0, false);
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = this.safeDict (orders, i);
             const marketId = this.safeString (rawOrder, 'symbol');
@@ -2666,7 +2668,7 @@ export default class backpack extends Exchange {
             const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const baseParams: Dict = {};
-            if (stock || (stockOption === false)) {
+            if (stock || !this.safeBool2 (params, 'stock', 'defaultStock', true)) {
                 baseParams['stock'] = stock;
             }
             const baseQuery = this.extend (baseParams, query);
@@ -2699,8 +2701,7 @@ export default class backpack extends Exchange {
             throw new ArgumentsRequired (this.id + ' requires a side argument');
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('createOrder', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('createOrder', params, market);
         if (this.safeString (market['info'], 'marketType') === 'RFQ') {
             throw new NotSupported (this.id + ' createOrders() does not support RFQ batches; use createOrder()');
         }
@@ -2811,11 +2812,10 @@ export default class backpack extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString (market, 'id');
         }
-        const selection = this.handleStockParams ('fetchOpenOrders', params, market);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stockValue, query ] = this.handleStockParams ('fetchOpenOrders', params, market);
+        const stock: boolean = (stockValue === true);
         const rfq = this.safeBool (query, 'rfq', false) || (this.safeString (this.safeDict (market, 'info'), 'marketType') === 'RFQ');
         if (rfq && (market !== undefined) && (this.safeString (market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol (this.id + ' fetchOpenOrders() rfq requires an RFQ market symbol');
@@ -2857,13 +2857,12 @@ export default class backpack extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchOpenOrder() requires a symbol argument');
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('fetchOpenOrder', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('fetchOpenOrder', params, market);
         if (this.safeString (market['info'], 'marketType') === 'RFQ') {
             const rfqResponse = await this.privateGetApiV1Rfqs (this.extend (query, { 'symbol': market['id'], 'rfqId': id }));
             for (let i = 0; i < rfqResponse.length; i++) {
-                const order = this.parseOrder (rfqResponse[i], market);
-                if (order['id'] === id) {
+                const order = this.parseOrder (this.safeDict (rfqResponse, i, {}), market);
+                if (this.safeString (order, 'id') === id) {
                     return order;
                 }
             }
@@ -2896,8 +2895,7 @@ export default class backpack extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('fetchOrder', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ stockSelected, query ] = this.handleStockParams ('fetchOrder', params, market);
         const rfq = this.safeString (market['info'], 'marketType') === 'RFQ';
         const request: Dict = { 'symbol': market['id'] };
         if (rfq) {
@@ -2912,12 +2910,12 @@ export default class backpack extends Exchange {
             response = await this.privateGetWapiV1HistoryOrders (this.extend (query, request));
         }
         for (let i = 0; i < response.length; i++) {
-            const order = this.parseOrder (response[i], market);
-            if (order['id'] === id) {
+            const order = this.parseOrder (this.safeDict (response, i, {}), market);
+            if (this.safeString (order, 'id') === id) {
                 return order;
             }
         }
-        const openOrderParams: Dict = this.extend (query, { 'stock': this.safeBool (selection, 0, false) });
+        const openOrderParams: Dict = this.extend (query, { 'stock': stockSelected });
         return await this.fetchOpenOrder (id as string, symbol, openOrderParams);
     }
 
@@ -2942,8 +2940,7 @@ export default class backpack extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelOrder() requires a symbol argument');
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('cancelOrder', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('cancelOrder', params, market);
         if (this.safeString (market['info'], 'marketType') === 'RFQ') {
             const clientOrderId = this.safeInteger (query, 'clientOrderId');
             const rfqRequest: Dict = {};
@@ -2982,8 +2979,7 @@ export default class backpack extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument');
         }
         const market = this.market (symbol);
-        const selection = this.handleStockParams ('cancelAllOrders', params, market);
-        const query = this.safeDict (selection, 1, {});
+        const [ , query ] = this.handleStockParams ('cancelAllOrders', params, market);
         if (this.safeString (market['info'], 'marketType') === 'RFQ') {
             throw new NotSupported (this.id + ' cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()');
         }
@@ -3019,14 +3015,13 @@ export default class backpack extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString (market, 'id');
         }
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        const selection = this.handleStockParams ('fetchOrders', params, market);
-        const stock = this.safeBool (selection, 0, false);
-        const query = this.safeDict (selection, 1, {});
+        const [ stockValue, query ] = this.handleStockParams ('fetchOrders', params, market);
+        const stock: boolean = (stockValue === true);
         const rfq = this.safeBool (query, 'rfq', false) || (this.safeString (this.safeDict (market, 'info'), 'marketType') === 'RFQ');
         if (rfq && (market !== undefined) && (this.safeString (market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol (this.id + ' fetchOrders() rfq requires an RFQ market symbol');
@@ -3282,21 +3277,21 @@ export default class backpack extends Exchange {
         const marketId = this.safeString (position, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
         const symbol = marketResolved['symbol'];
-        const entryPrice = this.safeString (position, 'entryPrice');
-        const markPrice = this.safeString (position, 'markPrice');
+        const entryPrice = this.safeNumber (position, 'entryPrice');
+        const markPrice = this.safeNumber (position, 'markPrice');
         const netCost = this.safeString (position, 'netCost');
-        let hedged: Bool = false;
-        let side: Str = 'long';
-        if (Precise.stringLt (netCost, '0')) {
-            side = 'short';
+        let hedged: Bool = undefined;
+        let side: Str = undefined;
+        if (netCost !== undefined) {
+            hedged = false;
+            side = 'long';
+            if (Precise.stringLt (netCost, '0')) {
+                side = 'short';
+            }
         }
-        if (netCost === undefined) {
-            hedged = undefined;
-            side = undefined;
-        }
-        const unrealizedPnl = this.safeString (position, 'pnlUnrealized');
-        const realizedPnl = this.safeString (position, 'pnlRealized');
-        const liquidationPrice = this.safeString (position, 'estLiquidationPrice');
+        const unrealizedPnl = this.safeNumber (position, 'pnlUnrealized');
+        const realizedPnl = this.safeNumber (position, 'pnlRealized');
+        const liquidationPrice = this.safeNumber (position, 'estLiquidationPrice');
         return this.safePosition ({
             'info': position,
             'id': id,
@@ -3306,18 +3301,18 @@ export default class backpack extends Exchange {
             'lastUpdateTimestamp': undefined,
             'hedged': hedged,
             'side': side,
-            'contracts': this.safeString (position, 'netExposureQuantity'),
+            'contracts': this.safeNumber (position, 'netExposureQuantity'),
             'contractSize': undefined,
             'entryPrice': entryPrice,
             'markPrice': markPrice,
             'lastPrice': undefined,
-            'notional': Precise.stringAbs (netCost),
+            'notional': this.parseNumber (Precise.stringAbs (netCost)),
             'leverage': undefined,
             'collateral': undefined,
             'initialMargin': undefined,
-            'initialMarginPercentage': this.safeString (position, 'imf'),
+            'initialMarginPercentage': this.safeNumber (position, 'imf'),
             'maintenanceMargin': undefined,
-            'maintenanceMarginPercentage': this.safeString (position, 'mmf'),
+            'maintenanceMarginPercentage': this.safeNumber (position, 'mmf'),
             'realizedPnl': realizedPnl,
             'unrealizedPnl': unrealizedPnl,
             'liquidationPrice': liquidationPrice,
@@ -3349,7 +3344,7 @@ export default class backpack extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString (market, 'id');
         }
         if (limit !== undefined) {
             request['limit'] = limit;
@@ -3387,7 +3382,7 @@ export default class backpack extends Exchange {
         };
     }
 
-    override nonce (): number {
+    override nonce (): int {
         const timeDifference = this.safeInteger (this.options, 'timeDifference');
         if (timeDifference === undefined) {
             throw new ExchangeError (this.id + ' nonce() requires a numeric options["timeDifference"]');
@@ -3402,20 +3397,20 @@ export default class backpack extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
-        const requestParams = Array.isArray (params) ? params : this.omit (params, [ 'stock', 'defaultStock', 'rfq', 'callerMethodName' ]);
-        const sortedParams = Array.isArray (requestParams) ? requestParams : this.keysort (requestParams);
-        let headersSigned: NullableDict = undefined;
+        const sortedParams: any = Array.isArray (params) ? params : this.keysort (this.omit (params, [ 'stock', 'defaultStock', 'rfq', 'callerMethodName' ]));
+        let headersSigned: Dict = {};
         let bodySigned: Str = undefined;
         if (apiName === 'private') {
             this.checkRequiredCredentials ();
-            const ts = this.nonce ().toString ();
+            const ts = this.numberToString (this.nonce ());
             const recvWindow = this.safeString2 (this.options, 'recvWindow', 'X-Window', '5000');
             const optionInstructions = this.safeDict (this.options, 'instructions', {});
             const optionPathInstructions = this.safeDict (optionInstructions, path, {});
             const instruction = this.safeString (optionPathInstructions, method, '');
             let payload = '';
             if ((path === 'api/v1/orders') && (method === 'POST')) { // for createOrders
-                payload = this.generateBatchPayload (sortedParams, ts, recvWindow, instruction);
+                const batchParams: List = Array.isArray (sortedParams) ? sortedParams : [];
+                payload = this.generateBatchPayload (batchParams, ts, recvWindow, instruction);
             } else {
                 let queryString = this.urlencode (sortedParams);
                 if (queryString.length > 0) {
@@ -3453,21 +3448,22 @@ export default class backpack extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    generateBatchPayload (params: any, ts: string, recvWindow: string, instruction: string): string {
+    generateBatchPayload (params: any[], ts: string, recvWindow: string, instruction: string): string {
         let payload = '';
-        for (let i = 0; i < params.length; i++) {
+        const paramsLength = params.length;
+        for (let i = 0; i < paramsLength; i++) {
             const order = this.safeDict (params, i, {});
             const sortedOrder = this.keysort (order);
             const orderQuery = this.urlencode (sortedOrder);
             payload += 'instruction=' + instruction + '&' + orderQuery + '&';
-            if (i === (params.length - 1)) {
+            if (i === (paramsLength - 1)) {
                 payload += 'timestamp=' + ts + '&window=' + recvWindow;
             }
         }
         return payload;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

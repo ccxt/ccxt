@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -32,7 +31,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "has", new HashMap<String, Object>() {{
@@ -65,29 +64,31 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         }});
     }
 
-    public CompletableFuture<Object> pong(Client client, Object message)
+    public CompletableFuture<Void> pong(Client client, Object message)
+    {
+        return BaseExchange.supplyAsync(() -> this.pongCore(client, message));
+    }
+
+    private Void pongCore(Client client, Object message)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Long ping = this.safeInteger(message, "ping");
-            if (!java.util.Objects.equals(ping, null))
-            {
-                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-                mapLiteral1.put("pong", ping);
-                (client.send(mapLiteral1)).join();
-            } else
-            {
-                (client.send("PONG")).join();
-            }
-            return null;
-        });
+        Long ping = this.safeInteger(message, "ping");
+        if (!java.util.Objects.equals(ping, null))
+        {
+            HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+            mapLiteral1.put("pong", ping);
+            (client.send(mapLiteral1)).join();
+        } else
+        {
+            (client.send("PONG")).join();
+        }
+        return null;
 
     }
 
     public void handlePing(Client client, Object message)
     {
-        this.spawn(() -> { try { this.pong(client, message); } catch(Exception _e) { throw new RuntimeException(_e); } });
+        this.pong(client, message);
     }
 
     public void handlePong(Client client, Object message)
@@ -109,40 +110,44 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      */
     public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTickerCore(String symbol, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchTicker", "generation", 2L);
-            Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
-            Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
-            Boolean isGenerationTwo = ((generation != null && generation == 2));
-            Object url = ((Boolean.TRUE.equals(isGenerationTwo))) ? Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "publicGen2") : Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "public");
-            Map<String, Object> market = this.market(symbol);
-            String messageHash = ("ticker:" + market.get("symbol"));
-            String tickTypes = this.safeString(paramsGeneration, "tickTypes", "24H");
-            Map<String, Object> paramsOmitted = this.omit(paramsGeneration, "tickTypes");
-            Object request = new HashMap<String, Object>() {{
-                put( "type", "ticker" );
-                put( "symbols", new ArrayList<Object>(Arrays.asList(((market.get("base") + "_") + market.get("quote")))) );
-                put( "tickTypes", new ArrayList<Object>(Arrays.asList(tickTypes)) );
-            }};
-            if (Boolean.TRUE.equals(isGenerationTwo))
-            {
-                Object marketIdRequest = this.getGen2MarketId((Map<String, Object>) (market));
-                request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "ticket", Bithumb.this.uuid() );
-    }}, this.extend(new HashMap<String, Object>() {{
-        put( "type", "ticker" );
-        put( "codes", new ArrayList<Object>(Arrays.asList(marketIdRequest)) );
-    }}, paramsOmitted)));
-                return (this.watch(url, messageHash, request, messageHash, null)).join();
-            }
-            return (this.watch(url, messageHash, this.extend(request, paramsOmitted), messageHash, null)).join();
-        }).thenApply(Ticker::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchTicker", "generation", 2L);
+        Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
+        Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
+        Boolean isGenerationTwo = ((generation != null && generation == 2));
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = ((Boolean.TRUE.equals(isGenerationTwo))) ? this.safeString(wsUrls, "publicGen2", "") : this.safeString(wsUrls, "public", "");
+        Map<String, Object> market = this.market(symbol);
+        String messageHash = ("ticker:" + market.get("symbol"));
+        String tickTypes = this.safeString(paramsGeneration, "tickTypes", "24H");
+        Map<String, Object> paramsOmitted = this.omit(paramsGeneration, "tickTypes");
+        Object request = new HashMap<String, Object>() {{
+            put( "type", "ticker" );
+            put( "symbols", new ArrayList<Object>(Arrays.asList(((Bithumb.this.safeString(market, "base", "") + "_") + Bithumb.this.safeString(market, "quote", "")))) );
+            put( "tickTypes", new ArrayList<Object>(Arrays.asList(tickTypes)) );
+        }};
+        if (Boolean.TRUE.equals(isGenerationTwo))
+        {
+            String marketIdRequest = this.getGen2MarketId(market);
+            request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "ticket", Bithumb.this.uuid() );
+}}, this.extend(new HashMap<String, Object>() {{
+    put( "type", "ticker" );
+    put( "codes", new ArrayList<Object>(Arrays.asList(marketIdRequest)) );
+}}, paramsOmitted)));
+            return (this.watch(url, messageHash, request, messageHash, null)).join();
+        }
+        return (this.watch(url, messageHash, this.extend(request, paramsOmitted), messageHash, null)).join();
 
     }
 
@@ -160,75 +165,83 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      */
     public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchTickers", "generation", 2L);
-            Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
-            Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
-            Boolean isGenerationTwo = ((generation != null && generation == 2));
-            List<String> symbolsNormalized = this.marketSymbols(symbols, (Object) null, false, true, true);
-            Integer symbolsLength = (((java.util.Objects.equals(symbolsNormalized, null)))) ? 0 : ((List<?>)symbolsNormalized).size();
-            if (Boolean.TRUE.equals(isGenerationTwo) && ((symbolsLength != null && symbolsLength == 0)))
-            {
-                throw new ArgumentsRequired((this.id + " watchTickers() requires symbols for the generation 2 API")) ;
-            }
-            List<String> symbolsResolved = (((java.util.Objects.equals(symbolsNormalized, null)))) ? this.symbols : symbolsNormalized;
-            Integer symbolsLengthDefined = ((List<?>)symbolsResolved).size();
-            Object url = ((Boolean.TRUE.equals(isGenerationTwo))) ? Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "publicGen2") : Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "public");
-            List<Object> streamMarketIds = new ArrayList<Object>(Arrays.asList());
-            List<String> messageHashes = new ArrayList<String>(Arrays.asList());
-            for (var i = 0; (symbolsLengthDefined != null && i < symbolsLengthDefined); i++)
-            {
-                String symbol = (symbolsResolved == null || i < 0 || i >= symbolsResolved.size() ? null : symbolsResolved.get(i));
-                Map<String, Object> market = this.market(symbol);
-                Object streamMarketId = null;
-                if (Boolean.TRUE.equals(isGenerationTwo))
-                {
-                    streamMarketId = this.getGen2MarketId((Map<String, Object>) (market));
-                } else
-                {
-                    streamMarketId = (((market.get("base") + "_") + market.get("quote")));
-                }
-                ((List<Object>)streamMarketIds).add(streamMarketId);
-                messageHashes.add(("ticker:" + market.get("symbol")));
-            }
-            String tickTypes = this.safeString(paramsGeneration, "tickTypes", "24H");
-            Map<String, Object> paramsOmitted = this.omit(paramsGeneration, "tickTypes");
-            Object message = new HashMap<String, Object>() {{
-                put( "type", "ticker" );
-                put( "symbols", streamMarketIds );
-                put( "tickTypes", new ArrayList<Object>(Arrays.asList(tickTypes)) );
-            }};
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchTickers", "generation", 2L);
+        Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
+        Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
+        Boolean isGenerationTwo = ((generation != null && generation == 2));
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
+        Integer symbolsLength = (((java.util.Objects.equals(symbolsNormalized, null)))) ? 0 : symbolsNormalized.size();
+        if (Boolean.TRUE.equals(isGenerationTwo) && ((symbolsLength != null && symbolsLength == 0)))
+        {
+            throw new ArgumentsRequired((this.id + " watchTickers() requires symbols for the generation 2 API")) ;
+        }
+        List<String> symbolsResolved = this.symbols;
+        if (!java.util.Objects.equals(symbolsNormalized, null))
+        {
+            symbolsResolved = symbolsNormalized;
+        }
+        Integer symbolsLengthDefined = symbolsResolved.size();
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = ((Boolean.TRUE.equals(isGenerationTwo))) ? this.safeString(wsUrls, "publicGen2", "") : this.safeString(wsUrls, "public", "");
+        List<Object> streamMarketIds = new ArrayList<Object>(Arrays.asList());
+        List<String> messageHashes = new ArrayList<String>(Arrays.asList());
+        for (var i = 0; (symbolsLengthDefined != null && i < symbolsLengthDefined); i++)
+        {
+            String symbol = (symbolsResolved == null || i < 0 || i >= symbolsResolved.size() ? null : symbolsResolved.get(i));
+            Map<String, Object> market = this.market(symbol);
+            String streamMarketId = null;
             if (Boolean.TRUE.equals(isGenerationTwo))
             {
-                message = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "ticket", Bithumb.this.uuid() );
-    }}, this.extend(new HashMap<String, Object>() {{
-        put( "type", "ticker" );
-        put( "codes", streamMarketIds );
-    }}, paramsOmitted)));
+                streamMarketId = this.getGen2MarketId(market);
             } else
             {
-                message = this.extend(message, paramsOmitted);
+                streamMarketId = ((this.safeString(market, "base", "") + "_") + this.safeString(market, "quote", ""));
             }
-            Object newTicker = (this.watchMultiple((String) (url), messageHashes, message, messageHashes, null)).join();
-            if (this.newUpdates)
+            streamMarketIds.add(streamMarketId);
+            messageHashes.add(("ticker:" + market.get("symbol")));
+        }
+        String tickTypes = this.safeString(paramsGeneration, "tickTypes", "24H");
+        Map<String, Object> paramsOmitted = this.omit(paramsGeneration, "tickTypes");
+        Object message = new HashMap<String, Object>() {{
+            put( "type", "ticker" );
+            put( "symbols", streamMarketIds );
+            put( "tickTypes", new ArrayList<Object>(Arrays.asList(tickTypes)) );
+        }};
+        if (Boolean.TRUE.equals(isGenerationTwo))
+        {
+            message = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "ticket", Bithumb.this.uuid() );
+}}, this.extend(new HashMap<String, Object>() {{
+    put( "type", "ticker" );
+    put( "codes", streamMarketIds );
+}}, paramsOmitted)));
+        } else
+        {
+            message = this.extend(message, paramsOmitted);
+        }
+        Map<String, Object> newTicker = (this.<Map<String, Object>>watchMultiple(url, messageHashes, message, messageHashes, null)).join();
+        if (this.newUpdates)
+        {
+            Map<String, Object> result = new HashMap<String, Object>() {{}};
+            String newTickerSymbol = this.safeString(newTicker, "symbol");
+            if (!java.util.Objects.equals(newTickerSymbol, null))
             {
-                Map<String, Object> result = new HashMap<String, Object>() {{}};
-                String newTickerSymbol = this.safeString(newTicker, "symbol");
-                if (!java.util.Objects.equals(newTickerSymbol, null))
-                {
-                    result.put(newTickerSymbol, newTicker);
-                }
-                return result;
+                result.put(newTickerSymbol, newTicker);
             }
-            return this.filterByArray(this.tickers, "symbol", symbolsResolved, true);
-        }).thenApply(Tickers::new);
+            return result;
+        }
+        return this.filterByArray(this.tickers, "symbol", symbolsResolved, true);
 
     }
 
@@ -297,40 +310,31 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //         "stream_type": "REALTIME"
         //     }
         //
-        Map<String, Object> content = (Map<String, Object>) this.safeDict(message, "content", (Object) null);
+        Map<String, Object> content = this.safeDict(message, "content", null);
         Boolean isGenerationTwo = (java.util.Objects.equals(content, null));
-        Map<String, Object> tickerMessage = null;
-        if (Boolean.TRUE.equals(isGenerationTwo))
+        Map<String, Object> tickerMessage = message;
+        if (!Boolean.TRUE.equals(isGenerationTwo))
         {
-            tickerMessage = message;
-        } else
-        {
-            tickerMessage = content;
+            tickerMessage = this.safeDict(message, "content", new HashMap<String, Object>() {{}});
         }
         String marketId = this.safeString2(tickerMessage, "symbol", "code");
         if (java.util.Objects.equals(marketId, null))
         {
             return;
         }
-        String symbol = null;
-        if (Boolean.TRUE.equals(isGenerationTwo))
-        {
-            symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", (String) null);
-        } else
-        {
-            symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "_", (String) null);
-        }
+        String delimiter = ((Boolean.TRUE.equals(isGenerationTwo))) ? "-" : "_";
+        String symbol = this.safeSymbol(marketId, null, delimiter, null);
         if (java.util.Objects.equals(symbol, null))
         {
             return;
         }
         Map<String, Object> ticker = (Map<String, Object>) this.parseWsTicker(tickerMessage, (Map<String, Object>) null);
         String messageHash = ("ticker:" + symbol);
-        Helpers.addElementToObject(this.tickers, symbol, ticker);
-        client.resolve((symbol == null || this.tickers == null ? null : ((Map<?, ?>)this.tickers).get(symbol)), messageHash);
+        this.tickers.put(symbol, ticker);
+        client.resolve((symbol == null || this.tickers == null ? null : this.tickers.get(symbol)), messageHash);
     }
 
-    public Ticker parseWsTicker(Object ticker, Map<String, Object> market)
+    public Ticker parseWsTicker(Map<String, Object> ticker, Map<String, Object> market)
     {
         //
         //    {
@@ -393,42 +397,46 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         String code = this.safeString(ticker, "code");
         if (!java.util.Objects.equals(code, null))
         {
-            ((Map<String, Object>)ticker).put("market", this.safeString(ticker, "market", code));
-            return this.parseTicker(ticker, market);
+            HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+            mapLiteral2.put("market", this.safeString(ticker, "market", code));
+            return this.parseTicker(this.extend(ticker, mapLiteral2), market);
         }
         String date = this.safeString(ticker, "date", "");
         String time = this.safeString(ticker, "time", "");
-        String kstDatetime = (((((((((((date == null ? null : ((String)date).substring(0, Math.min(4, ((String)date).length()))) + "-") + (date == null ? null : ((String)date).substring(Math.min(4, ((String)date).length()), Math.min(6, ((String)date).length())))) + "-") + (date == null ? null : ((String)date).substring(Math.min(6, ((String)date).length()), Math.min(8, ((String)date).length())))) + "T") + (time == null ? null : ((String)time).substring(0, Math.min(2, ((String)time).length())))) + ":") + (time == null ? null : ((String)time).substring(Math.min(2, ((String)time).length()), Math.min(4, ((String)time).length())))) + ":") + (time == null ? null : ((String)time).substring(Math.min(4, ((String)time).length()), Math.min(6, ((String)time).length()))));
+        String kstDatetime = (((((((((((date == null ? null : ((String)date).substring(0, Math.min(4, ((String)date).length()))) + "-") + (date == null ? null : ((String)date).substring(Math.min(4, ((String)date).length()), Math.min(6, ((String)date).length())))) + "-") + (date == null ? null : ((String)date).substring(Math.min(6,
+            ((String)date).length()), Math.min(8,
+            ((String)date).length())))) + "T") + (time == null ? null : ((String)time).substring(0, Math.min(2, ((String)time).length())))) + ":") + (time == null ? null : ((String)time).substring(Math.min(2, ((String)time).length()), Math.min(4, ((String)time).length())))) + ":")
+            + (time == null ? null : ((String)time).substring(Math.min(4, ((String)time).length()), Math.min(6, ((String)time).length()))));
         // date/time are the exchange's local KST wall-clock, not UTC — shift -9h like parseWsTrade
-        Object timestamp = null;
+        Long timestamp = null;
         Long kstTimestamp = this.parse8601(kstDatetime);
         if (!java.util.Objects.equals(kstTimestamp, null))
         {
             timestamp = (kstTimestamp - 32400000L);
         }
         String marketId = this.safeString(ticker, "symbol");
-        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
-        mapLiteral2.put("symbol", this.safeSymbol(marketId, market, "_", (String) null));
-        mapLiteral2.put("timestamp", timestamp);
-        mapLiteral2.put("datetime", this.iso8601(timestamp));
-        mapLiteral2.put("high", this.safeString(ticker, "highPrice"));
-        mapLiteral2.put("low", this.safeString(ticker, "lowPrice"));
-        mapLiteral2.put("bid", null);
-        mapLiteral2.put("bidVolume", this.safeString(ticker, "buyVolume"));
-        mapLiteral2.put("ask", null);
-        mapLiteral2.put("askVolume", this.safeString(ticker, "sellVolume"));
-        mapLiteral2.put("vwap", null);
-        mapLiteral2.put("open", this.safeString(ticker, "openPrice"));
-        mapLiteral2.put("close", this.safeString(ticker, "closePrice"));
-        mapLiteral2.put("last", null);
-        mapLiteral2.put("previousClose", this.safeString(ticker, "prevClosePrice"));
-        mapLiteral2.put("change", null);
-        mapLiteral2.put("percentage", null);
-        mapLiteral2.put("average", null);
-        mapLiteral2.put("baseVolume", this.safeString(ticker, "volume"));
-        mapLiteral2.put("quoteVolume", this.safeString(ticker, "value"));
-        mapLiteral2.put("info", ticker);
-        return this.safeTicker(mapLiteral2, market);
+        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+        mapLiteral3.put("symbol", this.safeSymbol(marketId, market, "_", null));
+        mapLiteral3.put("timestamp", timestamp);
+        mapLiteral3.put("datetime", this.iso8601(timestamp));
+        mapLiteral3.put("high", this.safeString(ticker, "highPrice"));
+        mapLiteral3.put("low", this.safeString(ticker, "lowPrice"));
+        mapLiteral3.put("bid", null);
+        mapLiteral3.put("bidVolume", this.safeString(ticker, "buyVolume"));
+        mapLiteral3.put("ask", null);
+        mapLiteral3.put("askVolume", this.safeString(ticker, "sellVolume"));
+        mapLiteral3.put("vwap", null);
+        mapLiteral3.put("open", this.safeString(ticker, "openPrice"));
+        mapLiteral3.put("close", this.safeString(ticker, "closePrice"));
+        mapLiteral3.put("last", null);
+        mapLiteral3.put("previousClose", this.safeString(ticker, "prevClosePrice"));
+        mapLiteral3.put("change", null);
+        mapLiteral3.put("percentage", null);
+        mapLiteral3.put("average", null);
+        mapLiteral3.put("baseVolume", this.safeString(ticker, "volume"));
+        mapLiteral3.put("quoteVolume", this.safeString(ticker, "value"));
+        mapLiteral3.put("info", ticker);
+        return this.safeTicker(mapLiteral3, market);
     }
 
     /**
@@ -445,41 +453,45 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "generation", 2L);
-            Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
-            Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
-            Boolean isGenerationTwo = ((generation != null && generation == 2));
-            Object url = ((Boolean.TRUE.equals(isGenerationTwo))) ? Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "publicGen2") : Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "public");
-            Map<String, Object> market = this.market(symbol);
-            String symbolValue = (String) market.get("symbol");
-            String messageHash = (("orderbook" + ":") + symbolValue);
-            Object request = new HashMap<String, Object>() {{
-                put( "type", "orderbookdepth" );
-                put( "symbols", new ArrayList<Object>(Arrays.asList(((market.get("base") + "_") + market.get("quote")))) );
-            }};
-            if (Boolean.TRUE.equals(isGenerationTwo))
-            {
-                Object marketIdRequest = this.getGen2MarketId((Map<String, Object>) (market));
-                request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "ticket", Bithumb.this.uuid() );
-    }}, this.extend(new HashMap<String, Object>() {{
-        put( "type", "orderbook" );
-        put( "codes", new ArrayList<Object>(Arrays.asList(marketIdRequest)) );
-    }}, paramsGeneration)));
-            } else
-            {
-                request = this.extend(request, paramsGeneration);
-            }
-            io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, messageHash, null)).join();
-            return orderbook.limit();
-        }).thenApply(OrderBook::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "generation", 2L);
+        Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
+        Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
+        Boolean isGenerationTwo = ((generation != null && generation == 2));
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = ((Boolean.TRUE.equals(isGenerationTwo))) ? this.safeString(wsUrls, "publicGen2", "") : this.safeString(wsUrls, "public", "");
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = this.safeString(market, "symbol", "");
+        String messageHash = (("orderbook" + ":") + symbolValue);
+        Object request = new HashMap<String, Object>() {{
+            put( "type", "orderbookdepth" );
+            put( "symbols", new ArrayList<Object>(Arrays.asList(((Bithumb.this.safeString(market, "base", "") + "_") + Bithumb.this.safeString(market, "quote", "")))) );
+        }};
+        if (Boolean.TRUE.equals(isGenerationTwo))
+        {
+            String marketIdRequest = this.getGen2MarketId(market);
+            request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "ticket", Bithumb.this.uuid() );
+}}, this.extend(new HashMap<String, Object>() {{
+    put( "type", "orderbook" );
+    put( "codes", new ArrayList<Object>(Arrays.asList(marketIdRequest)) );
+}}, paramsGeneration)));
+        } else
+        {
+            request = this.extend(request, paramsGeneration);
+        }
+        io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, request, messageHash, null)).join();
+        return orderbook.limit();
 
     }
 
@@ -530,31 +542,31 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //         "stream_type": "SNAPSHOT"
         //     }
         //
-        Map<String, Object> content = (Map<String, Object>) this.safeDict(message, "content", (Object) null);
+        Map<String, Object> content = this.safeDict(message, "content", null);
         if (!java.util.Objects.equals(content, null))
         {
-            List<Object> list = (List<Object>) this.safeList(content, "list", new ArrayList<Object>(Arrays.asList()));
-            Map<String, Object> first = (Map<String, Object>) this.safeDict(list, 0, new HashMap<String, Object>() {{}});
+            List<Object> list = this.safeList(content, "list", new ArrayList<Object>(Arrays.asList()));
+            Map<String, Object> first = this.safeDict(list, 0, new HashMap<String, Object>() {{}});
             String legacyMarketId = this.safeString(first, "symbol");
             if (java.util.Objects.equals(legacyMarketId, null))
             {
                 return;
             }
-            String legacySymbol = this.safeSymbol(legacyMarketId, (Map<String, Object>) null, "_", (String) null);
+            String legacySymbol = this.safeSymbol(legacyMarketId, null, "_", null);
             String timestampStr = this.safeString(content, "datetime");
             if (java.util.Objects.equals(timestampStr, null))
             {
                 return;
             }
             Long legacyTimestamp = this.parseToInt((timestampStr == null ? null : ((String)timestampStr).substring(0, Math.min(13, ((String)timestampStr).length()))));
-            if (!(((Map<?, ?>)this.orderbooks).containsKey(legacySymbol)))
+            if (!(this.orderbooks.containsKey(legacySymbol)))
             {
                 io.github.ccxt.ws.WsOrderBook ob = this.orderBook();
                 ob.put("symbol", legacySymbol);
-                Helpers.addElementToObject(this.orderbooks, legacySymbol, ob);
+                this.orderbooks.put(legacySymbol, ob);
             }
             io.github.ccxt.ws.WsOrderBook legacyOrderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(legacySymbol);
-            this.handleBookDeltas(legacyOrderbook, list);
+            this.handleBookDeltas((io.github.ccxt.ws.WsOrderBook) (legacyOrderbook), list);
             legacyOrderbook.put("timestamp", legacyTimestamp);
             legacyOrderbook.put("datetime", this.iso8601(legacyTimestamp));
             String legacyMessageHash = (("orderbook" + ":") + legacySymbol);
@@ -562,48 +574,44 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
             return;
         }
         String marketId = this.safeString(message, "code");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", (String) null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         if (java.util.Objects.equals(symbol, null))
         {
             return;
         }
-        Map<String, Object> options = (Map<String, Object>) this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>() {{}});
+        Map<String, Object> options = this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>() {{}});
         Long obLimit = this.safeInteger(options, "limit", 1000);
-        if (!(((Map<?, ?>)this.orderbooks).containsKey(symbol)))
+        if (!(this.orderbooks.containsKey(symbol)))
         {
-            Helpers.addElementToObject(this.orderbooks, symbol, this.orderBook(new HashMap<String, Object>() {{}}, obLimit));
+            this.orderbooks.put(symbol, this.orderBook(new HashMap<String, Object>() {{}}, obLimit));
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
-        List<Object> units = (List<Object>) this.safeList(message, "orderbook_units", new ArrayList<Object>(Arrays.asList()));
+        List<Object> units = this.safeList(message, "orderbook_units", new ArrayList<Object>(Arrays.asList()));
         String gen2TimestampStr = this.safeString2(message, "timestamp", "datetime");
-        Long timestamp = null;
+        Long timestamp = this.milliseconds();
         if (!java.util.Objects.equals(gen2TimestampStr, null))
         {
             timestamp = this.parseToInt((gen2TimestampStr == null ? null : ((String)gen2TimestampStr).substring(0, Math.min(13, ((String)gen2TimestampStr).length()))));
         }
-        if (java.util.Objects.equals(timestamp, null))
-        {
-            timestamp = this.milliseconds();
-        }
         List<Object> bidsSnapshot = new ArrayList<Object>(Arrays.asList());
         List<Object> asksSnapshot = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)units).size(); i++)
+        for (var i = 0; i < units.size(); i++)
         {
-            Map<String, Object> entry = (Map<String, Object>) this.safeDict(units, i, (Object) null);
-            Double bidPrice = this.safeNumber(entry, "bid_price", (Object) null);
-            Double bidSize = this.safeNumber(entry, "bid_size", (Object) null);
-            Double askPrice = this.safeNumber(entry, "ask_price", (Object) null);
-            Double askSize = this.safeNumber(entry, "ask_size", (Object) null);
+            Map<String, Object> entry = this.safeDict(units, i, null);
+            Double bidPrice = this.safeNumber(entry, "bid_price", null);
+            Double bidSize = this.safeNumber(entry, "bid_size", null);
+            Double askPrice = this.safeNumber(entry, "ask_price", null);
+            Double askSize = this.safeNumber(entry, "ask_size", null);
             if ((!java.util.Objects.equals(bidPrice, null)) && (!java.util.Objects.equals(bidSize, null)))
             {
-                ((List<Object>)bidsSnapshot).add(new ArrayList<Object>(Arrays.asList(bidPrice, bidSize)));
+                bidsSnapshot.add(new ArrayList<Object>(Arrays.asList(bidPrice, bidSize)));
             }
             if ((!java.util.Objects.equals(askPrice, null)) && (!java.util.Objects.equals(askSize, null)))
             {
-                ((List<Object>)asksSnapshot).add(new ArrayList<Object>(Arrays.asList(askPrice, askSize)));
+                asksSnapshot.add(new ArrayList<Object>(Arrays.asList(askPrice, askSize)));
             }
         }
-        Map<String, Object> snapshot = (Map<String, Object>) this.parseOrderBook(new HashMap<String, Object>() {{
+        Map<String, Object> snapshot = this.parseOrderBook(new HashMap<String, Object>() {{
             put( "bids", bidsSnapshot );
             put( "asks", asksSnapshot );
         }}, symbol, timestamp, "bids", "asks", 0, 1, 2);
@@ -612,7 +620,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         client.resolve(orderbook, messageHash);
     }
 
-    public void handleBookDelta(Object orderbook, Object delta)
+    public void handleBookDelta(io.github.ccxt.ws.WsOrderBook orderbook, Object delta)
     {
         //
         //    {
@@ -630,16 +638,8 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
             side = "bids";
         }
         List<Object> bidAsk = (List<Object>) this.parseOrderBookBidAsk(delta, "price", "quantity", 2);
-        io.github.ccxt.ws.OrderBookSide orderbookSide = (io.github.ccxt.ws.OrderBookSide) Helpers.GetValue(orderbook, side);
+        io.github.ccxt.ws.OrderBookSide orderbookSide = (io.github.ccxt.ws.OrderBookSide) (orderbook == null || side == null || !orderbook.containsKey(side) ? null : orderbook.get(side));
         orderbookSide.storeArray(bidAsk);
-    }
-
-    public void handleBookDeltas(Object orderbook, Object deltas)
-    {
-        for (var i = 0; i < (switch ((Object)(deltas)) { case null -> 0; case List<?> j39v1 -> j39v1.size(); case String j39v2 -> j39v2.length(); case Object j39v3 -> j39v3.getClass().isArray() ? java.lang.reflect.Array.getLength(j39v3) : 0; }); i++)
-        {
-            this.handleBookDelta(orderbook, Helpers.GetValue(deltas, i));
-        }
     }
 
     /**
@@ -657,46 +657,50 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchTrades", "generation", 2L);
-            Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
-            Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
-            Boolean isGenerationTwo = ((generation != null && generation == 2));
-            Object url = ((Boolean.TRUE.equals(isGenerationTwo))) ? Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "publicGen2") : Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "public");
-            Map<String, Object> market = this.market(symbol);
-            String symbolValue = (String) market.get("symbol");
-            String messageHash = ("trade:" + symbolValue);
-            Object request = new HashMap<String, Object>() {{
-                put( "type", "transaction" );
-                put( "symbols", new ArrayList<Object>(Arrays.asList(((market.get("base") + "_") + market.get("quote")))) );
-            }};
-            if (Boolean.TRUE.equals(isGenerationTwo))
-            {
-                Object marketIdRequest = this.getGen2MarketId((Map<String, Object>) (market));
-                request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "ticket", Bithumb.this.uuid() );
-    }}, this.extend(new HashMap<String, Object>() {{
-        put( "type", "trade" );
-        put( "codes", new ArrayList<Object>(Arrays.asList(marketIdRequest)) );
-    }}, paramsGeneration)));
-            } else
-            {
-                request = this.extend(request, paramsGeneration);
-            }
-            List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
-            }
-            return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> generationparamsGenerationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchTrades", "generation", 2L);
+        Long generation = (Long) ((List<Object>) generationparamsGenerationVariable).get(0);
+        Map<String, Object> paramsGeneration = (Map<String, Object>) ((List<Object>) generationparamsGenerationVariable).get(1);
+        Boolean isGenerationTwo = ((generation != null && generation == 2));
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = ((Boolean.TRUE.equals(isGenerationTwo))) ? this.safeString(wsUrls, "publicGen2", "") : this.safeString(wsUrls, "public", "");
+        Map<String, Object> market = this.market(symbol);
+        String symbolValue = this.safeString(market, "symbol", "");
+        String messageHash = ("trade:" + symbolValue);
+        Object request = new HashMap<String, Object>() {{
+            put( "type", "transaction" );
+            put( "symbols", new ArrayList<Object>(Arrays.asList(((Bithumb.this.safeString(market, "base", "") + "_") + Bithumb.this.safeString(market, "quote", "")))) );
+        }};
+        if (Boolean.TRUE.equals(isGenerationTwo))
+        {
+            String marketIdRequest = this.getGen2MarketId(market);
+            request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "ticket", Bithumb.this.uuid() );
+}}, this.extend(new HashMap<String, Object>() {{
+    put( "type", "trade" );
+    put( "codes", new ArrayList<Object>(Arrays.asList(marketIdRequest)) );
+}}, paramsGeneration)));
+        } else
+        {
+            request = this.extend(request, paramsGeneration);
+        }
+        List<Object> trades = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbolValue, limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
 
     }
 
@@ -741,15 +745,11 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //         "stream_type": "REALTIME"
         //     }
         //
-        Map<String, Object> content = (Map<String, Object>) this.safeDict(message, "content", (Object) null);
-        List<Object> rawTrades = (List<Object>) this.safeList(content, "list", (Object) null);
-        if (java.util.Objects.equals(rawTrades, null))
+        Map<String, Object> content = this.safeDict(message, "content", null);
+        List<Object> rawTrades = this.safeList(content, "list", new ArrayList<Object>(Arrays.asList(message)));
+        for (var i = 0; i < rawTrades.size(); i++)
         {
-            rawTrades = new ArrayList<Object>(Arrays.asList(message));
-        }
-        for (var i = 0; i < ((List<?>)rawTrades).size(); i++)
-        {
-            Object rawTrade = (rawTrades == null || i < 0 || i >= rawTrades.size() ? null : rawTrades.get(i));
+            Map<String, Object> rawTrade = (Map<String, Object>) (rawTrades == null || i < 0 || i >= rawTrades.size() ? null : rawTrades.get(i));
             String marketId = this.safeString2(rawTrade, "symbol", "code");
             if (java.util.Objects.equals(marketId, null))
             {
@@ -760,18 +760,18 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
             String fallbackSymbol = null;
             if (Boolean.TRUE.equals(isGenerationTwo))
             {
-                fallbackSymbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", (String) null);
+                fallbackSymbol = this.safeSymbol(marketId, null, "-", null);
             } else
             {
-                fallbackSymbol = this.safeSymbol(marketId, (Map<String, Object>) null, "_", (String) null);
+                fallbackSymbol = this.safeSymbol(marketId, null, "_", null);
             }
-            Map<String, Object> parsed = this.parseWsTrade((Map<String, Object>) (rawTrade), (Map<String, Object>) null);
+            Map<String, Object> parsed = this.parseWsTrade(rawTrade, null);
             String symbol = this.safeString(parsed, "symbol", fallbackSymbol);
             if (!(((Map<?, ?>)this.trades).containsKey(symbol)))
             {
                 Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
                 var stored = new ArrayCache(((Number)limit).intValue());
-                Helpers.addElementToObject(this.trades, symbol, stored);
+                this.trades.put(symbol, stored);
             }
             io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (symbol == null || this.trades == null ? null : ((Map<?, ?>)this.trades).get(symbol));
             trades.append(parsed);
@@ -818,40 +818,40 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         if (!java.util.Objects.equals(marketCode, null))
         {
             Long tradeTimestamp = this.safeInteger(trade, "trade_timestamp");
-            HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
-            mapLiteral3.put("market", marketCode);
-            mapLiteral3.put("timestamp", tradeTimestamp);
-            Map<String, Object> normalized = this.extend(trade, mapLiteral3);
+            HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+            mapLiteral4.put("market", marketCode);
+            mapLiteral4.put("timestamp", tradeTimestamp);
+            Map<String, Object> normalized = this.extend(trade, mapLiteral4);
             return this.parseTrade(normalized, market);
         }
         String marketId = this.safeString(trade, "symbol");
         String datetime = this.safeString(trade, "contDtm");
         // that date is not UTC iso8601, but exchange's local time, -9hr difference
-        Object timestamp = null;
+        Long timestamp = null;
         Long kstTimestamp = this.parse8601(datetime);
         if (!java.util.Objects.equals(kstTimestamp, null))
         {
             timestamp = (kstTimestamp - 32400000L);
         }
         String sideId = this.safeString(trade, "buySellGb");
-        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
-        mapLiteral4.put("id", null);
-        mapLiteral4.put("info", trade);
-        mapLiteral4.put("timestamp", timestamp);
-        mapLiteral4.put("datetime", this.iso8601(timestamp));
-        mapLiteral4.put("symbol", this.safeSymbol(marketId, market, "_", (String) null));
-        mapLiteral4.put("order", null);
-        mapLiteral4.put("type", null);
-        mapLiteral4.put("side", (((java.util.Objects.equals(sideId, "1")))) ? "buy" : "sell");
-        mapLiteral4.put("takerOrMaker", null);
-        mapLiteral4.put("price", this.safeString(trade, "contPrice"));
-        mapLiteral4.put("amount", this.safeString(trade, "contQty"));
-        mapLiteral4.put("cost", this.safeString(trade, "contAmt"));
-        mapLiteral4.put("fee", null);
-        return this.safeTrade(mapLiteral4, market);
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("id", null);
+        mapLiteral5.put("info", trade);
+        mapLiteral5.put("timestamp", timestamp);
+        mapLiteral5.put("datetime", this.iso8601(timestamp));
+        mapLiteral5.put("symbol", this.safeSymbol(marketId, market, "_", null));
+        mapLiteral5.put("order", null);
+        mapLiteral5.put("type", null);
+        mapLiteral5.put("side", (((java.util.Objects.equals(sideId, "1")))) ? "buy" : "sell");
+        mapLiteral5.put("takerOrMaker", null);
+        mapLiteral5.put("price", this.safeString(trade, "contPrice"));
+        mapLiteral5.put("amount", this.safeString(trade, "contQty"));
+        mapLiteral5.put("cost", this.safeString(trade, "contAmt"));
+        mapLiteral5.put("fee", null);
+        return this.safeTrade(mapLiteral5, market);
     }
 
-    public Boolean handleErrorMessage(Client client, Object message)
+    public Boolean handleErrorMessage(Client client, Map<String, Object> message)
     {
         //
         //    {
@@ -859,7 +859,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //        "resmsg" : "Invalid Filter Syntax"
         //    }
         //
-        Map<String, Object> error = (Map<String, Object>) this.safeDict(message, "error", (Object) null);
+        Map<String, Object> error = this.safeDict(message, "error", null);
         if (!java.util.Objects.equals(error, null))
         {
             String errorName = this.safeString(error, "name", "Error");
@@ -875,7 +875,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
             client.reject(new ExchangeError((((this.id + " websocket error ") + errorName) + addedMessage)));
             return false;
         }
-        if (!(((Map<?, ?>)message).containsKey("status")))
+        if (!(message.containsKey("status")))
         {
             return true;
         }
@@ -910,27 +910,32 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      */
     public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchBalanceCore(Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Long generation = (Long) ((List<Object>)this.handleOptionIntegerAndParams(parameters, "watchBalance", "generation", 2L)).get(0);
-            if ((generation == null || generation != 2))
-            {
-                throw new BadRequest((this.id + " watchBalance() is only supported for the generation 2 API")) ;
-            }
-            (this.authenticate(new HashMap<String, Object>() {{}})).join();
-            String url = (String) Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "privateGen2");
-            String messageHash = "myAsset";
-            List<Object> request = (List<Object>) this.buildGen2SubscriptionRequest(messageHash, new HashMap<String, Object>() {{
-                put( "type", messageHash );
-            }});
-            Object balance = (this.watch(url, messageHash, request, messageHash, null)).join();
-            return balance;
-        }).thenApply(Balances::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> generationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchBalance", "generation", 2L);
+        Long generation = (Long) ((List<Object>) generationVariable).get(0);
+        if ((generation == null || generation != 2))
+        {
+            throw new BadRequest((this.id + " watchBalance() is only supported for the generation 2 API")) ;
+        }
+        (this.authenticate(new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = this.safeString(wsUrls, "privateGen2", "");
+        String messageHash = "myAsset";
+        List<Object> request = this.buildGen2SubscriptionRequest(messageHash, new HashMap<String, Object>() {{
+            put( "type", messageHash );
+        }});
+        Map<String, Object> balance = (this.<Map<String, Object>>watch(url, messageHash, request, messageHash, null)).join();
+        return balance;
 
     }
 
@@ -952,28 +957,28 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //    }
         //
         String messageHash = "myAsset";
-        List<Object> assets = (List<Object>) this.safeList(message, "assets", new ArrayList<Object>(Arrays.asList()));
+        List<Object> assets = this.safeList(message, "assets", new ArrayList<Object>(Arrays.asList()));
         if (java.util.Objects.equals(this.balance, null))
         {
             this.balance = new HashMap<String, Object>() {{}};
         }
-        for (var i = 0; i < ((List<?>)assets).size(); i++)
+        for (var i = 0; i < assets.size(); i++)
         {
-            Map<String, Object> asset = (Map<String, Object>) this.safeDict(assets, i, (Object) null);
+            Map<String, Object> asset = this.safeDict(assets, i, null);
             String currencyId = this.safeString(asset, "currency");
-            String code = this.safeCurrencyCode((String) (currencyId), (Map<String, Object>) null);
+            String code = this.safeCurrencyCode(currencyId, null);
             Map<String, Object> account = this.account();
             account.put("free", this.safeString(asset, "balance"));
             account.put("used", this.safeString(asset, "locked"));
             if (!java.util.Objects.equals(code, null))
             {
-                Helpers.addElementToObject(this.balance, code, account);
+                this.balance.put(code, account);
             }
         }
-        Helpers.addElementToObject(this.balance, "info", message);
+        this.balance.put("info", message);
         Long timestamp = this.safeInteger(message, "timestamp");
-        Helpers.addElementToObject(this.balance, "timestamp", timestamp);
-        Helpers.addElementToObject(this.balance, "datetime", this.iso8601(timestamp));
+        this.balance.put("timestamp", timestamp);
+        this.balance.put("datetime", this.iso8601(timestamp));
         this.balance = this.safeBalance(this.balance);
         client.resolve(this.balance, messageHash);
     }
@@ -990,52 +995,56 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      * @param {object} subscription the subscription entry for that type
      * @returns {object[]} the SUBSCRIBE frame to send
      */
-    public Object buildGen2SubscriptionRequest(Object subscriptionType, Map<String, Object> subscription)
+    public List<Object> buildGen2SubscriptionRequest(String subscriptionType, Map<String, Object> subscription)
     {
-        Map<String, Object> wsOptions = (Map<String, Object>) this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
-        Map<String, Object> subscriptions = (Map<String, Object>) this.safeDict(wsOptions, "gen2Subscriptions", new HashMap<String, Object>() {{}});
-        subscriptions.put((String)subscriptionType, subscription);
+        Map<String, Object> wsOptions = this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
+        Map<String, Object> subscriptions = this.safeDict(wsOptions, "gen2Subscriptions", new HashMap<String, Object>() {{}});
+        subscriptions.put(subscriptionType, subscription);
         wsOptions.put("gen2Subscriptions", subscriptions);
-        Helpers.addElementToObject(this.options, "ws", wsOptions);
+        this.options.put("ws", wsOptions);
         List<Object> request = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "ticket", "ccxt" );
 }}));
         List<String> keys = new ArrayList<String>(subscriptions.keySet());
-        for (var i = 0; i < ((List<?>)keys).size(); i++)
+        for (var i = 0; i < keys.size(); i++)
         {
-            ((List<Object>)request).add(Helpers.GetValue(subscriptions, (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i))));
+            request.add((subscriptions == null || (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i)) == null ? null : subscriptions.get((keys == null || i < 0 || i >= keys.size() ? null : keys.get(i)))));
         }
         return request;
     }
 
     public CompletableFuture<Object> authenticate(Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.authenticateCore(parameters));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object authenticateCore(Map<String, Object> parameters)
+    {
 
-            this.checkRequiredCredentials(true);
-            Map<String, Object> wsOptions = (Map<String, Object>) this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
-            String authenticated = this.safeString(wsOptions, "token");
-            if (java.util.Objects.equals(authenticated, null))
-            {
-                Map<String, Object> payload = new HashMap<String, Object>() {{
-                    put( "access_key", Bithumb.this.apiKey );
-                    put( "nonce", Bithumb.this.uuid() );
-                    put( "timestamp", Bithumb.this.milliseconds() );
-                }};
-                String jwtToken = jwt(payload, this.encode(this.secret), sha256());
-                wsOptions.put("token", jwtToken);
-                wsOptions.put("options", new HashMap<String, Object>() {{
-        put( "headers", new HashMap<String, Object>() {{
-            put( "authorization", ("Bearer " + jwtToken) );
-        }} );
-    }});
-                Helpers.addElementToObject(this.options, "ws", wsOptions);
-            }
-            String url = (String) Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "privateGen2");
-            Client client = this.client(url);
-            return client;
-        });
+        this.checkRequiredCredentials(true);
+        Map<String, Object> wsOptions = this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
+        String authenticated = this.safeString(wsOptions, "token");
+        if (java.util.Objects.equals(authenticated, null))
+        {
+            Map<String, Object> payload = new HashMap<String, Object>() {{
+                put( "access_key", Bithumb.this.apiKey );
+                put( "nonce", Bithumb.this.uuid() );
+                put( "timestamp", Bithumb.this.milliseconds() );
+            }};
+            String jwtToken = jwt(payload, this.encode(this.secret), sha256());
+            wsOptions.put("token", jwtToken);
+            wsOptions.put("options", new HashMap<String, Object>() {{
+    put( "headers", new HashMap<String, Object>() {{
+        put( "authorization", ("Bearer " + jwtToken) );
+    }} );
+}});
+            this.options.put("ws", wsOptions);
+        }
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = this.safeString(wsUrls, "privateGen2", "");
+        Client client = this.client(url);
+        return client;
 
     }
 
@@ -1054,41 +1063,46 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            Long generation = (Long) ((List<Object>)this.handleOptionIntegerAndParams(parameters, "watchOrders", "generation", 2L)).get(0);
-            if ((generation == null || generation != 2))
-            {
-                throw new BadRequest((this.id + " watchOrders() is only supported for the generation 2 API")) ;
-            }
-            (this.authenticate(new HashMap<String, Object>() {{}})).join();
-            String url = (String) Helpers.GetValue(((Map<String, Object>)this.urls.get("api")).get("ws"), "privateGen2");
-            String messageHash = "myOrder";
-            List<Object> codes = (List<Object>) this.safeList(parameters, "codes", new ArrayList<Object>(Arrays.asList()));
-            HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
-            mapLiteral5.put("type", messageHash);
-            mapLiteral5.put("codes", codes);
-            List<Object> request = (List<Object>) this.buildGen2SubscriptionRequest(messageHash, mapLiteral5);
-            String symbolResolved = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                Map<String, Object> market = this.market(symbol);
-                symbolResolved = this.safeString(market, "symbol");
-                messageHash = ((messageHash + ":") + symbolResolved);
-            }
-            List<Object> orders = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
-            }
-            return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> generationVariable = (List<Object>) this.handleOptionIntegerAndParams(parameters, "watchOrders", "generation", 2L);
+        Long generation = (Long) ((List<Object>) generationVariable).get(0);
+        if ((generation == null || generation != 2))
+        {
+            throw new BadRequest((this.id + " watchOrders() is only supported for the generation 2 API")) ;
+        }
+        (this.authenticate(new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> urlsApi = this.safeDict(this.urls, "api", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsUrls = this.safeDict(urlsApi, "ws", new HashMap<String, Object>() {{}});
+        String url = this.safeString(wsUrls, "privateGen2", "");
+        String messageHash = "myOrder";
+        List<Object> codes = this.safeList(parameters, "codes", new ArrayList<Object>(Arrays.asList()));
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("type", messageHash);
+        mapLiteral6.put("codes", codes);
+        List<Object> request = this.buildGen2SubscriptionRequest(messageHash, mapLiteral6);
+        String symbolResolved = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            Map<String, Object> market = this.market(symbol);
+            symbolResolved = this.safeString(market, "symbol");
+            messageHash = ((messageHash + ":") + this.safeString(market, "symbol", ""));
+        }
+        List<Object> orders = (this.<List<Object>>watch(url, messageHash, request, messageHash, null)).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
 
     }
 
@@ -1119,8 +1133,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //    }
         //
         String messageHash = "myOrder";
-        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder((Map<String, Object>) (message), (Map<String, Object>) null);
-        String symbol = this.safeString(parsed, "symbol");
+        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder(message, null);
         // const orderId = this.safeString (parsed, 'id');
         if (java.util.Objects.equals(this.orders, null))
         {
@@ -1130,8 +1143,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         io.github.ccxt.ws.ArrayCache cachedOrders = (io.github.ccxt.ws.ArrayCache) this.orders;
         cachedOrders.append(parsed);
         client.resolve(cachedOrders, messageHash);
-        String symbolSpecificMessageHash = ((messageHash + ":") + symbol);
-        client.resolve(cachedOrders, symbolSpecificMessageHash);
+        client.resolve(cachedOrders, ((messageHash + ":") + this.safeString(parsed, "symbol", "")));
     }
 
     public Order parseWsOrder(Map<String, Object> order, Map<String, Object> market)
@@ -1161,7 +1173,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         //    }
         //
         String marketId = this.safeString(order, "code");
-        String symbol = this.safeSymbol(marketId, market, "-", (String) null);
+        String symbol = this.safeSymbol(marketId, market, "-", null);
         Long timestamp = this.safeInteger(order, "order_timestamp");
         String sideId = this.safeString(order, "ask_bid");
         String side = this.safeStringLower(order, "side");
@@ -1205,7 +1217,7 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         Map<String, Object> fee = null;
         if (!java.util.Objects.equals(feeCost, null))
         {
-            Map<String, Object> marketForFee = this.safeMarket(marketId, market, (String) null, (String) null);
+            Map<String, Object> marketForFee = this.safeMarket(marketId, market, null, null);
             String feeCurrency = this.safeString(marketForFee, "quote");
             {
                 HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
@@ -1214,61 +1226,58 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
                 fee = hx4NewMap0;
             }
         }
-        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-        mapLiteral6.put("info", order);
-        mapLiteral6.put("id", this.safeString2(order, "uuid", "order_id"));
-        mapLiteral6.put("clientOrderId", null);
-        mapLiteral6.put("timestamp", timestamp);
-        mapLiteral6.put("datetime", this.iso8601(timestamp));
-        mapLiteral6.put("lastTradeTimestamp", this.safeInteger(order, "trade_timestamp"));
-        mapLiteral6.put("symbol", symbol);
-        mapLiteral6.put("type", type);
-        mapLiteral6.put("timeInForce", null);
-        mapLiteral6.put("postOnly", null);
-        mapLiteral6.put("side", side);
-        mapLiteral6.put("price", price);
-        mapLiteral6.put("stopPrice", null);
-        mapLiteral6.put("triggerPrice", null);
-        mapLiteral6.put("amount", amount);
-        mapLiteral6.put("cost", cost);
-        mapLiteral6.put("average", null);
-        mapLiteral6.put("filled", filled);
-        mapLiteral6.put("remaining", remaining);
-        mapLiteral6.put("status", status);
-        mapLiteral6.put("fee", fee);
-        mapLiteral6.put("trades", null);
-        return this.safeOrder(mapLiteral6, market);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("info", order);
+        mapLiteral7.put("id", this.safeString2(order, "uuid", "order_id"));
+        mapLiteral7.put("clientOrderId", null);
+        mapLiteral7.put("timestamp", timestamp);
+        mapLiteral7.put("datetime", this.iso8601(timestamp));
+        mapLiteral7.put("lastTradeTimestamp", this.safeInteger(order, "trade_timestamp"));
+        mapLiteral7.put("symbol", symbol);
+        mapLiteral7.put("type", type);
+        mapLiteral7.put("timeInForce", null);
+        mapLiteral7.put("postOnly", null);
+        mapLiteral7.put("side", side);
+        mapLiteral7.put("price", price);
+        mapLiteral7.put("stopPrice", null);
+        mapLiteral7.put("triggerPrice", null);
+        mapLiteral7.put("amount", amount);
+        mapLiteral7.put("cost", cost);
+        mapLiteral7.put("average", null);
+        mapLiteral7.put("filled", filled);
+        mapLiteral7.put("remaining", remaining);
+        mapLiteral7.put("status", status);
+        mapLiteral7.put("fee", fee);
+        mapLiteral7.put("trades", null);
+        return this.safeOrder(mapLiteral7, market);
     }
 
-    public void handleMessage(Client client, Object message)
+    public void handleTextMessage(Client client, String message)
     {
-        if ((message instanceof String))
+        String content = message.toLowerCase();
+        if (java.util.Objects.equals(content, "pong"))
         {
-            String content = ((String)message).toLowerCase();
-            if (java.util.Objects.equals(content, "pong"))
-            {
-                this.handlePong(client, message);
-                return;
-            }
-            if (java.util.Objects.equals(content, "ping"))
-            {
-                this.handlePing(client, message);
-                return;
-            }
-            return;
+            this.handlePong(client, message);
+        } else if (java.util.Objects.equals(content, "ping"))
+        {
+            this.handlePing(client, message);
         }
+    }
+
+    public void handleMessage(Client client, Map<String, Object> message)
+    {
         String status = this.safeString(message, "status");
         if (java.util.Objects.equals(status, "UP"))
         {
             this.handlePong(client, message);
             return;
         }
-        if (((switch ((Object)(message)) { case List<?> j39v9 -> j39v9.contains("pong"); case Map<?, ?> j39v8 -> j39v8.containsKey("pong"); case null, default -> false; })) || ((switch ((Object)(message)) { case List<?> j39v7 -> j39v7.contains("PINGPONG"); case Map<?, ?> j39v6 -> j39v6.containsKey("PINGPONG"); case null, default -> false; })))
+        if ((message.containsKey("pong")) || (message.containsKey("PINGPONG")))
         {
             this.handlePong(client, message);
             return;
         }
-        if ((switch ((Object)(message)) { case List<?> j39v5 -> j39v5.contains("ping"); case Map<?, ?> j39v4 -> j39v4.containsKey("ping"); case null, default -> false; }))
+        if (message.containsKey("ping"))
         {
             this.handlePing(client, message);
             return;
@@ -1280,19 +1289,37 @@ public class Bithumb extends io.github.ccxt.exchanges.Bithumb
         String topic = this.safeString(message, "type");
         if (!java.util.Objects.equals(topic, null))
         {
-            Map<String, Object> methods = new HashMap<String, Object>() {{
-                put( "ticker", "handleTicker");
-                put( "orderbookdepth", "handleOrderBook");
-                put( "orderbook", "handleOrderBook");
-                put( "transaction", "handleTrades");
-                put( "trade", "handleTrades");
-                put( "myAsset", "handleBalance");
-                put( "myOrder", "handleOrders");
+            Map<String, String> methods = new HashMap<String, String>() {{
+                put("ticker", "handleTicker");
+                put("orderbookdepth", "handleOrderBook");
+                put("orderbook", "handleOrderBook");
+                put("transaction", "handleTrades");
+                put("trade", "handleTrades");
+                put("myAsset", "handleBalance");
+                put("myOrder", "handleOrders");
             }};
-            Object method = this.safeValue(methods, topic);
+            String method = methods.get(topic);
             if (!java.util.Objects.equals(method, null))
             {
-                Helpers.callDynamically(this, method, new Object[] {client, message});
+                switch (method) {
+                    case "handleTicker":
+                        this.handleTicker(client, message);
+                        break;
+                    case "handleOrderBook":
+                        this.handleOrderBook(client, message);
+                        break;
+                    case "handleTrades":
+                        this.handleTrades(client, message);
+                        break;
+                    case "handleBalance":
+                        this.handleBalance(client, message);
+                        break;
+                    case "handleOrders":
+                        this.handleOrders(client, message);
+                        break;
+                    default:
+                        throw new RuntimeException("Method not found: " + method);
+                }
             }
         }
     }

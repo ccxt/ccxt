@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -33,7 +32,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "has", new HashMap<String, Object>() {{
@@ -61,58 +60,66 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
 
     public CompletableFuture<Object> watchPublicMultiple(Object symbols, String channel, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(symbols, channel, parameters));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchPublicMultipleCore(Object symbols, String channel, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.symbols;
+        List<String> requestedSymbols = this.marketSymbols(symbols, null, true, false, false);
+        if (!java.util.Objects.equals(requestedSymbols, null))
+        {
+            symbolsNormalized = requestedSymbols;
+        }
+        List<String> marketIds = this.marketIds(symbolsNormalized);
+        String url = (String) this.implodeParams(this.safeString(this.urls.get("api"), "ws"), new HashMap<String, Object>() {{
+            put( "hostname", Upbit.this.hostname );
+        }});
+        Client client = this.client(url);
+        String subscriptionsKey = "upbitPublicSubscriptions";
+        if (!(client.subscriptions.containsKey(subscriptionsKey)))
+        {
+            client.subscriptions.put(subscriptionsKey, this.createSafeDictionary(true));
+        }
+        Map<String, Object> subscriptions = this.safeDict(client.subscriptions, subscriptionsKey, new HashMap<String, Object>() {{}});
+        List<String> messageHashes = new ArrayList<String>(Arrays.asList());
+        for (var i = 0; i < symbolsNormalized.size(); i++)
+        {
+            String marketId = this.safeString(marketIds, i, "");
+            String symbol = this.safeString(symbolsNormalized, i, "");
+            String messageHash = ((channel + ":") + symbol);
+            messageHashes.add(messageHash);
+            if (!(subscriptions.containsKey(messageHash)))
             {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                mapLiteral1.put("type", channel);
+                mapLiteral1.put("codes", new ArrayList<Object>(Arrays.asList(marketId)));
+                subscriptions.put(messageHash, mapLiteral1);
             }
-            Object symbolsRequested = symbols;
-            if (java.util.Objects.equals(symbols, null))
-            {
-                symbolsRequested = this.symbols;
-            }
-            List<String> symbolsMarket = this.marketSymbols(symbolsRequested, (Object) null, true, false, false);
-            List<String> symbolsNormalized = (((java.util.Objects.equals(symbolsMarket, null)))) ? new ArrayList<String>(Arrays.asList()) : symbolsMarket;
-            List<String> marketIds = this.marketIds(symbolsNormalized);
-            String url = (String) this.implodeParams(((Map<String, Object>)this.urls.get("api")).get("ws"), new HashMap<String, Object>() {{
-                put( "hostname", Upbit.this.hostname );
-            }});
-            Client client = this.client(url);
-            String subscriptionsKey = "upbitPublicSubscriptions";
-            if (!(((Map<?, ?>)client.subscriptions).containsKey(subscriptionsKey)))
-            {
-                ((Map)client.subscriptions).put(subscriptionsKey, this.createSafeDictionary(true));
-            }
-            Object subscriptions = Helpers.GetValue(client.subscriptions, subscriptionsKey);
-            List<Object> messageHashes = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)symbolsNormalized).size(); i++)
-            {
-                String marketId = (marketIds == null || i < 0 || i >= marketIds.size() ? null : marketIds.get(i));
-                String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
-                String messageHash = ((channel + ":") + symbol);
-                ((List<Object>)messageHashes).add(messageHash);
-                if (!((switch ((Object)(subscriptions)) { case List<?> j39v3 -> ((Object)(messageHash)) != null && j39v3.contains(messageHash); case Map<?, ?> j39v2 -> ((Object)(messageHash)) instanceof String && j39v2.containsKey(messageHash); case null, default -> false; })))
-                {
-                    HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-                    mapLiteral1.put("type", channel);
-                    mapLiteral1.put("codes", new ArrayList<Object>(Arrays.asList(marketId)));
-                    Helpers.addElementToObject(subscriptions, messageHash, mapLiteral1);
-                }
-            }
-            List<Object> finalMessage = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "ticket", Upbit.this.uuid() );
-    }}));
-            List<Object> channelKeys = ((List<Object>) switch ((Object)(subscriptions)) { case Map<?, ?> j39v1 -> { synchronized (j39v1) { yield new ArrayList<Object>(j39v1.keySet()); } } case null, default -> new ArrayList<Object>(); });
-            for (var i = 0; i < ((List<?>)channelKeys).size(); i++)
-            {
-                Object key = (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i));
-                ((List<Object>)finalMessage).add(Helpers.GetValue(subscriptions, key));
-            }
-            return (this.watchMultiple((String) (url), messageHashes, finalMessage, messageHashes, null)).join();
-        });
+        }
+        List<Object> finalMessage = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "ticket", Upbit.this.uuid() );
+}}));
+        Map<String, Object> channelsByHash = this.extend(new HashMap<String, Object>() {{}}, subscriptions);
+        List<String> channelKeys = new ArrayList<String>(channelsByHash.keySet());
+        for (var i = 0; i < channelKeys.size(); i++)
+        {
+            String key = (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i));
+            finalMessage.add((subscriptions == null || key == null ? null : subscriptions.get(key)));
+        }
+        return (this.watchMultiple(url, messageHashes, finalMessage, messageHashes, null)).join();
 
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> CompletableFuture<T> watchPublicMultipleTyped(Object symbols, String channel, Map<String, Object> parameters)
+    {
+        return this.watchPublicMultiple(symbols, channel, parameters).thenApply(typedRes -> (T) typedRes);
     }
 
     /**
@@ -126,11 +133,13 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<Ticker> watchTicker(String symbol, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTickerCore(String symbol, Map<String, Object> parameters)
+    {
 
-            return (this.watchPublicMultiple(new ArrayList<Object>(Arrays.asList(symbol)), "ticker", new HashMap<String, Object>() {{}})).join();
-        }).thenApply(Ticker::new);
+        return (this.watchPublicMultiple(new ArrayList<Object>(Arrays.asList(symbol)), "ticker", new HashMap<String, Object>() {{}})).join();
 
     }
 
@@ -145,22 +154,25 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<Tickers> watchTickers(List<String> symbols, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTickersCore(List<String> symbols, Map<String, Object> parameters)
+    {
 
-            Object newTickers = (this.watchPublicMultiple(symbols, "ticker", new HashMap<String, Object>() {{}})).join();
-            if (this.newUpdates)
+        Map<String, Object> newTickers = (this.<Map<String, Object>>watchPublicMultipleTyped(symbols, "ticker", new HashMap<String, Object>() {{}})).join();
+        if (this.newUpdates)
+        {
+            Map<String, Object> tickers = new HashMap<String, Object>() {{}};
+            String newTickersSymbol = this.safeString(newTickers, "symbol");
+            if (!java.util.Objects.equals(newTickersSymbol, null))
             {
-                Map<String, Object> tickers = new HashMap<String, Object>() {{}};
-                String newTickersSymbol = this.safeString(newTickers, "symbol");
-                if (!java.util.Objects.equals(newTickersSymbol, null))
-                {
-                    tickers.put(newTickersSymbol, newTickers);
-                }
-                return tickers;
+                tickers.put(newTickersSymbol, newTickers);
             }
-            return this.filterByArray(this.tickers, "symbol", symbols, true);
-        }).thenApply(Tickers::new);
+            return tickers;
+        }
+        List<String> tickerSymbols = this.marketSymbols(symbols, null, true, false, false);
+        return this.filterByArray(this.tickers, "symbol", tickerSymbols, true);
 
     }
 
@@ -177,11 +189,13 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<List<Trade>> watchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            return (this.watchTradesForSymbols(new ArrayList<Object>(Arrays.asList(symbol)), since, limit, parameters)).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        return (this.watchTradesForSymbols(new ArrayList<String>(Arrays.asList(symbol)), since, limit, parameters)).join();
 
     }
 
@@ -196,21 +210,23 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> watchTradesForSymbols(Object symbols, Long since, Long limit, Map<String, Object> parameters)
+    public CompletableFuture<List<Trade>> watchTradesForSymbols(List<String> symbols, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchTradesForSymbolsCore(symbols, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object watchTradesForSymbolsCore(List<String> symbols, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            List<Object> trades = (List<Object>) (this.watchPublicMultiple(symbols, "trade", new HashMap<String, Object>() {{}})).join();
-            Map<String, Object> first = (Map<String, Object>) this.safeDict(trades, 0, (Object) null);
-            String tradeSymbol = this.safeString(first, "symbol");
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
-            }
-            return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        List<Object> trades = (List<Object>) (this.watchPublicMultiple(symbols, "trade", new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> first = this.safeDict(trades, 0, null);
+        String tradeSymbol = this.safeString(first, "symbol");
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, tradeSymbol, limit);
+        }
+        return this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
 
     }
 
@@ -226,12 +242,14 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<OrderBook> watchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
+    {
 
-            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublicMultiple(new ArrayList<Object>(Arrays.asList(symbol)), "orderbook", new HashMap<String, Object>() {{}})).join();
-            return orderbook.limit();
-        }).thenApply(OrderBook::new);
+        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublicMultiple(new ArrayList<Object>(Arrays.asList(symbol)), "orderbook", new HashMap<String, Object>() {{}})).join();
+        return orderbook.limit();
 
     }
 
@@ -250,16 +268,18 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<List<OHLCV>> watchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1s"), "1s"))
-            {
-                throw new NotSupported((((this.id + " watchOHLCV does not support") + java.util.Objects.requireNonNullElse(timeframe, "1s")) + " candle.")) ;
-            }
-            String timeFrameOHLCV = ("candle." + java.util.Objects.requireNonNullElse(timeframe, "1s"));
-            return (this.watchPublicMultiple(new ArrayList<Object>(Arrays.asList(symbol)), timeFrameOHLCV, new HashMap<String, Object>() {{}})).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(timeframe, "1s"), "1s"))
+        {
+            throw new NotSupported((((this.id + " watchOHLCV does not support") + java.util.Objects.requireNonNullElse(timeframe, "1s")) + " candle.")) ;
+        }
+        String timeFrameOHLCV = ("candle." + java.util.Objects.requireNonNullElse(timeframe, "1s"));
+        return (this.watchPublicMultiple(new ArrayList<Object>(Arrays.asList(symbol)), timeFrameOHLCV, new HashMap<String, Object>() {{}})).join();
 
     }
 
@@ -301,14 +321,14 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         //   "acc_trade_price_24h": 2.5955306323568927,
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
-        Map<String, Object> ticker = (Map<String, Object>) this.parseTicker(message, (Map<String, Object>) null);
-        String symbol = (String) ticker.get("symbol");
+        Map<String, Object> ticker = (Map<String, Object>) this.parseTicker(message, null);
+        String symbol = this.safeString(ticker, "symbol");
         if (!java.util.Objects.equals(symbol, null))
         {
-            Helpers.addElementToObject(this.tickers, symbol, ticker);
+            this.tickers.put(symbol, ticker);
+            String messageHash = ("ticker:" + symbol);
+            client.resolve(ticker, messageHash);
         }
-        String messageHash = ("ticker:" + symbol);
-        client.resolve(ticker, messageHash);
     }
 
     public void handleOrderBook(Client client, Map<String, Object> message)
@@ -333,40 +353,40 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         //        "bid_size": 5 }, ... ],
         //   "stream_type": "SNAPSHOT" }
         String marketId = this.safeString(message, "code");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, "-", (String) null);
+        String symbol = this.safeSymbol(marketId, null, "-", null);
         String type = this.safeString(message, "stream_type");
-        Map<String, Object> options = (Map<String, Object>) this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>() {{}});
+        Map<String, Object> options = this.safeDict(this.options, "watchOrderBook", new HashMap<String, Object>() {{}});
         Long limit = this.safeInteger(options, "limit", 15);
-        if ((java.util.Objects.equals(type, "SNAPSHOT")) && !(((Map<?, ?>)this.orderbooks).containsKey(symbol)))
+        if ((java.util.Objects.equals(type, "SNAPSHOT")) && !(this.orderbooks.containsKey(symbol)))
         {
-            Helpers.addElementToObject(this.orderbooks, symbol, this.orderBook(new HashMap<String, Object>() {{}}, limit));
+            this.orderbooks.put(symbol, this.orderBook(new HashMap<String, Object>() {{}}, limit));
         }
         io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(symbol);
         // upbit always returns a snapshot of 15 topmost entries
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
         // and reinitialize it again with new bidasks
-        List<Object> data = (List<Object>) this.safeList(message, "orderbook_units", new ArrayList<Object>(Arrays.asList()));
+        List<Object> data = this.safeList(message, "orderbook_units", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(message, "timestamp");
         List<Object> bidsSnapshot = new ArrayList<Object>(Arrays.asList());
         List<Object> asksSnapshot = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)data).size(); i++)
+        for (var i = 0; i < data.size(); i++)
         {
-            Map<String, Object> entry = (Map<String, Object>) this.safeDict(data, i, (Object) null);
-            Double bidPrice = this.safeNumber(entry, "bid_price", (Object) null);
-            Double bidSize = this.safeNumber(entry, "bid_size", (Object) null);
-            Double askPrice = this.safeNumber(entry, "ask_price", (Object) null);
-            Double askSize = this.safeNumber(entry, "ask_size", (Object) null);
+            Map<String, Object> entry = this.safeDict(data, i, null);
+            Double bidPrice = this.safeNumber(entry, "bid_price", null);
+            Double bidSize = this.safeNumber(entry, "bid_size", null);
+            Double askPrice = this.safeNumber(entry, "ask_price", null);
+            Double askSize = this.safeNumber(entry, "ask_size", null);
             if ((!java.util.Objects.equals(bidPrice, null)) && (!java.util.Objects.equals(bidSize, null)))
             {
-                ((List<Object>)bidsSnapshot).add(new ArrayList<Object>(Arrays.asList(bidPrice, bidSize)));
+                bidsSnapshot.add(new ArrayList<Object>(Arrays.asList(bidPrice, bidSize)));
             }
             if ((!java.util.Objects.equals(askPrice, null)) && (!java.util.Objects.equals(askSize, null)))
             {
-                ((List<Object>)asksSnapshot).add(new ArrayList<Object>(Arrays.asList(askPrice, askSize)));
+                asksSnapshot.add(new ArrayList<Object>(Arrays.asList(askPrice, askSize)));
             }
         }
-        Map<String, Object> snapshot = (Map<String, Object>) this.parseOrderBook(new HashMap<String, Object>() {{
+        Map<String, Object> snapshot = this.parseOrderBook(new HashMap<String, Object>() {{
             put( "bids", bidsSnapshot );
             put( "asks", asksSnapshot );
         }}, symbol, timestamp, "bids", "asks", 0, 1, 2);
@@ -391,8 +411,8 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         //   "change_price": 27000,
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
-        Map<String, Object> trade = (Map<String, Object>) this.parseTrade(message, (Map<String, Object>) null);
-        String symbol = (String) trade.get("symbol");
+        Map<String, Object> trade = (Map<String, Object>) this.parseTrade(message, null);
+        String symbol = this.safeString(trade, "symbol");
         if (java.util.Objects.equals(symbol, null))
         {
             return;
@@ -402,7 +422,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         {
             Long limit = this.safeInteger(this.options, "tradesLimit", 1000);
             stored = new ArrayCache(((Number)limit).intValue());
-            Helpers.addElementToObject(this.trades, symbol, stored);
+            this.trades.put(symbol, stored);
         }
         stored.append(trade);
         String messageHash = ("trade:" + symbol);
@@ -426,16 +446,16 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         //     stream_type: 'REALTIME'
         //   }
         String marketId = this.safeString(message, "code");
-        String symbol = this.safeSymbol(marketId, (Map<String, Object>) null, (String) null, (String) null);
+        String symbol = this.safeSymbol(marketId, null, null, null);
         String messageHash = ("candle.1s:" + symbol);
-        List<Object> ohlcv = (List<Object>) this.parseOHLCV(message, (Map<String, Object>) null);
+        List<Object> ohlcv = this.parseOHLCV(message, null);
         client.resolve(ohlcv, messageHash);
     }
 
     public void authenticate(Map<String, Object> parameters)
     {
         this.checkRequiredCredentials(true);
-        Map<String, Object> wsOptions = (Map<String, Object>) this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
+        Map<String, Object> wsOptions = this.safeDict(this.options, "ws", new HashMap<String, Object>() {{}});
         String authenticated = this.safeString(wsOptions, "token");
         if (java.util.Objects.equals(authenticated, null))
         {
@@ -450,72 +470,61 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         put( "authorization", ("Bearer " + token) );
     }} );
 }});
-            Helpers.addElementToObject(this.options, "ws", wsOptions);
+            this.options.put("ws", wsOptions);
         }
     }
 
-    public CompletableFuture<Object> watchPrivate(String symbol, Object channel, Object messageHash, Map<String, Object> parameters)
+    public CompletableFuture<Object> watchPrivate(String symbol, String channel, String messageHash, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchPrivateCore(symbol, channel, messageHash, parameters));
+    }
+
+    private Object watchPrivateCore(String symbol, String channel, String messageHash, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            this.authenticate(new HashMap<String, Object>() {{}});
-            Map<String, Object> request = new HashMap<String, Object>();
-            request.put("type", channel);
-            Object symbolResolved = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-                Map<String, Object> market = this.market(symbol);
-                symbolResolved = market.get("symbol");
-                List<Object> symbols = new ArrayList<Object>(Arrays.asList(symbolResolved));
-                List<String> marketIds = this.marketIds(symbols);
-                request.put("codes", marketIds);
-            }
-            Object messageHashResolved = messageHash;
-            if (!java.util.Objects.equals(symbolResolved, null))
-            {
-                messageHashResolved = ((messageHash + ":") + symbolResolved);
-            }
-            String url = (String) this.implodeParams(((Map<String, Object>)this.urls.get("api")).get("ws"), new HashMap<String, Object>() {{
-                put( "hostname", Upbit.this.hostname );
-            }});
-            url = (url + "/private");
-            Client client = this.client(url);
-            // Track private channel subscriptions to support multiple concurrent watches
-            String subscriptionsKey = "upbitPrivateSubscriptions";
-            if (!(((Map<?, ?>)client.subscriptions).containsKey(subscriptionsKey)))
-            {
-                ((Map)client.subscriptions).put(subscriptionsKey, this.createSafeDictionary(true));
-            }
-            Object channelKey = channel;
-            if (!java.util.Objects.equals(symbolResolved, null))
-            {
-                channelKey = ((channel + ":") + symbolResolved);
-            }
-            Object subscriptions = Helpers.GetValue(client.subscriptions, subscriptionsKey);
-            Boolean isNewChannel = !((switch ((Object)(subscriptions)) { case List<?> j39v6 -> ((Object)(channelKey)) != null && j39v6.contains(channelKey); case Map<?, ?> j39v5 -> ((Object)(channelKey)) instanceof String && j39v5.containsKey(channelKey); case null, default -> false; }));
-            if (Boolean.TRUE.equals(isNewChannel))
-            {
-                Helpers.addElementToObject(subscriptions, channelKey, request);
-            }
-            // Build subscription message with all requested private channels
-            // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]
-            List<Object> requests = new ArrayList<Object>(Arrays.asList());
-            List<Object> channelKeys = ((List<Object>) switch ((Object)(subscriptions)) { case Map<?, ?> j39v4 -> { synchronized (j39v4) { yield new ArrayList<Object>(j39v4.keySet()); } } case null, default -> new ArrayList<Object>(); });
-            for (var i = 0; i < ((List<?>)channelKeys).size(); i++)
-            {
-                ((List<Object>)requests).add(Helpers.GetValue(subscriptions, (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i))));
-            }
-            List<Object> message = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "ticket", Upbit.this.uuid() );
-    }}));
-            for (var i = 0; i < ((List<?>)requests).size(); i++)
-            {
-                ((List<Object>)message).add((requests == null || i < 0 || i >= requests.size() ? null : requests.get(i)));
-            }
-            return (this.watch(url, messageHashResolved, message, messageHashResolved, null)).join();
-        });
+        this.authenticate(new HashMap<String, Object>() {{}});
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("type", channel);
+        String messageHashResolved = messageHash;
+        String channelKey = channel;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+            Map<String, Object> market = this.market(symbol);
+            String symbolResolved = this.safeString(market, "symbol", "");
+            request.put("codes", this.marketIds(new ArrayList<Object>(Arrays.asList(symbolResolved))));
+            messageHashResolved = ((messageHash + ":") + symbolResolved);
+            channelKey = ((channel + ":") + symbolResolved);
+        }
+        String url = (this.implodeParams(this.safeString(this.urls.get("api"), "ws"), new HashMap<String, Object>() {{
+    put( "hostname", Upbit.this.hostname );
+}}) + "/private");
+        Client client = this.client(url);
+        // Track private channel subscriptions to support multiple concurrent watches
+        String subscriptionsKey = "upbitPrivateSubscriptions";
+        if (!(client.subscriptions.containsKey(subscriptionsKey)))
+        {
+            client.subscriptions.put(subscriptionsKey, this.createSafeDictionary(true));
+        }
+        Map<String, Object> subscriptions = this.safeDict(client.subscriptions, subscriptionsKey, new HashMap<String, Object>() {{}});
+        Boolean isNewChannel = !(subscriptions.containsKey(channelKey));
+        if (Boolean.TRUE.equals(isNewChannel))
+        {
+            subscriptions.put(channelKey, request);
+        }
+        // Build subscription message with all requested private channels
+        // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]
+        List<Object> message = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "ticket", Upbit.this.uuid() );
+}}));
+        Map<String, Object> channelsByKey = this.extend(new HashMap<String, Object>() {{}}, subscriptions);
+        List<String> channelKeys = new ArrayList<String>(channelsByKey.keySet());
+        for (var i = 0; i < channelKeys.size(); i++)
+        {
+            String storedKey = (channelKeys == null || i < 0 || i >= channelKeys.size() ? null : channelKeys.get(i));
+            message.add((subscriptions == null || storedKey == null ? null : subscriptions.get(storedKey)));
+        }
+        return (this.watch(url, messageHashResolved, message, messageHashResolved, null)).join();
 
     }
 
@@ -532,23 +541,25 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<List<Order>> watchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String channel = "myOrder";
-            String messageHash = "myOrder";
-            List<Object> orders = (List<Object>) (this.watchPrivate((String) (symbol), channel, messageHash, new HashMap<String, Object>() {{}})).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbol, limit);
-            }
-            return this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String channel = "myOrder";
+        String messageHash = "myOrder";
+        List<Object> orders = (List<Object>) (this.watchPrivate(symbol, channel, messageHash, new HashMap<String, Object>() {{}})).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(orders, symbol, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbol, since, limitResolved, true);
 
     }
 
@@ -565,23 +576,25 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<List<Trade>> watchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String channel = "myOrder";
-            String messageHash = "myTrades";
-            List<Object> trades = (List<Object>) (this.watchPrivate((String) (symbol), channel, messageHash, new HashMap<String, Object>() {{}})).join();
-            Long limitResolved = limit;
-            if (this.newUpdates)
-            {
-                limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
-            }
-            return this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String channel = "myOrder";
+        String messageHash = "myTrades";
+        List<Object> trades = (List<Object>) (this.watchPrivate(symbol, channel, messageHash, new HashMap<String, Object>() {{}})).join();
+        Long limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = io.github.ccxt.ws.ArrayCache.getLimitOf(trades, symbol, limit);
+        }
+        return this.filterBySymbolSinceLimit(trades, symbol, since, limitResolved, true);
 
     }
 
@@ -647,9 +660,9 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         }
         Long timestamp = this.safeInteger(order, "order_timestamp");
         String rawStatus = this.safeString(order, "state");
-        String status = this.parseWsOrderStatus((String) (rawStatus));
+        String status = this.parseWsOrderStatus(rawStatus);
         String marketId = this.safeString(order, "code");
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, (String) null, (String) null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Map<String, Object> fee = null;
         String feeCost = this.safeString(order, "paid_fee");
         if (!java.util.Objects.equals(feeCost, null))
@@ -690,7 +703,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         mapLiteral2.put("status", status);
         mapLiteral2.put("fee", fee);
         mapLiteral2.put("trades", null);
-        return this.safeOrder(mapLiteral2, (Map<String, Object>) null);
+        return this.safeOrder(mapLiteral2, null);
     }
 
     public Trade parseWsTrade(Map<String, Object> trade, Map<String, Object> market)
@@ -706,7 +719,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         }
         Long timestamp = this.safeInteger(trade, "trade_timestamp");
         String marketId = this.safeString(trade, "code");
-        Map<String, Object> marketResolved = this.safeMarket(marketId, market, (String) null, (String) null);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         // price and volume describe the fill when state is trade
         String price = this.safeString(trade, "price");
         String amount = this.safeString(trade, "volume");
@@ -716,7 +729,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             cost = Precise.stringMul(price, amount);
         }
         String takerOrMaker = null;
-        Boolean isMaker = (Boolean) this.safeBool(trade, "is_maker", (Object) null);
+        Boolean isMaker = this.safeBool(trade, "is_maker", null);
         if (!java.util.Objects.equals(isMaker, null))
         {
             takerOrMaker = ((Boolean.TRUE.equals(isMaker))) ? "maker" : "taker";
@@ -755,9 +768,9 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         String tradeId = this.safeString(message, "trade_uuid");
         if (!java.util.Objects.equals(tradeId, null))
         {
-            this.handleMyTrade(client, (Map<String, Object>) (message));
+            this.handleMyTrade(client, message);
         }
-        this.handleOrder(client, (Map<String, Object>) (message));
+        this.handleOrder(client, message);
     }
 
     public void handleMyTrade(Client client, Map<String, Object> message)
@@ -769,17 +782,16 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             this.myTrades = new ArrayCache.ArrayCacheBySymbolById(((Number)limit).intValue());
         }
         io.github.ccxt.ws.ArrayCache myTrades = (io.github.ccxt.ws.ArrayCache) this.myTrades;
-        Map<String, Object> trade = this.parseWsTrade((Map<String, Object>) (message), (Map<String, Object>) null);
+        Map<String, Object> trade = this.parseWsTrade(message, null);
         myTrades.append(trade);
         String messageHash = "myTrades";
         client.resolve(myTrades, messageHash);
-        messageHash = ("myTrades:" + trade.get("symbol"));
-        client.resolve(myTrades, messageHash);
+        client.resolve(myTrades, ("myTrades:" + this.safeString(trade, "symbol", "")));
     }
 
     public void handleOrder(Client client, Map<String, Object> message)
     {
-        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder((Map<String, Object>) (message), (Map<String, Object>) null);
+        Map<String, Object> parsed = (Map<String, Object>) this.parseWsOrder(message, null);
         String symbol = this.safeString(parsed, "symbol");
         String orderId = this.safeString(parsed, "id");
         if (java.util.Objects.equals(this.orders, null))
@@ -789,22 +801,22 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         }
         io.github.ccxt.ws.ArrayCache cachedOrders = (io.github.ccxt.ws.ArrayCache) this.orders;
         Map<String, Object> orders = (Map<String, Object>) ((((java.util.Objects.equals(symbol, null)))) ? new HashMap<String, Object>() {{}} : this.safeDict(((io.github.ccxt.ws.ArrayCache)cachedOrders).hashmap, symbol, new HashMap<String, Object>() {{}}));
-        Map<String, Object> order = (Map<String, Object>) ((((java.util.Objects.equals(orderId, null)))) ? null : this.safeDict(orders, orderId, (Object) null));
+        Map<String, Object> order = (Map<String, Object>) ((((java.util.Objects.equals(orderId, null)))) ? null : this.safeDict(orders, orderId, null));
         if (!java.util.Objects.equals(order, null))
         {
             // paid_fee is cumulative, so the cached fee is only a fallback
-            Map<String, Object> parsedFee = (Map<String, Object>) this.safeDict(parsed, "fee", (Object) null);
+            Map<String, Object> parsedFee = this.safeDict(parsed, "fee", null);
             if (java.util.Objects.equals(parsedFee, null))
             {
-                Object fee = this.safeValue(order, "fee");
+                Map<String, Object> fee = this.safeDict(order, "fee", null);
                 if (!java.util.Objects.equals(fee, null))
                 {
                     parsed.put("fee", fee);
                 }
-                List<Object> fees = (List<Object>) this.safeList(order, "fees", (Object) null);
+                List<Object> fees = this.safeList(order, "fees", null);
                 if (!java.util.Objects.equals(fees, null))
                 {
-                    ((Map<String, Object>)parsed).put("fees", fees);
+                    parsed.put("fees", fees);
                 }
             }
             parsed.put("trades", this.safeValue(order, "trades"));
@@ -823,12 +835,12 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             String rawStatus = this.safeString(message, "state");
             if (java.util.Objects.equals(rawStatus, "trade"))
             {
-                Double cachedPrice = this.safeNumber(order, "price", (Object) null);
+                Double cachedPrice = this.safeNumber(order, "price", null);
                 if (!java.util.Objects.equals(cachedPrice, null))
                 {
                     parsed.put("price", cachedPrice);
                 }
-                Double cachedAmount = this.safeNumber(order, "amount", (Object) null);
+                Double cachedAmount = this.safeNumber(order, "amount", null);
                 if (!java.util.Objects.equals(cachedAmount, null))
                 {
                     parsed.put("amount", cachedAmount);
@@ -838,8 +850,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         cachedOrders.append(parsed);
         String messageHash = "myOrder";
         client.resolve(this.orders, messageHash);
-        messageHash = ((messageHash + ":") + symbol);
-        client.resolve(this.orders, messageHash);
+        client.resolve(this.orders, ((messageHash + ":") + this.safeString(parsed, "symbol", "")));
     }
 
     /**
@@ -852,17 +863,19 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
      */
     public CompletableFuture<Balances> watchBalance(Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.watchBalanceCore(parameters)).thenApply(Balances::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object watchBalanceCore(Map<String, Object> parameters)
+    {
 
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            }
-            String channel = "myAsset";
-            String messageHash = "myAsset";
-            return (this.watchPrivate((String) (null), channel, messageHash, new HashMap<String, Object>() {{}})).join();
-        }).thenApply(Balances::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String channel = "myAsset";
+        String messageHash = "myAsset";
+        return (this.watchPrivate((String) (null), channel, messageHash, new HashMap<String, Object>() {{}})).join();
 
     }
 
@@ -884,15 +897,15 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         //     "stream_type": "REALTIME"
         // }
         //
-        List<Object> data = (List<Object>) this.safeList(message, "assets", new ArrayList<Object>(Arrays.asList()));
+        List<Object> data = this.safeList(message, "assets", new ArrayList<Object>(Arrays.asList()));
         Long timestamp = this.safeInteger(message, "timestamp");
-        Helpers.addElementToObject(this.balance, "timestamp", timestamp);
-        Helpers.addElementToObject(this.balance, "datetime", this.iso8601(timestamp));
-        for (var i = 0; i < ((List<?>)data).size(); i++)
+        this.balance.put("timestamp", timestamp);
+        this.balance.put("datetime", this.iso8601(timestamp));
+        for (var i = 0; i < data.size(); i++)
         {
-            Map<String, Object> balance = (Map<String, Object>) this.safeDict(data, i, (Object) null);
+            Map<String, Object> balance = this.safeDict(data, i, null);
             String currencyId = this.safeString(balance, "currency");
-            String code = this.safeCurrencyCode((String) (currencyId), (Map<String, Object>) null);
+            String code = this.safeCurrencyCode(currencyId, null);
             String available = this.safeString(balance, "balance");
             String frozen = this.safeString(balance, "locked");
             Map<String, Object> account = this.account();
@@ -900,7 +913,7 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
             account.put("used", frozen);
             if (!java.util.Objects.equals(code, null))
             {
-                Helpers.addElementToObject(this.balance, code, account);
+                this.balance.put(code, account);
             }
             this.balance = this.safeBalance(this.balance);
         }
@@ -908,21 +921,42 @@ public class Upbit extends io.github.ccxt.exchanges.Upbit
         client.resolve(this.balance, messageHash);
     }
 
-    public void handleMessage(Client client, Object message)
+    public void handleMessage(Client client, Map<String, Object> message)
     {
-        Map<String, Object> methods = new HashMap<String, Object>() {{
-            put( "ticker", "handleTicker");
-            put( "orderbook", "handleOrderBook");
-            put( "trade", "handleTrades");
-            put( "myOrder", "handleMyOrder");
-            put( "myAsset", "handleBalance");
-            put( "candle.1s", "handleOHLCV");
+        Map<String, String> methods = new HashMap<String, String>() {{
+            put("ticker", "handleTicker");
+            put("orderbook", "handleOrderBook");
+            put("trade", "handleTrades");
+            put("myOrder", "handleMyOrder");
+            put("myAsset", "handleBalance");
+            put("candle.1s", "handleOHLCV");
         }};
         String methodName = this.safeString(message, "type");
-        Object method = (((java.util.Objects.equals(methodName, null)))) ? null : this.safeValue(methods, methodName);
+        String method = methods.get(methodName);
         if (!java.util.Objects.equals(method, null))
         {
-            Helpers.callDynamically(this, method, new Object[] {client, message});
+            switch (method) {
+                case "handleTicker":
+                    this.handleTicker(client, message);
+                    break;
+                case "handleOrderBook":
+                    this.handleOrderBook(client, message);
+                    break;
+                case "handleTrades":
+                    this.handleTrades(client, message);
+                    break;
+                case "handleMyOrder":
+                    this.handleMyOrder(client, message);
+                    break;
+                case "handleBalance":
+                    this.handleBalance(client, message);
+                    break;
+                case "handleOHLCV":
+                    this.handleOHLCV(client, message);
+                    break;
+                default:
+                    throw new RuntimeException("Method not found: " + method);
+            }
         }
     }
 }

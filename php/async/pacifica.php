@@ -18,7 +18,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class pacifica extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'pacifica',
             'name' => 'Pacifica',
@@ -754,7 +754,7 @@ class pacifica extends Exchange {
         $settle = $this->safe_currency_code($settleId);
         $symbol = $base . '/' . $quote;
         if ($isSwap) {
-            $symbol = $symbol . ':' . $settle;
+            $symbol = $base . '/' . $quote . ':' . $quote;
         }
         $fees = $this->safe_dict($this->fees, $type, array());
         $taker = $this->safe_number($fees, 'taker');
@@ -922,9 +922,8 @@ class pacifica extends Exchange {
         }
         $market = $this->market($symbol);
         list($userAccount, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchLeverage', $params);
-        $cacheAddress = $this->walletAddress;
         $settings = null;
-        if ($userAccount === $cacheAddress) {
+        if ($userAccount === $this->walletAddress) {
             $settings = $this->handle_option('fetchLeverage', 'settings');
         } else {
             $request = array(
@@ -985,9 +984,9 @@ class pacifica extends Exchange {
 
     private function do_fetch_account_settings($params = array()) {
         /**
-         * fetch account's market settings. Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
+         * fetch account's market $settings-> Settings are cached for walletAddress. To refresh the cache, call loadAccountSettings with refresh=true
          *
-         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-settings
+         * @see https://docs.pacifica.fi/api-documentation/api/rest-api/account/get-account-$settings
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->account] will default to walletAddress if not provided
@@ -1012,7 +1011,8 @@ class pacifica extends Exchange {
         //   "error": null,
         //   "code": null
         // }
-        return $this->parse_account_settings($this->safe_list($response, 'data', array()));
+        $settings = $this->safe_list($response, 'data', array());
+        return $this->parse_account_settings($settings);
     }
 
     public function load_account_settings(bool $refresh = false, $params = array()) {
@@ -1034,11 +1034,12 @@ class pacifica extends Exchange {
             return array();
         }
         $settingsBySymbol = array();
-        for ($i = 0; $i < count($settings); $i++) {
-            $marketId = $settings[$i]['symbol'];
+        for ($i = 0; $i < $settingsLen; $i++) {
+            $setting = $settings[$i];
+            $marketId = $this->safe_string($setting, 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $settingsBySymbol[$symbol] = $settings[$i];
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $settingsBySymbol[$symbol] = $setting;
         }
         return $settingsBySymbol;
     }
@@ -1060,9 +1061,8 @@ class pacifica extends Exchange {
          */
         Async\await($this->load_account_settings());
         list($userAccount, $paramsOriginAndSingleAddress) = $this->handle_origin_and_single_address('fetchMarginMode', $params);
-        $cacheAddress = $this->walletAddress;
         $settings = null;
-        if ($userAccount === $cacheAddress) {
+        if ($userAccount === $this->walletAddress) {
             $settings = $this->handle_option('fetchMarginMode', 'settings');
         } else {
             $request = array(
@@ -1224,7 +1224,7 @@ class pacifica extends Exchange {
         return $this->parse_funding_rates($result, $symbols);
     }
 
-    public function parse_funding_rate(mixed $info, ?array $market = null): array {
+    public function parse_funding_rate(?array $info, ?array $market = null): array {
         //
         //      {
         //         "funding": "0.00010529",
@@ -1241,7 +1241,7 @@ class pacifica extends Exchange {
         //
         $marketId = $this->safe_string($info, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $funding = $this->safe_number($info, 'funding');
         $markPx = $this->safe_number($info, 'mark');
         $oraclePx = $this->safe_number($info, 'oracle');
@@ -1290,9 +1290,6 @@ class pacifica extends Exchange {
          * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params
          * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
          */
-        if ($since === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a "since" argument');
-        }
         $defaultMaxLimit = 3950; // 4000 by docs, but in fact >~3960 returns error
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1302,24 +1299,29 @@ class pacifica extends Exchange {
         if ($paginate) {
             return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $defaultMaxLimit));
         }
+        $limitValue = ($limit === null) ? $defaultMaxLimit : $limit;
         $tf = $this->safe_string($this->timeframes, $timeframe, $timeframe);
+        $nowMs = $this->milliseconds();
+        $duration = $this->parse_timeframe($tf) * 1000;
         $request = array(
             'symbol' => $market['id'],
             'interval' => $tf,
-            'start_time' => $since,
         );
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end_time', $request, $paramsPaginate);
-        $nowMillis = $this->milliseconds();
-        $requestedUntil = $this->safe_integer($requestUntil, 'end_time');
-        if ($requestedUntil === null) {
-            $durationMillis = $this->parse_timeframe($tf) * 1000;
-            $candleCount = ($limit === null) ? $defaultMaxLimit : $limit;
-            if ($since !== null) {
-                $windowEnd = $this->parse_to_int($this->sum($since - 1, $candleCount * $durationMillis));
-                $until = ($windowEnd > $nowMillis) ? $nowMillis : $windowEnd;
-                $requestUntil['end_time'] = $until;
-            }
+        $untilEnd = $this->safe_integer($requestUntil, 'end_time');
+        $startTime = $this->parse_to_int($nowMs - $limitValue * $duration);
+        if ($untilEnd !== null) {
+            $startTime = $this->parse_to_int($untilEnd - $limitValue * $duration);
         }
+        if ($since !== null) {
+            $startTime = $this->parse_to_int($since);
+        }
+        if ($untilEnd === null) {
+            $windowEnd = $this->parse_to_int($this->sum($startTime - 1, $limitValue * $duration));
+            $until = ($windowEnd > $nowMs) ? $nowMs : $windowEnd;
+            $requestUntil['end_time'] = $until;
+        }
+        $requestUntil['start_time'] = $startTime;
         $response = Async\await($this->publicGetKline($this->extend($requestUntil, $paramsUntil)));
         //
         // {
@@ -1526,7 +1528,7 @@ class pacifica extends Exchange {
         $amount = $this->safe_string($trade, 'amount');
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string($trade, 'history_id');
         $side = $this->safe_string($trade, 'side');
         if ($side === 'open_long') {
@@ -1673,7 +1675,7 @@ class pacifica extends Exchange {
             'symbol' => $market['id'],
             'side' => $this->map_side($side),
         );
-        $operationType = null;
+        $operationType = 'create_order';
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only', false);
         $orderType = strtoupper($type);
         $triggerPrice = $this->safe_string($params, 'triggerPrice');
@@ -1803,8 +1805,7 @@ class pacifica extends Exchange {
             $side = $this->safe_string($order, 'side');
             $price = $this->safe_string($order, 'price');
             $type = $this->safe_string($order, 'type', 'limit');
-            $orderParams = $this->safe_dict($order, 'params', array());
-            $orderParams['timestamp'] = $timestamp;
+            $orderParams = $this->extend($this->safe_dict($order, 'params', array()), array( 'timestamp' => $timestamp ));
             $amount = $this->safe_string($order, 'amount');
             $amountNumber = $this->parse_number($amount);
             $priceNumber = $this->parse_number($price);
@@ -1945,7 +1946,7 @@ class pacifica extends Exchange {
     public function cancel_orders_request(array $ids, ?string $symbol = null, $params = array()): array {
         $actions = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $id = $ids[$i];
+            $id = $this->safe_string($ids, $i);
             $request = $this->cancel_order_request($id, $symbol, $params);
             $action = array(
                 'type' => 'Cancel',
@@ -2079,11 +2080,9 @@ class pacifica extends Exchange {
     public function cancel_order_request(mixed $id, ?string $symbol = null, $params = array()): array {
         $market = $this->market($symbol);
         $isStopOrder = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $operationType = null;
+        $operationType = 'cancel_order';
         if ($isStopOrder) {
             $operationType = 'cancel_stop_order';
-        } else {
-            $operationType = 'cancel_order';
         }
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         $sigPayload = array(
@@ -2312,7 +2311,7 @@ class pacifica extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($ticker, 'timestamp');
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -2539,10 +2538,7 @@ class pacifica extends Exchange {
         $dataLength = count($data);
         if ($hasMore) {
             if (($paginationCursor !== null) && ($dataLength > 0)) {
-                $first = $data[0];
-                $first['next_cursor'] = $paginationCursor;
-                $first['has_more'] = $hasMore;
-                $data[0] = $first;
+                $data[0] = $this->extend($data[0], array( 'next_cursor' => $paginationCursor, 'has_more' => $hasMore ));
             }
         }
         return $data;
@@ -2623,11 +2619,10 @@ class pacifica extends Exchange {
         // return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         $sorted = $this->sort_by($data, 'history_id', true);
         $lastIdx = count($sorted);
-        $lastInfo = array();
         if ($lastIdx > 0) {
-            $lastInfo = $sorted[0];
+            return $this->parse_order($this->safe_dict($sorted, 0, array()), $market);
         }
-        return $this->parse_order($lastInfo, $market);
+        return $this->parse_order(array(), $market);
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -2651,10 +2646,10 @@ class pacifica extends Exchange {
             'TOB' => 'TOB',
             'ALO' => 'ALO',
         );
-        $tif = null;
-        if ($tifRaw !== null) {
-            $tif = strtoupper($tifRaw);
+        if ($tifRaw === null) {
+            return 'GTC';
         }
+        $tif = strtoupper($tifRaw);
         return $this->safe_string($tifMap, $tif, 'GTC');
     }
 
@@ -2767,7 +2762,7 @@ class pacifica extends Exchange {
         //
         $marketId = $this->safe_string_2($order, 'symbol', 's');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_2($order, 'created_at', 'ct');
         $status = $this->safe_string_2($order, 'order_status', 'os', 'open'); // open if method is fetchOpenOrders
         $side = $this->safe_string($order, 'side', 'd');
@@ -2875,7 +2870,8 @@ class pacifica extends Exchange {
         $data = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $result[] = $this->parse_position($data[$i], null);
+            $parsedPosition = $this->parse_position($this->safe_dict($data, $i, array()), null);
+            $result[] = $parsedPosition;
         }
         return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
     }
@@ -2896,12 +2892,12 @@ class pacifica extends Exchange {
         //
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $margin = $this->safe_string($position, 'margin');
         $rawIsolated = $this->safe_bool($position, 'isolated');
-        $isIsolated = ($margin !== null && $margin !== '0');
+        $isIsolated = ($margin !== null) && ($margin !== '0');
         if ($rawIsolated !== null) {
-            $isIsolated = $rawIsolated;
+            $isIsolated = ($rawIsolated === true);
         }
         $marginMode = $isIsolated ? 'isolated' : 'cross';
         $side = $this->safe_string($position, 'side');
@@ -2991,7 +2987,7 @@ class pacifica extends Exchange {
          */
         $operationType = 'update_leverage';
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -3438,6 +3434,7 @@ class pacifica extends Exchange {
         );
         $eventType = $this->safe_string($transaction, 'event_type');
         $amount = $this->safe_string($transaction, 'amount');
+        $currencyCode = $this->safe_currency_code('USDC', $currency);
         return array(
             'info' => $transaction,
             'id' => null,
@@ -3453,7 +3450,7 @@ class pacifica extends Exchange {
             'tagFrom' => null,
             'type' => $this->safe_string($types, $eventType),
             'amount' => $this->parse_number(Precise::string_abs($amount)),
-            'currency' => $this->safe_currency_code('USDC', $currency),
+            'currency' => $currencyCode,
             'status' => null,
             'updated' => null,
             'comment' => null,
@@ -3538,7 +3535,7 @@ class pacifica extends Exchange {
         $timestamp = $this->safe_integer($income, 'created_at');
         $marketId = $this->safe_string($income, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $amount = $this->safe_string($income, 'payout');
         $code = $this->safe_currency_code('USDC');
         $rate = $this->safe_number($income, 'rate');
@@ -3667,7 +3664,8 @@ class pacifica extends Exchange {
         if ($subAccountPrivateKey === null) {
             throw new ArgumentsRequired($this->id . ' createSubAccount() requires a "subAccountPrivateKey"!');
         }
-        list($timestamp, $paramsTimestamp) = $this->handle_param_integer($paramsSubAccountPrivateKey, 'timestamp', $this->milliseconds());
+        $timestamp = $this->safe_integer($paramsSubAccountPrivateKey, 'timestamp', $this->milliseconds());
+        $paramsTimestamp = $this->omit($paramsSubAccountPrivateKey, 'timestamp');
         list($expiryWindow, $paramsExpiryWindow) = $this->handle_option_integer_and_params_2($paramsTimestamp, 'createSubAccount', 'expiryWindow', 'expiry_window', 5000);
         $subaccountSignatureHeader = array(
             'timestamp' => $timestamp,
@@ -3856,7 +3854,7 @@ class pacifica extends Exchange {
         throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires address either as "exchange.walletAddress = ..." or as parameter or "address" in params');
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -3909,11 +3907,10 @@ class pacifica extends Exchange {
         $host = $this->implode_hostname($baseApiUrl);
         $url = $host . '/api/' . $this->version . '/' . $this->implode_params($path, $params);
         $paramsOmitted = $this->omit($params, $this->extract_params($path));
-        $paramsLen = count($paramsOmitted);
         $headersValue = array(
             'Content-Type' => 'application/json',
         );
-        if (($method === 'GET') && ($paramsLen > 0)) {
+        if (($method === 'GET') && (count($paramsOmitted) > 0)) {
             $url .= '?' . $this->urlencode($paramsOmitted);
             $headersValue['Accept'] = '*/*';
         }
@@ -3926,7 +3923,7 @@ class pacifica extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $headersValue );
     }
 
-    public function calculate_rate_limiter_cost(array $api, mixed $method, mixed $path, mixed $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
         $cost = $this->safe_string($config, 'cost', '1');
         $costNumber = $this->parse_number($cost);
         // 1 is normal POST/GET, 0.5 is cancels, 3-12 is heavy GET
@@ -3946,26 +3943,30 @@ class pacifica extends Exchange {
     public function sort_json_keys(mixed $value): mixed {
         if ($this->is_dictionary($value)) {
             $result = array();
-            $keys = is_array($value) ? array_keys($value) : array();
+            $valueCopy = $this->extend(array(), $value);
+            $keys = is_array($valueCopy) ? array_keys($valueCopy) : array();
             $sortedKeys = $this->sort($keys);
             for ($i = 0; $i < count($sortedKeys); $i++) {
-                $key = $sortedKeys[$i];
-                $result[$key] = $this->sort_json_keys($value[$key]);
+                $key = $this->safe_string($sortedKeys, $i, '');
+                $result[$key] = $this->sort_json_keys($valueCopy[$key]);
             }
             return $result;
         } elseif ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
-            $result = array();
+            $sortedList = array();
             for ($i = 0; $i < count($value); $i++) {
-                $result[] = $this->sort_json_keys($value[$i]);
+                $sortedList[] = $this->sort_json_keys($value[$i]);
             }
-            return $result;
+            return $sortedList;
         } else {
             return $value;
         }
     }
 
     public function prepare_message(array $header, array $payload): string {
-        if ($header['type'] === null || $header['timestamp'] === null || $header['expiry_window'] === null) {
+        $headerType = $this->safe_string($header, 'type');
+        $headerTimestamp = $this->safe_integer($header, 'timestamp');
+        $headerExpiryWindow = $this->safe_integer($header, 'expiry_window');
+        if ($headerType === null || $headerTimestamp === null || $headerExpiryWindow === null) {
             throw new ArgumentsRequired($this->id . ' prepareMessage() requires type, timestamp, expiry_window in header');
         }
         $data = $this->extend($header, array( 'data' => $payload ));
@@ -3984,7 +3985,7 @@ class pacifica extends Exchange {
         return $signatureBase58;
     }
 
-    public function post_action_request(?string $operationType, array $sigPayload, array $params): array {
+    public function post_action_request(string $operationType, array $sigPayload, array $params): array {
         $this->check_required_credentials(); // check credentials every post action
         if ($operationType === 'null') {
             throw new ArgumentsRequired($this->id . ' action => ' . $operationType . ' postActionRequest() requires "operationType"');
@@ -4012,7 +4013,7 @@ class pacifica extends Exchange {
         $signature = $this->sign_message($signatureHeader, $sigPayload, $this->privateKey);
         $finalHeaders = array( );
         list($agentAddress, $paramsAgentAddress) = $this->handle_option_string_and_params($paramsExpiryWindow, 'postActionRequest', 'agentAddress');
-        $originAddress = $this->handle_origin_and_single_address('postActionRequest', $paramsAgentAddress)[0];
+        list($originAddress) = $this->handle_origin_and_single_address('postActionRequest', $paramsAgentAddress);
         if ($originAddress === null) {
             throw new ArgumentsRequired($this->id . ' action => ' . $operationType . ' postActionRequest() requires "originAddress" in params or "walletAddress" in requiredCredentials');
         }

@@ -24,6 +24,7 @@ export default class hitbtc extends Exchange {
             // 20 requests per second => ( 1000ms / rateLimit ) / 20 = cost = 15 (All Other)
             'rateLimit': 3.333, // TODO: optimize https://api.hitbtc.com/#rate-limiting
             'version': '3',
+            'userAgent': this.userAgents['chrome'], // the public API rejects the default Python User-Agent
             'has': {
                 'CORS': false,
                 'spot': true,
@@ -856,9 +857,9 @@ export default class hitbtc extends Exchange {
                 settle = settleCode;
                 linear = (quote === settleCode);
                 inverse = !linear;
-                symbol = symbol + ':' + settle;
+                symbol = base + '/' + quote + ':' + settle;
                 if (future) {
-                    symbol = symbol + '-' + expiry;
+                    symbol = base + '/' + quote + ':' + settle + '-' + this.safeString(market, 'expiry', '');
                     type = 'future';
                 }
                 else {
@@ -980,17 +981,22 @@ export default class hitbtc extends Exchange {
         return this.parseCurrencies(enhancedArray);
     }
     parseCurrency(currency) {
-        const currencyId = currency['_coin_id'];
+        const currencyId = this.safeString(currency, '_coin_id');
         const code = this.safeCurrencyCode(currencyId);
-        const entry = currency;
-        const rawNetworks = this.safeList(entry, 'networks', []);
+        const rawNetworks = this.safeList(currency, 'networks', []);
         const networks = {};
         for (let j = 0; j < rawNetworks.length; j++) {
             const rawNetwork = rawNetworks[j];
             const networkId = this.safeString2(rawNetwork, 'protocol', 'network');
             const rawNetworkCode = this.networkIdToCode(networkId, code);
             const networkCodeUpper = (rawNetworkCode !== undefined) ? rawNetworkCode.toUpperCase() : undefined;
-            const networkCode = (networkCodeUpper !== undefined) ? this.safeString(this.networkAliases, networkCodeUpper, networkCodeUpper) : code; // as hitbtc is white label, ensure we safeguard from possible bugs
+            let networkCode = undefined;
+            if (networkCodeUpper !== undefined) {
+                networkCode = this.safeString(this.networkAliases, networkCodeUpper, networkCodeUpper);
+            }
+            else {
+                networkCode = code; // as hitbtc is white label, ensure we safeguard from possible bugs
+            }
             if (networkCode !== undefined) {
                 networks[networkCode] = {
                     'info': rawNetwork,
@@ -1011,14 +1017,14 @@ export default class hitbtc extends Exchange {
             }
         }
         return this.safeCurrencyStructure({
-            'info': entry,
+            'info': currency,
             'code': code,
             'id': currencyId,
-            'precision': this.safeNumber(entry, 'precision_transfer'),
-            'name': this.safeString(entry, 'full_name'),
-            'active': !this.safeBool(entry, 'delisted', false),
-            'deposit': this.safeBool(entry, 'payin_enabled'),
-            'withdraw': this.safeBool(entry, 'payout_enabled'),
+            'precision': this.safeNumber(currency, 'precision_transfer'),
+            'name': this.safeString(currency, 'full_name'),
+            'active': !this.safeBool(currency, 'delisted', false),
+            'deposit': this.safeBool(currency, 'payin_enabled'),
+            'withdraw': this.safeBool(currency, 'payout_enabled'),
             'networks': networks,
             'fee': undefined,
             'limits': {
@@ -1058,7 +1064,7 @@ export default class hitbtc extends Exchange {
         }
         let paramsOmitted = params;
         if ((network !== undefined) && (code === 'USDT')) {
-            paramsOmitted = this.omit(params, 'network');
+            paramsOmitted = this.omit(paramsOmitted, 'network');
         }
         const response = await this.privatePostWalletCryptoAddress(this.extend(request, paramsOmitted));
         //
@@ -1101,7 +1107,7 @@ export default class hitbtc extends Exchange {
         }
         let paramsOmitted = params;
         if ((network !== undefined) && (code === 'USDT')) {
-            paramsOmitted = this.omit(params, 'network');
+            paramsOmitted = this.omit(paramsOmitted, 'network');
         }
         const response = await this.privateGetWalletCryptoAddress(this.extend(request, paramsOmitted));
         //
@@ -1120,7 +1126,7 @@ export default class hitbtc extends Exchange {
             'tag': tag,
         };
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = { 'info': response };
         for (let i = 0; i < response.length; i++) {
             const entry = this.safeDict(response, i);
@@ -1175,7 +1181,7 @@ export default class hitbtc extends Exchange {
         //       ...
         //     ]
         //
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     /**
      * @method
@@ -1251,7 +1257,7 @@ export default class hitbtc extends Exchange {
         for (let i = 0; i < keys.length; i++) {
             const marketId = keys[i];
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeSymbol(marketId, market);
             const entry = this.safeDict(response, marketId, {});
             result[symbol] = this.parseTicker(entry, market);
         }
@@ -1271,7 +1277,7 @@ export default class hitbtc extends Exchange {
         //       "timestamp": "2021-10-22T07:29:14.585Z"
         //     }
         //
-        const timestamp = this.parse8601(ticker['timestamp']);
+        const timestamp = this.parse8601(this.safeString(ticker, 'timestamp'));
         const symbol = this.safeSymbol(undefined, market);
         const baseVolume = this.safeString(ticker, 'volume');
         const quoteVolume = this.safeString(ticker, 'volume_quote');
@@ -1452,10 +1458,10 @@ export default class hitbtc extends Exchange {
         //      "liquidation": false
         //  }
         //
-        const timestamp = this.parse8601(trade['timestamp']);
+        const timestamp = this.parse8601(this.safeString(trade, 'timestamp'));
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeSymbol(marketId, marketResolved);
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
         const taker = this.safeBool(trade, 'taker');
@@ -1499,7 +1505,7 @@ export default class hitbtc extends Exchange {
             'fee': fee,
         }, marketResolved);
     }
-    async fetchTransactionsHelper(types, code, since, limit, params) {
+    async fetchTransactionsHelper(types, code, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1509,7 +1515,7 @@ export default class hitbtc extends Exchange {
         let currency = undefined;
         if (code !== undefined) {
             currency = this.currency(code);
-            request['currencies'] = currency['id'];
+            request['currencies'] = this.safeString(currency, 'id');
         }
         if (since !== undefined) {
             request['from'] = this.iso8601(since);
@@ -1610,8 +1616,7 @@ export default class hitbtc extends Exchange {
         const addressTo = address;
         const tag = this.safeString(native, 'payment_id');
         const tagTo = tag;
-        const sender = this.safeList(native, 'senders');
-        const addressFrom = this.safeString(sender, 0);
+        const addressFrom = this.safeString(this.safeList(native, 'senders', []), 0);
         const amount = this.safeNumber(native, 'amount');
         const subType = this.safeString(transaction, 'subtype');
         const internal = subType === 'OFFCHAIN';
@@ -1845,8 +1850,8 @@ export default class hitbtc extends Exchange {
         //
         const result = {};
         for (let i = 0; i < response.length; i++) {
-            const fee = this.parseTradingFee(response[i]);
-            const symbol = fee['symbol'];
+            const fee = this.parseTradingFee(this.extend({}, this.safeDict(response, i, {})));
+            const symbol = this.safeString(fee, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = fee;
             }
@@ -1886,10 +1891,10 @@ export default class hitbtc extends Exchange {
         if (since !== undefined) {
             request['from'] = this.iso8601(since);
         }
-        const [requestUntil, paramsUntil] = this.handleUntilOption('until', request, paramsPaginate);
         if (limit !== undefined) {
-            requestUntil['limit'] = Math.min(limit, 1000);
+            request['limit'] = Math.min(limit, 1000);
         }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('until', request, paramsPaginate);
         const price = this.safeString(paramsUntil, 'price');
         const paramsOmitted = this.omit(paramsUntil, 'price');
         let response = [];
@@ -2095,8 +2100,7 @@ export default class hitbtc extends Exchange {
         //       }
         //     ]
         //
-        const order = this.safeDict(response, 0, {});
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.safeDict(response, 0, {}), market);
     }
     /**
      * @method
@@ -2481,12 +2485,14 @@ export default class hitbtc extends Exchange {
         const reduceOnly = this.safeBool(params, 'reduceOnly');
         const timeInForce = this.safeString(params, 'timeInForce');
         const triggerPrice = this.safeNumberN(params, ['triggerPrice', 'stopPrice', 'stop_price']);
-        const isPostOnly = this.isPostOnly(type === 'market', undefined, params);
+        const isPostOnly = this.isPostOnly(type === 'market', false, params);
+        const resolvedMarketType = this.safeString(market, 'type');
+        const marketSymbol = this.safeString(market, 'symbol');
         const request = {
             'type': type,
             'side': side,
-            'quantity': this.amountToPrecision(market['symbol'], amount),
-            'symbol': market['id'],
+            'quantity': this.amountToPrecision(marketSymbol, amount),
+            'symbol': this.safeString(market, 'id'),
             // 'client_order_id': 'r42gdPjNMZN-H_xs8RKl2wljg_dfgdg4', // Optional
             // 'time_in_force': 'GTC', // Optional GTC, IOC, FOK, Day, GTD
             // 'price': this.priceToPrecision (symbol, price), // Required if type is limit, stopLimit, or takeProfitLimit
@@ -2500,8 +2506,9 @@ export default class hitbtc extends Exchange {
             // 'make_rate': 0.001, // Optional
         };
         if (reduceOnly !== undefined) {
-            if ((market['type'] !== 'swap') && (market['type'] !== 'margin')) {
-                throw new InvalidOrder(this.id + ' createOrder() does not support reduce_only for ' + market['type'] + ' orders, reduce_only orders are supported for swap and margin markets only');
+            if ((resolvedMarketType !== 'swap') && (resolvedMarketType !== 'margin')) {
+                const marketTypeString = this.safeString(market, 'type', '');
+                throw new InvalidOrder(this.id + ' createOrder() does not support reduce_only for ' + marketTypeString + ' orders, reduce_only orders are supported for swap and margin markets only');
             }
         }
         if (reduceOnly === true) {
@@ -2517,7 +2524,7 @@ export default class hitbtc extends Exchange {
             if (price === undefined) {
                 throw new ExchangeError(this.id + ' createOrder() requires a price argument for limit orders');
             }
-            request['price'] = this.priceToPrecision(market['symbol'], price);
+            request['price'] = this.priceToPrecision(marketSymbol, price);
         }
         if ((timeInForce === 'GTD')) {
             const expireTime = this.safeString(params, 'expire_time');
@@ -2526,7 +2533,7 @@ export default class hitbtc extends Exchange {
             }
         }
         if (triggerPrice !== undefined) {
-            request['stop_price'] = this.priceToPrecision(market['symbol'], triggerPrice);
+            request['stop_price'] = this.priceToPrecision(marketSymbol, triggerPrice);
             if (isLimit) {
                 request['type'] = 'stopLimit';
             }
@@ -2644,7 +2651,7 @@ export default class hitbtc extends Exchange {
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const marketId = this.safeString(order, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeSymbol(marketId, marketResolved);
         const postOnly = this.safeBool(order, 'post_only');
         const timeInForce = this.safeString(order, 'time_in_force');
         const rawTrades = this.safeList(order, 'trades');
@@ -2693,7 +2700,10 @@ export default class hitbtc extends Exchange {
         let market = undefined;
         const symbolsNormalized = this.marketSymbols(symbols);
         if (symbolsNormalized !== undefined) {
-            market = this.market(symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market(symbolsNormalized[0]);
+            }
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchMarginMode', market, params);
         let response;
@@ -2787,10 +2797,13 @@ export default class hitbtc extends Exchange {
         const response = await this.privatePostWalletTransfer(this.extend(request, params));
         //
         //     [
-        //         "2db6ebab-fb26-4537-9ef8-1a689472d236"
+        //         "2db6ebab-fb26-4537-9ef8-1a689472d235"
         //     ]
         //
-        return this.parseTransfer(response, currency);
+        return this.extend(this.parseTransfer({}, currency), {
+            'id': this.safeString(response, 0),
+            'info': response,
+        });
     }
     parseTransfer(transfer, currency = undefined) {
         //
@@ -2914,9 +2927,12 @@ export default class hitbtc extends Exchange {
         const request = {};
         const symbolsNormalized = this.marketSymbols(symbols);
         if (symbolsNormalized !== undefined) {
-            market = this.market(symbolsNormalized[0]);
-            const queryMarketIds = this.marketIds(symbolsNormalized);
-            request['symbols'] = queryMarketIds.join(',');
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market(symbolsNormalized[0]);
+                const queryMarketIds = this.marketIds(symbolsNormalized);
+                request['symbols'] = queryMarketIds.join(',');
+            }
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchFundingRates', market, params);
         if (type !== 'swap') {
@@ -2947,9 +2963,9 @@ export default class hitbtc extends Exchange {
             if (marketId === undefined) {
                 continue;
             }
-            const rawFundingRate = this.safeDict(response, marketId);
+            const rawFundingRate = this.safeDict(response, marketId, {});
             const marketInner = this.market(marketId);
-            const symbol = marketInner['symbol'];
+            const symbol = this.safeSymbol(marketId, marketInner);
             const fundingRate = this.parseFundingRate(rawFundingRate, marketInner);
             fundingRates[symbol] = fundingRate;
         }
@@ -2974,7 +2990,7 @@ export default class hitbtc extends Exchange {
         }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate, 1000);
+            return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000);
         }
         let market = undefined;
         const request = {
@@ -2982,11 +2998,11 @@ export default class hitbtc extends Exchange {
         // 'symbols': Comma separated list of symbol codes,
         // 'sort': 'DESC' or 'ASC'
         // 'from': 'Datetime or Number',
-        // 'until': 'Datetime or Number',
+        // 'till': 'Datetime or Number',
         // 'limit': 100,
         // 'offset': 0,
         };
-        const [requestUntil, paramsUntil] = this.handleUntilOption('until', request, paramsPaginate);
+        const [requestUntil, paramsUntil] = this.handleUntilOption('till', request, paramsPaginate);
         if (symbol !== undefined) {
             market = this.market(symbol);
             requestUntil['symbols'] = market['id'];
@@ -3061,7 +3077,7 @@ export default class hitbtc extends Exchange {
         }
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchPositions', paramsMarketType);
         const paramsOmitted = this.omit(paramsMarginMode, ['marginMode', 'margin']);
-        let response;
+        let response = [];
         if (marginMode !== undefined) {
             response = await this.privateGetMarginAccount(this.extend(request, paramsOmitted));
         }
@@ -3110,7 +3126,8 @@ export default class hitbtc extends Exchange {
         //
         const result = [];
         for (let i = 0; i < response.length; i++) {
-            result.push(this.parsePosition(response[i]));
+            const position = this.parsePosition(this.safeDict(response, i, {}));
+            result.push(position);
         }
         return result;
     }
@@ -3240,7 +3257,7 @@ export default class hitbtc extends Exchange {
         }
         const marketId = this.safeString(position, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeSymbol(marketId, marketResolved);
         return this.safePosition({
             'info': position,
             'id': undefined,
@@ -3360,7 +3377,7 @@ export default class hitbtc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new BadSymbol(this.id + ' fetchOpenInterest() supports swap contracts only');
         }
         const request = {
@@ -3398,7 +3415,7 @@ export default class hitbtc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request = {
@@ -3467,7 +3484,7 @@ export default class hitbtc extends Exchange {
         }
         const market = this.market(symbol);
         const leverage = this.safeString(params, 'leverage');
-        if (market['swap'] === true) {
+        if (this.safeBool(market, 'swap', false)) {
             if (leverage === undefined) {
                 throw new ArgumentsRequired(this.id + ' modifyMarginHelper() requires a leverage parameter for swap markets');
             }
@@ -3691,16 +3708,18 @@ export default class hitbtc extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        if (params['margin_balance'] === undefined) {
+        const amount = this.safeNumber(params, 'margin_balance');
+        if (amount === undefined) {
             throw new ArgumentsRequired(this.id + ' setLeverage() requires a margin_balance parameter that will transfer margin to the specified trading pair');
         }
         const market = this.market(symbol);
-        const amount = this.safeNumber(params, 'margin_balance');
-        const maxLeverage = this.safeInteger(market['limits']['leverage'], 'max', 50);
+        const limits = this.safeDict(market, 'limits', {});
+        const maxLeverage = this.safeInteger(limits['leverage'], 'max', 50);
         if (market['type'] !== 'swap') {
             throw new BadSymbol(this.id + ' setLeverage() supports swap contracts only');
         }
-        if ((leverage < 1) || (leverage > maxLeverage)) {
+        const leverageNum = this.parseNumber(leverage);
+        if ((leverageNum < 1) || (leverageNum > maxLeverage)) {
             throw new BadRequest(this.id + ' setLeverage() leverage should be between 1 and ' + maxLeverage.toString() + ' for ' + symbol);
         }
         const request = {
@@ -3778,24 +3797,28 @@ export default class hitbtc extends Exchange {
         //
         const networks = this.safeList(fee, 'networks', []);
         const result = this.depositWithdrawFee(fee);
+        const networkFees = {};
         for (let j = 0; j < networks.length; j++) {
             const networkEntry = this.safeDict(networks, j);
             const networkId = this.safeString(networkEntry, 'network');
             const code = this.safeString(currency, 'code');
             const rawNetworkCode = this.networkIdToCode(networkId, code);
             const networkCodeUpper = (rawNetworkCode !== undefined) ? rawNetworkCode.toUpperCase() : undefined;
-            const networkCode = (networkCodeUpper !== undefined) ? this.safeString(this.networkAliases, networkCodeUpper, networkCodeUpper) : undefined;
+            let networkCode = undefined;
+            if (networkCodeUpper !== undefined) {
+                networkCode = this.safeString(this.networkAliases, networkCodeUpper, networkCodeUpper);
+            }
             const withdrawFee = this.safeNumber(networkEntry, 'payout_fee');
-            const isDefault = this.safeBool(networkEntry, 'default');
+            const isDefault = this.safeBool(networkEntry, 'default', false);
             const withdrawResult = {
                 'fee': withdrawFee,
                 'percentage': (withdrawFee !== undefined) ? false : undefined,
             };
-            if (isDefault === true) {
+            if (isDefault) {
                 result['withdraw'] = withdrawResult;
             }
             if (networkCode !== undefined) {
-                result['networks'][networkCode] = {
+                networkFees[networkCode] = {
                     'withdraw': withdrawResult,
                     'deposit': {
                         'fee': undefined,
@@ -3804,6 +3827,7 @@ export default class hitbtc extends Exchange {
                 };
             }
         }
+        result['networks'] = networkFees;
         return result;
     }
     /**
@@ -3898,41 +3922,30 @@ export default class hitbtc extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        let url = apiUrl + '/' + implodedPath;
-        let getRequest = undefined;
-        const keys = Object.keys(query);
-        const queryLength = keys.length;
+        const baseUrl = apiUrl + '/' + implodedPath;
+        let getRequest = '';
+        const queryString = this.urlencode(query);
         const headersValue = {
             'Content-Type': 'application/json',
         };
         if (method === 'GET') {
-            if (queryLength !== 0) {
-                getRequest = '?' + this.urlencode(query);
-                url = url + getRequest;
+            if (queryString.length !== 0) {
+                getRequest = '?' + queryString;
             }
         }
-        const bodyResolved = (method === 'GET') ? undefined : this.json(params);
+        const url = baseUrl + getRequest;
+        let bodyString = '';
+        if (method !== 'GET') {
+            bodyString = this.json(params);
+        }
         if (apiName === 'private') {
             this.checkRequiredCredentials();
-            const timestamp = this.nonce().toString();
-            const payload = [method, '/api/3/' + implodedPath];
-            if (method === 'GET') {
-                if (getRequest !== undefined) {
-                    payload.push(getRequest);
-                }
-            }
-            else {
-                if (bodyResolved !== undefined) {
-                    payload.push(bodyResolved);
-                }
-            }
-            payload.push(timestamp);
-            const payloadString = payload.join('');
+            const timestamp = this.numberToString(this.nonce());
+            const payloadString = method + '/api/3/' + implodedPath + getRequest + bodyString + timestamp;
             const signature = this.hmac(this.encode(payloadString), this.encode(this.secret), sha256, 'hex');
             const secondPayload = this.apiKey + ':' + signature + ':' + timestamp;
-            const encoded = this.stringToBase64(secondPayload);
-            headersValue['Authorization'] = 'HS256 ' + encoded;
+            headersValue['Authorization'] = 'HS256 ' + this.stringToBase64(secondPayload);
         }
-        return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue };
+        return { 'url': url, 'method': method, 'body': (method === 'GET') ? undefined : bodyString, 'headers': headersValue };
     }
 }

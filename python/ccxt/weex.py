@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.weex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, MarginMode, MarginModes, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -24,7 +24,7 @@ from ccxt.base.precise import Precise
 
 class weex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(weex, self).describe(), {
             'id': 'weex',
             'name': 'Weex',
@@ -720,7 +720,7 @@ class weex(Exchange, ImplicitAPI):
             },
         })
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     def fetch_status(self, params: dict = {}) -> Status:
@@ -895,7 +895,7 @@ class weex(Exchange, ImplicitAPI):
         networks = {}
         chains = self.safe_list(rawCurrency, 'networkList', [])
         for j in range(0, len(chains)):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             networkId = self.safe_string(chain, 'network')
             networkCode = self.network_id_to_code(networkId, code)
             if networkCode is not None:
@@ -1063,7 +1063,10 @@ class weex(Exchange, ImplicitAPI):
             pricePrecisionString = self.parse_precision(self.safe_string(market, 'pricePrecision'))
             amountPrecision = self.parse_number(amountPrecisionString)
             pricePrecision = self.parse_number(pricePrecisionString)
-        fees = self.safe_dict(self.fees, 'spot' if isSpot else 'contract', {})
+        feesKey = 'contract'
+        if isSpot:
+            feesKey = 'spot'
+        fees = self.safe_dict(self.fees, feesKey, {})
         if id is None:
             raise ExchangeError(self.id + ' method() missing id')
         return self.safe_market_structure({
@@ -1223,7 +1226,7 @@ class weex(Exchange, ImplicitAPI):
             response = [response]
         results = []
         for i in range(0, len(response)):
-            rawTicker = response[i]
+            rawTicker = self.safe_dict(response, i, {})
             # book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             marketId = self.safe_string(rawTicker, 'symbol')
             tickerMarket = self.safe_market(marketId, None, None, marketType)
@@ -1293,7 +1296,7 @@ class weex(Exchange, ImplicitAPI):
         marketId = self.safe_string(ticker, 'symbol')
         markPrice = self.safe_string(ticker, 'markPrice')
         marketType = 'spot'
-        if (markPrice is not None) or ((market is not None) and (market['contract'] is True)):
+        if (markPrice is not None) or ((market is not None) and (self.safe_bool(market, 'contract', False))):
             # 24hr swap tickers carry markPrice, but book tickers do not, so also honor the market resolved by the caller
             marketType = 'swap'
         marketResolved = self.safe_market(marketId, market, None, marketType)
@@ -1385,7 +1388,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise NotSupported(self.id + ' fetchMarkPrice() supports contract markets only')
         priceType, paramsPriceType = self.handle_option_string_and_params(params, 'fetchMarkPrice', 'priceType', 'MARK')  # the endpoint defaults to INDEX
         request = {
@@ -1460,7 +1463,7 @@ class weex(Exchange, ImplicitAPI):
         if (limit is not None) and (limit > 15):
             request['limit'] = 200  # default is 15, max is 200
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = self.publicGetApiV3MarketDepth(self.extend(request, params))
         else:
             response = self.contractGetCapiV3MarketDepth(self.extend(request, params))
@@ -1506,7 +1509,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             return self.fetch_spot_ohlcv(symbol, timeframe, since, limit, params)
         else:
             return self.fetch_contract_ohlcv(symbol, timeframe, since, limit, params)
@@ -1583,17 +1586,19 @@ class weex(Exchange, ImplicitAPI):
         if useHistory:
             if priceType is not None:
                 request['priceType'] = priceType
-            startTime = since
-            endTime = until
             now = self.milliseconds()
+            startTime = since
+            endTime = now
+            if until is not None:
+                endTime = until
             if (since is None) or (until is None):
-                duration = self.parse_timeframe(timeframe) * 1000
+                duration = self.parse_to_int(self.parse_timeframe(timeframe) * 1000)
                 # the history endpoint returns at most maxHistoricalLimit candles and serves the
                 # newest ones inside the window, so a wider window would silently drop the candles
                 # right after since, keep the window at what one call can return
-                historyLimit = maxHistoricalLimit
+                historyLimit = self.parse_to_int(maxHistoricalLimit)
                 if limit is not None and limit is not None and limit != 0:
-                    historyLimit = min(limit, maxHistoricalLimit)
+                    historyLimit = self.parse_to_int(min(limit, maxHistoricalLimit))
                 timeDelta = historyLimit * duration
                 if (since is None) and (until is None):
                     endTime = now
@@ -1606,7 +1611,7 @@ class weex(Exchange, ImplicitAPI):
                     # this.sum, a bare + is string concatenation in the php port
                     endTime = self.sum(since, timeDelta)
             # the endpoint rejects an endTime in the future (-1142), which a recent since would produce
-            if (endTime is not None) and (endTime > now):
+            if endTime > now:
                 endTime = now
             request['startTime'] = startTime
             request['endTime'] = endTime
@@ -1654,7 +1659,7 @@ class weex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = min(limit, 1000)
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = self.publicGetApiV3MarketTrades(self.extend(request, params))
         else:
             response = self.contractGetCapiV3MarketTrades(self.extend(request, params))
@@ -1733,8 +1738,11 @@ class weex(Exchange, ImplicitAPI):
         tradeMarketType = 'spot'
         if realizedPnl is not None:
             tradeMarketType = 'swap'
-        marketResolved = self.safe_market(tradeMarketId if (market is None) else None, market, None, tradeMarketType)
-        isSpot = None
+        tradeMarketIdArg = tradeMarketId
+        if market is not None:
+            tradeMarketIdArg = None
+        marketResolved = self.safe_market(tradeMarketIdArg, market, None, tradeMarketType)
+        isSpot = False
         if market is None:
             isSpot = tradeMarketType == 'spot'
         else:
@@ -1853,7 +1861,7 @@ class weex(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rates(response, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         marketId = self.safe_string(contract, 'symbol')
         symbol = self.safe_symbol(marketId, market, None, 'swap')
         timestamp = self.safe_integer(contract, 'time')
@@ -1861,8 +1869,7 @@ class weex(Exchange, ImplicitAPI):
         interval = None
         collectCycle = self.safe_string(contract, 'collectCycle')
         if collectCycle is not None:
-            interval = Precise.string_div(collectCycle, '60')
-            interval = interval + 'h'
+            interval = Precise.string_div(collectCycle, '60') + 'h'
         return {
             'info': contract,
             'symbol': symbol,
@@ -1913,7 +1920,7 @@ class weex(Exchange, ImplicitAPI):
         response = self.contractGetCapiV3MarketFundingRate(self.extend(requestUntil, paramsUntil))
         return self.parse_funding_rate_histories(response, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -1999,9 +2006,9 @@ class weex(Exchange, ImplicitAPI):
                 response = self.contractPrivateGetCapiV3SimBalance(paramsMarketType)
             else:
                 response = self.contractPrivateGetCapiV3AccountBalance(paramsMarketType)
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: object) -> Balances:
         result = {
             'info': response,
         }
@@ -2111,7 +2118,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is True:
+        if self.safe_bool(market, 'contract', False):
             return self.create_contract_order(symbol, type, side, amount, price, params)
         else:
             sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
@@ -2139,6 +2146,7 @@ class weex(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         request = self.create_spot_order_request(symbol, type, side, amount, price, params)
+        response = None
         response = self.privatePostApiV3Order(request)
         #
         #     {
@@ -2251,8 +2259,8 @@ class weex(Exchange, ImplicitAPI):
         isTakeProfit = (takeProfitPrice is not None)
         if isTrigger and (isStopLoss or isTakeProfit):
             raise BadRequest(self.id + ' createOrder() cannot use the triggerPrice parameter together with the stopLossPrice or takeProfitPrice parameters')
-        reduceOnly = self.safe_bool(query, 'reduceOnly')
-        isReduceOnly = isStopLoss or isTakeProfit or (reduceOnly is True)
+        reduceOnly = self.safe_bool(query, 'reduceOnly', False)
+        isReduceOnly = isStopLoss or isTakeProfit or reduceOnly
         positionSide = 'LONG'
         if isReduceOnly:
             if side == 'buy':
@@ -2310,26 +2318,24 @@ class weex(Exchange, ImplicitAPI):
             if isStopLoss and isTakeProfit:
                 raise BadRequest(self.id + ' createOrder() cannot use both stopLossPrice and takeProfitPrice parameters at the same time')
             request['clientAlgoId'] = clientOrderId
-            orderType = None
             if isStopLoss:
                 stopLossPriceType = self.safe_string_2(params, 'stopLossPriceType', 'triggerPriceType')
                 if stopLossPriceType is not None:
                     params['SlWorkingType'] = self.encode_trigger_price_type(stopLossPriceType)
                 params['triggerPrice'] = self.price_to_precision(symbol, stopLossPrice)
                 if isMarketOrder:
-                    orderType = 'STOP_MARKET'
+                    params['type'] = 'STOP_MARKET'
                 else:
-                    orderType = 'STOP'
+                    params['type'] = 'STOP'
             elif isTakeProfit:
                 takeProfitPriceType = self.safe_string_2(params, 'takeProfitPriceType', 'triggerPriceType')
                 if takeProfitPriceType is not None:
                     params['TpWorkingType'] = self.encode_trigger_price_type(takeProfitPriceType)
                 params['triggerPrice'] = self.price_to_precision(symbol, takeProfitPrice)
                 if isMarketOrder:
-                    orderType = 'TAKE_PROFIT_MARKET'
+                    params['type'] = 'TAKE_PROFIT_MARKET'
                 else:
-                    orderType = 'TAKE_PROFIT'
-            params['type'] = orderType
+                    params['type'] = 'TAKE_PROFIT'
         else:
             if not isMarketOrder and timeInForce is None:
                 request['timeInForce'] = 'GTC'
@@ -2766,7 +2772,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' fetchOrders() supports spot markets only')
         maxLimit = 1000
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrders', 'paginate', False)
@@ -2981,7 +2987,10 @@ class weex(Exchange, ImplicitAPI):
         orderMarketType = 'swap'
         if positionSide is None:
             orderMarketType = 'spot'
-        marketResolved = self.safe_market(orderMarketId if (market is None) else None, market, None, orderMarketType)
+        orderMarketIdArg = orderMarketId
+        if market is not None:
+            orderMarketIdArg = None
+        marketResolved = self.safe_market(orderMarketIdArg, market, None, orderMarketType)
         timestamp = self.safe_integer_n(order, ['transactTime', 'time', 'createTime'])
         rawStatus = self.safe_string_lower_2(order, 'status', 'algoStatus')  # algo (trigger) order payloads carry algoStatus instead of status
         triggerPrice = self.omit_zero(self.safe_string_2(order, 'triggerPrice', 'stopPrice'))
@@ -3196,7 +3205,6 @@ class weex(Exchange, ImplicitAPI):
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
         accountType = self.safe_string(accountsByType, marketType, marketType)
         request = {}
-        items = None
         currency = None
         if code is not None:
             currency = self.currency(code)
@@ -3209,7 +3217,8 @@ class weex(Exchange, ImplicitAPI):
                 request['limit'] = limit
             requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
             contractResponse = self.contractPrivatePostCapiV3AccountIncome(self.extend(requestUntil, paramsUntil))
-            items = self.safe_list(contractResponse, 'items', [])
+            contractItems = self.safe_list(contractResponse, 'items', [])
+            return self.parse_ledger(contractItems, currency, since, limit)
         elif accountType == 'funding':
             if since is not None:
                 request['startTime'] = since
@@ -3217,7 +3226,8 @@ class weex(Exchange, ImplicitAPI):
                 request['pageSize'] = limit
             requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
             fundingResponse = self.privatePostApiV3AccountFundingBills(self.extend(requestUntil, paramsUntil))
-            items = self.safe_list(fundingResponse, 'items', [])
+            fundingItems = self.safe_list(fundingResponse, 'items', [])
+            return self.parse_ledger(fundingItems, currency, since, limit)
         else:
             if since is not None:
                 request['after'] = since
@@ -3225,8 +3235,8 @@ class weex(Exchange, ImplicitAPI):
                 request['limit'] = limit
             requestUntil, paramsUntil = self.handle_until_option('before', request, paramsMarketType)
             billsResponse = self.privatePostApiV3AccountBills(self.extend(requestUntil, paramsUntil))
-            items = self.to_array(billsResponse)
-        return self.parse_ledger(items, currency, since, limit)
+            billsItems = self.to_array(billsResponse)
+            return self.parse_ledger(billsItems, currency, since, limit)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -3351,7 +3361,7 @@ class weex(Exchange, ImplicitAPI):
         }
         if symbol is not None:
             market = self.market(symbol)
-            if market['swap'] is not True:
+            if not self.safe_bool(market, 'swap', False):
                 raise NotSupported(self.id + ' fetchFundingHistory() supports swap contracts only')
             request['symbol'] = market['id']
         if since is not None:
@@ -3466,15 +3476,16 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        marketSymbol = self.safe_string(market, 'symbol', '')
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         if sandboxMode:
             # the demo trading API does not provide a single-position endpoint
-            return self.fetch_positions([market['symbol']], params)
+            return self.fetch_positions([marketSymbol], params)
         request = {
             'symbol': market['id'],
         }
         response = self.contractPrivateGetCapiV3AccountPositionSinglePosition(self.extend(request, params))
-        return self.parse_positions(response, [market['symbol']])
+        return self.parse_positions(response, [marketSymbol])
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -3659,7 +3670,7 @@ class weex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             # spot markets return 0 for fees
             raise NotSupported(self.id + ' fetchTradingFee() is not supported for spot markets')
         request = {
@@ -4043,8 +4054,7 @@ class weex(Exchange, ImplicitAPI):
         if (self.markets_by_id is not None) and (marketId in self.markets_by_id):
             return marketId  # a live market id, not a demo one
         if marketId.endswith('SUSDT'):
-            baseLength = len(marketId) - 5
-            return marketId[0:baseLength] + 'USDT'
+            return marketId[0:-5] + 'USDT'
         return marketId
 
     def set_sandbox_mode(self, enable: bool):
@@ -4057,14 +4067,14 @@ class weex(Exchange, ImplicitAPI):
         query = self.omit(params, self.extract_params(path))
         isBatch = (path.find('batch') >= 0)
         if not isBatch and ((method == 'GET') or (method == 'DELETE')):
-            if len(query) > 0:
+            if not self.is_empty(query):
                 endpoint += '?' + self.urlencode(query)
         isPrivate = (apiName == 'private') or (apiName == 'contractPrivate')
         hasJsonBody = isPrivate and ((method == 'POST') or isBatch)
         requestBody = None
         if hasJsonBody:
             requestBody = self.json(query)
-        requestHeaders = None
+        requestHeaders = {}
         if isPrivate:
             sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
             if (sandboxMode) and (path.find('capi/v3/sim/') != 0):
@@ -4074,7 +4084,7 @@ class weex(Exchange, ImplicitAPI):
             timestamp = self.number_to_string(self.nonce())
             payload = timestamp + method + '/' + endpoint
             if hasJsonBody:
-                payload += requestBody
+                payload = payload + self.json(query)
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
             requestHeaders = {
                 'ACCESS-KEY': self.apiKey,
@@ -4095,7 +4105,7 @@ class weex(Exchange, ImplicitAPI):
         url = baseUrl + '/' + endpoint
         return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         #     {
         #         "code": -1140,

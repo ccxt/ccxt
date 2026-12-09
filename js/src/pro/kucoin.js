@@ -6,7 +6,7 @@
 
 //  ---------------------------------------------------------------------------
 import kucoinRest from '../kucoin.js';
-import { ArgumentsRequired, ExchangeError } from '../base/errors.js';
+import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 //  ---------------------------------------------------------------------------
@@ -166,9 +166,10 @@ export default class kucoin extends kucoinRest {
             return result;
         }
         catch (e) {
-            const future = this.safeValue(this.options['urls'], connectId);
+            const urls = this.safeDict(this.options, 'urls', {});
+            const future = this.safeValue(urls, connectId);
             future.reject(e);
-            delete this.options['urls'][connectId];
+            this.options['urls'] = this.omit(urls, connectId);
         }
         return undefined;
     }
@@ -198,7 +199,7 @@ export default class kucoin extends kucoinRest {
         const requestId = this.requestId().toString();
         const market = this.market(symbol);
         let urlType = 'spot';
-        if (market['contract'] === true) {
+        if (this.safeBool(market, 'contract', false)) {
             urlType = 'futures';
         }
         const tradeType = urlType.toUpperCase();
@@ -253,6 +254,9 @@ export default class kucoin extends kucoinRest {
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' getUtaUrl() has no private websocket url');
         }
+        if (utaToken === undefined) {
+            throw new AuthenticationError(this.id + ' getUtaUrl() could not obtain a private websocket token');
+        }
         return wsUrl + '?token=' + utaToken;
     }
     async authenticateUta() {
@@ -263,7 +267,7 @@ export default class kucoin extends kucoinRest {
         const now = this.milliseconds();
         const expired = (now - lastUpdate) >= refreshInterval;
         const messageHash = 'utaToken';
-        const url = this.urls['api']['ws']['private'];
+        const url = this.safeString(this.urls['api']['ws'], 'private', '');
         const client = this.client(url);
         if ((utaToken === undefined) || expired) {
             if (messageHash in client.futures) {
@@ -303,7 +307,7 @@ export default class kucoin extends kucoinRest {
         const message = this.extend(request, params);
         const client = this.client(url);
         for (let i = 0; i < subscriptionHashes.length; i++) {
-            const subscriptionHash = subscriptionHashes[i];
+            const subscriptionHash = this.safeString(subscriptionHashes, i, '');
             if (!(subscriptionHash in client.subscriptions)) {
                 client.subscriptions[requestId] = subscriptionHash;
             }
@@ -324,7 +328,7 @@ export default class kucoin extends kucoinRest {
         }
         const client = this.client(url);
         for (let i = 0; i < subscriptionHashes.length; i++) {
-            const subscriptionHash = subscriptionHashes[i];
+            const subscriptionHash = this.safeString(subscriptionHashes, i, '');
             if (!(subscriptionHash in client.subscriptions)) {
                 client.subscriptions[requestId] = subscriptionHash;
             }
@@ -348,7 +352,7 @@ export default class kucoin extends kucoinRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         let messageHash = 'ticker:' + symbolValue;
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchTicker', 'uta', false);
         if (uta) {
@@ -359,9 +363,12 @@ export default class kucoin extends kucoinRest {
         const isFuturesMethod = market['contract'];
         const url = await this.negotiate(false, isFuturesMethod);
         const [spotMethod, paramsSpotMethod] = this.handleOptionStringAndParams(paramsUta, 'watchTicker', 'spotMethod', '/market/snapshot');
-        const method = (isFuturesMethod === true) ? '/contractMarket/ticker' : spotMethod;
         const query = (isFuturesMethod === true) ? paramsUta : paramsSpotMethod;
-        const topic = method + ':' + market['id'];
+        const tickerMarketId = this.safeString(market, 'id', '');
+        let topic = '/contractMarket/ticker:' + tickerMarketId;
+        if (isFuturesMethod !== true) {
+            topic = spotMethod + ':' + tickerMarketId;
+        }
         return await this.subscribe(url, messageHash, topic, query);
     }
     /**
@@ -381,7 +388,7 @@ export default class kucoin extends kucoinRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const isFuturesMethod = market['contract'];
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'unWatchTicker', 'uta', false);
         const subscription = {
@@ -400,9 +407,12 @@ export default class kucoin extends kucoinRest {
         else {
             const url = await this.negotiate(false, isFuturesMethod);
             const [spotMethod, paramsSpotMethod] = this.handleOptionStringAndParams(paramsUta, 'watchTicker', 'spotMethod', '/market/snapshot');
-            const method = (isFuturesMethod === true) ? '/contractMarket/ticker' : spotMethod;
             const query = (isFuturesMethod === true) ? paramsUta : paramsSpotMethod;
-            const topic = method + ':' + market['id'];
+            const tickerMarketId = this.safeString(market, 'id', '');
+            let topic = '/contractMarket/ticker:' + tickerMarketId;
+            if (isFuturesMethod !== true) {
+                topic = spotMethod + ':' + tickerMarketId;
+            }
             const messageHash = 'unsubscribe:' + subMessageHash;
             subscription['messageHashes'] = [messageHash, topic];
             subscription['subMessageHashes'] = [subMessageHash, topic];
@@ -455,7 +465,7 @@ export default class kucoin extends kucoinRest {
                 const symbol = symbolsNormalized[i];
                 messageHashes.push('ticker:' + symbol);
                 const market = this.market(symbol);
-                topics.push(method + ':' + market['id']);
+                topics.push(method + ':' + this.safeString(market, 'id', ''));
             }
         }
         const url = await this.negotiate(false, isFuturesMethod);
@@ -522,7 +532,7 @@ export default class kucoin extends kucoinRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = this.safeString(symbolsNormalized, i);
             const market = this.market(symbol);
-            const subMessageHash = messageHash + ':' + market['symbol'];
+            const subMessageHash = messageHash + ':' + this.safeString(market, 'symbol', '');
             messageHashes.push(subMessageHash);
         }
         const tickers = await this.subscribePublicMultipleUta(messageHashes, 'ticker', symbolsNormalized, params);
@@ -623,10 +633,9 @@ export default class kucoin extends kucoinRest {
             const data = this.safeDict(message, 'data', {});
             const rawTicker = this.safeDict(data, 'data', data);
             const ticker = this.parseSpotOrUtaTicker(rawTicker, market);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol', '');
             this.tickers[symbol] = ticker;
-            const messageHash = 'ticker:' + symbol;
-            client.resolve(ticker, messageHash);
+            client.resolve(ticker, 'ticker:' + symbol);
             // watchTickers
             const allTickers = {};
             allTickers[symbol] = ticker;
@@ -663,8 +672,7 @@ export default class kucoin extends kucoinRest {
         const market = this.safeMarket(marketId, undefined, '-');
         const ticker = this.parseTicker(data, market);
         this.tickers[market['symbol']] = ticker;
-        const messageHash = 'ticker:' + market['symbol'];
-        client.resolve(ticker, messageHash);
+        client.resolve(ticker, 'ticker:' + this.safeString(market, 'symbol', ''));
     }
     handleUtaTicker(client, message) {
         //
@@ -704,8 +712,7 @@ export default class kucoin extends kucoinRest {
         const market = this.safeMarket(marketId);
         const ticker = this.parseWsUtaTicker(data, market);
         this.tickers[market['symbol']] = ticker;
-        const messageHash = 'uta:ticker:' + market['symbol'];
-        client.resolve(ticker, messageHash);
+        client.resolve(ticker, 'uta:ticker:' + this.safeString(market, 'symbol', ''));
     }
     parseWsUtaTicker(ticker, market = undefined) {
         const symbol = this.safeString(market, 'symbol');
@@ -829,7 +836,7 @@ export default class kucoin extends kucoinRest {
         // }
         //
         const parsedTicker = this.parseWsBidAsk(message);
-        const symbol = parsedTicker['symbol'];
+        const symbol = this.safeString(parsedTicker, 'symbol', '');
         this.bidsasks[symbol] = parsedTicker;
         const messageHash = 'bidask@' + symbol;
         client.resolve(parsedTicker, messageHash);
@@ -838,7 +845,7 @@ export default class kucoin extends kucoinRest {
         const topic = this.safeString(ticker, 'topic');
         if (topic.indexOf('contractMarket') < 0) {
             const parts = topic.split(':');
-            const marketId = parts[1];
+            const marketId = this.safeString(parts, 1);
             const marketResolved = this.safeMarket(marketId, market);
             const symbol = this.safeString(marketResolved, 'symbol');
             const data = this.safeDict(ticker, 'data', {});
@@ -895,7 +902,7 @@ export default class kucoin extends kucoinRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const period = this.safeString(this.timeframes, timeframe, timeframe);
         let messageHash = 'candles:' + symbolValue + ':' + timeframe;
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchOHLCV', 'uta', false);
@@ -915,7 +922,7 @@ export default class kucoin extends kucoinRest {
             if (isFuturesMethod === true) {
                 channelName = '/contractMarket/limitCandle:';
             }
-            const topic = channelName + market['id'] + '_' + period;
+            const topic = channelName + this.safeString(market, 'id', '') + '_' + period;
             ohlcv = await this.subscribe(url, messageHash, topic, paramsUta);
         }
         let limitResolved = limit;
@@ -942,7 +949,7 @@ export default class kucoin extends kucoinRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const uta = false;
         const [utaOption, paramsUta] = this.handleOptionBoolAndParams(params, 'unWatchOHLCV', 'uta', uta);
         const period = this.safeString(this.timeframes, timeframe, timeframe);
@@ -972,7 +979,7 @@ export default class kucoin extends kucoinRest {
                 channelName = '/contractMarket/limitCandle:';
             }
             const messageHash = 'unsubscribe:' + subMessageHash;
-            const topic = channelName + market['id'] + '_' + period;
+            const topic = channelName + this.safeString(market, 'id', '') + '_' + period;
             // we have to add the topic to the messageHashes and subMessageHashes
             // because handleSubscriptionStatus needs them to remove the subscription from the client
             // without them subscription would never be removed and re-subscribe would fail because of duplicate subscriptionHash
@@ -1031,7 +1038,7 @@ export default class kucoin extends kucoinRest {
         // use a reverse lookup in a static map instead
         const timeframe = this.findTimeframe(interval);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'candles:' + symbol + ':' + timeframe;
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
         let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
@@ -1079,7 +1086,7 @@ export default class kucoin extends kucoinRest {
         const data = this.safeDict(message, 'd', {});
         const marketId = this.safeString(data, 's');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const interval = this.safeString(data, 'i');
         const timeframe = this.findTimeframe(interval);
         const messageHash = 'uta:candles:' + symbol + ':' + timeframe;
@@ -1121,7 +1128,7 @@ export default class kucoin extends kucoinRest {
         if (utaOption) {
             await this.loadMarkets();
             const market = this.market(symbol);
-            const symbolResolved = market['symbol'];
+            const symbolResolved = this.safeString(market, 'symbol', '');
             const messageHash = 'uta:trades:' + symbolResolved;
             const channel = 'trade';
             const trades = await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta);
@@ -1170,7 +1177,7 @@ export default class kucoin extends kucoinRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             messageHashes.push('trades:' + symbol);
-            const marketId = marketIds[i];
+            const marketId = this.safeString(marketIds, i, '');
             subscriptionHashes.push(channelName + marketId);
         }
         const trades = await this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, params);
@@ -1245,7 +1252,7 @@ export default class kucoin extends kucoinRest {
         if (utaOption) {
             await this.loadMarkets();
             const market = this.market(symbol);
-            const symbolResolved = market['symbol'];
+            const symbolResolved = this.safeString(market, 'symbol', '');
             const subMessageHash = 'uta:trades:' + symbolResolved;
             const messageHash = 'unsubscribe:' + subMessageHash;
             const channel = 'trade';
@@ -1284,7 +1291,7 @@ export default class kucoin extends kucoinRest {
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
         const trade = this.parseTrade(data, market);
-        const symbol = trade['symbol'];
+        const symbol = this.safeString(trade, 'symbol', '');
         const messageHash = 'trades:' + symbol;
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -1315,7 +1322,7 @@ export default class kucoin extends kucoinRest {
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
         const trade = this.parseWsUtaTrade(data, market);
-        const symbol = trade['symbol'];
+        const symbol = this.safeString(trade, 'symbol', '');
         const messageHash = 'uta:trades:' + symbol;
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -1408,7 +1415,7 @@ export default class kucoin extends kucoinRest {
         if (uta) {
             await this.loadMarkets();
             const market = this.market(symbol);
-            const symbolResolved = market['symbol'];
+            const symbolResolved = this.safeString(market, 'symbol', '');
             // depth: '1', '5', '50' or 'increment'
             const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsUta, 'watchOrderBook', 'utaDepth', 'increment');
             const messageHash = 'uta:orderbook:' + symbolResolved + ':depth:' + depth;
@@ -1451,7 +1458,7 @@ export default class kucoin extends kucoinRest {
         if (uta) {
             await this.loadMarkets();
             const market = this.market(symbol);
-            const symbolResolved = market['symbol'];
+            const symbolResolved = this.safeString(market, 'symbol', '');
             // depth: '1', '5', '50' or 'increment'
             const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsUta, 'watchOrderBook', 'utaDepth', 'increment');
             const paramsExtended = this.extend(paramsDepth, {
@@ -1529,7 +1536,7 @@ export default class kucoin extends kucoinRest {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             messageHashes.push('orderbook:' + symbol);
-            const marketId = marketIds[i];
+            const marketId = this.safeString(marketIds, i, '');
             subscriptionHashes.push(method + ':' + marketId);
         }
         let subscription = {};
@@ -1663,11 +1670,9 @@ export default class kucoin extends kucoinRest {
             if (!(symbol in this.orderbooks)) {
                 this.orderbooks[symbol] = this.orderBook();
             }
-            else {
-                const orderbook = this.orderbooks[symbol];
-                orderbook.reset();
-            }
-            this.orderbooks[symbol]['symbol'] = symbol;
+            const storedBook = this.orderbooks[symbol];
+            storedBook.reset();
+            storedBook['symbol'] = this.safeSymbol(marketId, undefined, '-');
         }
         else {
             if (!(symbol in this.orderbooks)) {
@@ -1677,18 +1682,18 @@ export default class kucoin extends kucoinRest {
             const nonce = this.safeInteger(orderbook, 'nonce');
             const deltaEnd = this.safeInteger2(data, 'sequenceEnd', 'timestamp');
             if (nonce === undefined) {
-                const cacheLength = orderbook.cache.length;
+                const cacheLength = this.parseToInt(orderbook.cache.length);
                 const subscriptions = Object.keys(client.subscriptions);
                 let subscription = undefined;
                 for (let i = 0; i < subscriptions.length; i++) {
                     const key = subscriptions[i];
-                    if ((key.indexOf(topicSymbol) >= 0) && (key.indexOf(topicChannel) >= 0)) {
+                    if ((topicSymbol !== undefined) && (topicChannel !== undefined) && (key.indexOf(topicSymbol) >= 0) && (key.indexOf(topicChannel) >= 0)) {
                         subscription = client.subscriptions[key];
                         break;
                     }
                 }
                 const limit = this.safeInteger(subscription, 'limit');
-                const snapshotDelay = this.handleOption('watchOrderBook', 'snapshotDelay', 5);
+                const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 5));
                 if (cacheLength === snapshotDelay) {
                     this.spawn(this.loadOrderBook, client, messageHash, symbol, limit, {});
                 }
@@ -1699,8 +1704,9 @@ export default class kucoin extends kucoinRest {
                 return;
             }
         }
-        this.handleBookDelta(this.orderbooks[symbol], data);
-        client.resolve(this.orderbooks[symbol], messageHash);
+        const book = this.orderbooks[symbol];
+        this.handleBookDelta(book, data);
+        client.resolve(book, messageHash);
     }
     handleUtaOrderBook(client, message) {
         //
@@ -1724,13 +1730,13 @@ export default class kucoin extends kucoinRest {
         const data = this.safeDict(message, 'd', {});
         const marketId = this.safeString(data, 's');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const timestamp = this.safeIntegerProduct(data, 'M', 0.000001);
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook();
         }
         const orderbook = this.orderbooks[symbol];
-        const depth = this.safeString(message, 'dp');
+        const depth = this.safeString(message, 'dp', '');
         const messageHash = 'uta:orderbook:' + symbol + ':depth:' + depth;
         if (type === 'snapshot') {
             const parsed = this.parseOrderBook(data, symbol, timestamp, 'b', 'a', 0, 1);
@@ -1742,10 +1748,10 @@ export default class kucoin extends kucoinRest {
             const nonce = this.safeInteger(orderbook, 'nonce');
             const deltaEnd = this.safeInteger(data, 'C');
             if (nonce === undefined) {
-                const cacheLength = orderbook.cache.length;
+                const cacheLength = this.parseToInt(orderbook.cache.length);
                 const subscription = this.safeDict(client.subscriptions, messageHash, {});
                 const limit = this.safeInteger(subscription, 'limit');
-                const snapshotDelay = this.handleOption('watchOrderBook', 'snapshotDelay', 5);
+                const snapshotDelay = this.parseToInt(this.handleOption('watchOrderBook', 'snapshotDelay', 5));
                 const utaParams = {
                     'uta': true,
                 };
@@ -1759,8 +1765,9 @@ export default class kucoin extends kucoinRest {
                 return;
             }
         }
-        this.handleBookDelta(this.orderbooks[symbol], data);
-        client.resolve(this.orderbooks[symbol], messageHash);
+        const book = this.orderbooks[symbol];
+        this.handleBookDelta(book, data);
+        client.resolve(book, messageHash);
     }
     getCacheIndex(orderbook, cache) {
         const firstDelta = this.safeDict(cache, 0);
@@ -1794,7 +1801,6 @@ export default class kucoin extends kucoinRest {
         orderbook['timestamp'] = timestamp;
         orderbook['datetime'] = this.iso8601(timestamp);
         const change = this.safeString(delta, 'change');
-        const changes = this.safeDict(delta, 'changes', delta);
         const storedBids = orderbook['bids'];
         const storedAsks = orderbook['asks'];
         if (change !== undefined) {
@@ -1815,15 +1821,9 @@ export default class kucoin extends kucoinRest {
                 storedAsks.storeArray(value);
             }
         }
-        else if (changes !== undefined) {
-            const bids = this.safeList(changes, 'bids', []);
-            const asks = this.safeList(changes, 'asks', []);
-            this.handleBidAsks(storedBids, bids);
-            this.handleBidAsks(storedAsks, asks);
-        }
         else {
-            const bids = this.safeList2(delta, 'bids', 'b', []);
-            const asks = this.safeList2(delta, 'asks', 'a', []);
+            const bids = this.safeList(this.safeDict(delta, 'changes', delta), 'bids', []);
+            const asks = this.safeList(this.safeDict(delta, 'changes', delta), 'asks', []);
             this.handleBidAsks(storedBids, bids);
             this.handleBidAsks(storedAsks, asks);
         }
@@ -1836,9 +1836,9 @@ export default class kucoin extends kucoinRest {
     }
     handleOrderBookSubscription(client, message, subscription) {
         const limit = this.safeInteger(subscription, 'limit');
-        let symbols = this.safeList(subscription, 'symbols');
+        const symbols = this.safeStringList(subscription, ['symbols', 'symbol']);
         if (symbols === undefined) {
-            symbols = [this.safeString(subscription, 'symbol')];
+            return;
         }
         const limits = this.safeDict(this.options, 'orderBookLimits', {});
         for (let i = 0; i < symbols.length; i++) {
@@ -1883,24 +1883,26 @@ export default class kucoin extends kucoinRest {
         const subscription = this.safeDict(client.subscriptions, subscriptionHash);
         delete client.subscriptions[id];
         const method = this.safeValue(subscription, 'method');
-        if (method !== undefined) {
-            method.call(this, client, message, subscription);
+        if ((subscription !== undefined) && (method !== undefined)) {
+            this.handleOrderBookSubscription(client, message, subscription);
         }
         const isUnSub = this.safeBool(subscription, 'unsubscribe', false);
         if (isUnSub) {
-            const messageHashes = this.safeList(subscription, 'messageHashes', []);
+            const messageHashes = this.safeStringList(subscription, ['messageHashes']);
             const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-            for (let i = 0; i < messageHashes.length; i++) {
-                const messageHash = messageHashes[i];
-                const subHash = subMessageHashes[i];
-                this.cleanUnsubscription(client, subHash, messageHash);
+            if (messageHashes !== undefined) {
+                for (let i = 0; i < messageHashes.length; i++) {
+                    const messageHash = this.safeString(messageHashes, i);
+                    const subHash = this.safeString(subMessageHashes, i);
+                    this.cleanUnsubscription(client, subHash, messageHash);
+                }
             }
             const topic = this.safeString(subscription, 'topic');
             if (topic === 'fundingRate') {
                 // todo: add fundingRate topic to cleanCache
                 const symbols = this.safeList(subscription, 'symbols', []);
                 for (let i = 0; i < symbols.length; i++) {
-                    const symbol = symbols[i];
+                    const symbol = this.safeString(symbols, i, '');
                     if (symbol in this.fundingRates) {
                         delete this.fundingRates[symbol];
                     }
@@ -2105,7 +2107,7 @@ export default class kucoin extends kucoinRest {
         let timestamp = this.safeInteger2(order, 'orderTime', 'createdAt');
         const marketId = this.safeString(order, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        if (marketResolved['contract'] === true) {
+        if (this.safeBool(marketResolved, 'contract', false)) {
             timestamp = this.safeIntegerProduct(order, 'orderTime', 0.000001);
         }
         const triggerPrice = this.safeString(order, 'stopPrice');
@@ -2244,7 +2246,7 @@ export default class kucoin extends kucoinRest {
         //        "type": "open"
         //    }
         //
-        const data = this.safeDict(message, 'data');
+        const data = this.safeDict(message, 'data', {});
         const tradeId = this.safeString(data, 'tradeId');
         if (tradeId !== undefined) {
             this.handleMyTrade(client, message);
@@ -2271,12 +2273,12 @@ export default class kucoin extends kucoinRest {
             // derives cost from the order price otherwise, which is wrong for
             // orders filled at better prices, so the accumulated values win on
             // the non match messages, see https://github.com/ccxt/ccxt/issues/19083
-            if (order['average'] !== undefined) {
-                parsed['average'] = order['average'];
-                parsed['cost'] = order['cost'];
+            if (this.safeNumber(order, 'average') !== undefined) {
+                parsed['average'] = this.safeNumber(order, 'average');
+                parsed['cost'] = this.safeNumber(order, 'cost');
             }
-            if (parsed['filled'] === undefined) {
-                parsed['filled'] = order['filled'];
+            if (this.safeNumber(parsed, 'filled') === undefined) {
+                parsed['filled'] = this.safeNumber(order, 'filled');
             }
         }
         // accumulate the average fill price and cost from the match messages,
@@ -2301,7 +2303,7 @@ export default class kucoin extends kucoinRest {
         const suffix = this.getOrdersMessageHashSuffix(topic);
         const typeSpecificMessageHash = messageHash + suffix;
         client.resolve(cachedOrders, typeSpecificMessageHash);
-        const symbolSpecificMessageHash = messageHash + ':' + symbol;
+        const symbolSpecificMessageHash = messageHash + ':' + this.safeString(parsed, 'symbol', '');
         client.resolve(cachedOrders, symbolSpecificMessageHash);
     }
     handleUtaOrder(client, message) {
@@ -2353,7 +2355,6 @@ export default class kucoin extends kucoinRest {
         //
         const data = this.safeDict(message, 'd', {});
         const parsed = this.parseWsUtaOrder(data);
-        const symbol = this.safeString(parsed, 'symbol');
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById(limit);
@@ -2361,8 +2362,7 @@ export default class kucoin extends kucoinRest {
         const cachedOrders = this.orders;
         cachedOrders.append(parsed);
         const messageHash = 'uta:orders';
-        const symbolSpecificMessageHash = messageHash + ':' + symbol;
-        client.resolve(cachedOrders, symbolSpecificMessageHash);
+        client.resolve(cachedOrders, messageHash + ':' + this.safeString(parsed, 'symbol', ''));
         client.resolve(cachedOrders, messageHash);
     }
     /**
@@ -2393,8 +2393,8 @@ export default class kucoin extends kucoinRest {
         if (market !== undefined) {
             symbolResolved = this.safeString(market, 'symbol');
         }
-        if (market !== undefined) {
-            messageHash = messageHash + ':' + market['symbol'];
+        if (symbolResolved !== undefined) {
+            messageHash = messageHash + ':' + symbolResolved;
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
         const isFuturesMethod = ((marketType !== 'spot') && (marketType !== 'margin'));
@@ -2480,11 +2480,11 @@ export default class kucoin extends kucoinRest {
         const myTrades = this.myTrades;
         myTrades.append(parsed);
         const messageHash = 'myTrades';
-        const topic = this.safeString(message, 'topic');
+        const topic = this.safeString(message, 'topic', '');
         const suffix = this.getMyTradesMessageHashSuffix(topic);
         const typeSpecificMessageHash = messageHash + suffix;
         client.resolve(this.myTrades, typeSpecificMessageHash);
-        const symbolSpecificMessageHash = messageHash + ':' + parsed['symbol'];
+        const symbolSpecificMessageHash = messageHash + ':' + this.safeString(parsed, 'symbol', '');
         client.resolve(this.myTrades, symbolSpecificMessageHash);
     }
     handleUtaMyTrade(client, message) {
@@ -2509,7 +2509,6 @@ export default class kucoin extends kucoinRest {
         const marketId = this.safeString(data, 's');
         const market = this.safeMarket(marketId);
         const trade = this.parseWsUtaTrade(data, market);
-        const symbol = trade['symbol'];
         if (this.myTrades === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById(limit);
@@ -2517,9 +2516,8 @@ export default class kucoin extends kucoinRest {
         const cache = this.myTrades;
         cache.append(trade);
         const messageHash = 'uta:myTrades';
-        const symbolMessageHash = messageHash + ':' + symbol;
         client.resolve(this.myTrades, messageHash);
-        client.resolve(cache, symbolMessageHash);
+        client.resolve(cache, messageHash + ':' + this.safeString(trade, 'symbol', ''));
     }
     parseWsTrade(trade, market = undefined) {
         //
@@ -2564,7 +2562,7 @@ export default class kucoin extends kucoinRest {
         //
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const type = this.safeString(trade, 'orderType');
         const side = this.safeString(trade, 'side');
         const tradeId = this.safeString(trade, 'tradeId');
@@ -2577,7 +2575,7 @@ export default class kucoin extends kucoinRest {
         }
         const order = this.safeString(trade, 'orderId');
         const timestamp = this.safeIntegerProduct2(trade, 'ts', 'time', 0.000001);
-        const feeCurrency = marketResolved['quote'];
+        const feeCurrency = this.safeString(marketResolved, 'quote');
         const feeRate = this.safeString(trade, 'feeRate');
         const feeCost = this.safeString(trade, 'fee');
         return this.safeTrade({
@@ -2789,29 +2787,31 @@ export default class kucoin extends kucoinRest {
         }
         const accountsByType = this.safeDict(this.options, 'accountsByType');
         const uniformType = this.safeString(accountsByType, requestAccountType, 'trade');
-        if (!(uniformType in this.balance)) {
-            this.balance[uniformType] = {};
+        if (uniformType !== undefined) {
+            if (!(uniformType in this.balance)) {
+                this.balance[uniformType] = {};
+            }
+            const balance = this.safeDict(this.balance, uniformType, {});
+            balance['info'] = data;
+            const timestamp = this.safeInteger2(data, 'time', 'timestamp');
+            balance['timestamp'] = timestamp;
+            balance['datetime'] = this.iso8601(timestamp);
+            const code = this.safeCurrencyCode(currencyId);
+            const account = this.account();
+            let used = this.safeString2(data, 'hold', 'holdBalance');
+            const isolatedPosMargin = this.omitZero(this.safeString(data, 'isolatedPosMargin'));
+            if (isolatedPosMargin !== undefined) {
+                used = Precise.stringAdd(used, isolatedPosMargin);
+            }
+            account['free'] = this.safeString2(data, 'available', 'availableBalance');
+            account['used'] = used;
+            account['total'] = this.safeString(data, 'total');
+            if (code !== undefined) {
+                balance[code] = account;
+            }
+            this.balance[uniformType] = this.safeBalance(balance);
+            client.resolve(this.balance[uniformType], uniformType + ':balance');
         }
-        this.balance[uniformType]['info'] = data;
-        const timestamp = this.safeInteger2(data, 'time', 'timestamp');
-        this.balance[uniformType]['timestamp'] = timestamp;
-        this.balance[uniformType]['datetime'] = this.iso8601(timestamp);
-        const code = this.safeCurrencyCode(currencyId);
-        const account = this.account();
-        let used = this.safeString2(data, 'hold', 'holdBalance');
-        const isolatedPosMargin = this.omitZero(this.safeString(data, 'isolatedPosMargin'));
-        if (isolatedPosMargin !== undefined) {
-            used = Precise.stringAdd(used, isolatedPosMargin);
-        }
-        account['free'] = this.safeString2(data, 'available', 'availableBalance');
-        account['used'] = used;
-        account['total'] = this.safeString(data, 'total');
-        if ((uniformType !== undefined) && (code !== undefined)) {
-            this.balance[uniformType][code] = account;
-        }
-        this.balance[uniformType] = this.safeBalance(this.balance[uniformType]);
-        const messageHash = uniformType + ':balance';
-        client.resolve(this.balance[uniformType], messageHash);
     }
     handleUtaBalance(client, message) {
         //
@@ -2836,18 +2836,19 @@ export default class kucoin extends kucoinRest {
         if (!(type in this.balance)) {
             this.balance[type] = {};
         }
-        this.balance[type]['info'] = data;
+        const balance = this.safeDict(this.balance, type, {});
+        balance['info'] = data;
         const timestamp = this.safeIntegerProduct(data, 'U', 0.000001);
-        this.balance[type]['timestamp'] = timestamp;
-        this.balance[type]['datetime'] = this.iso8601(timestamp);
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601(timestamp);
         const account = this.account();
         account['free'] = this.safeString(data, 'a');
         account['used'] = this.safeString(data, 'h');
         account['total'] = this.safeString(data, 'b');
         if (code !== undefined) {
-            this.balance[type][code] = account;
+            balance[code] = account;
         }
-        this.balance[type] = this.safeBalance(this.balance[type]);
+        this.balance[type] = this.safeBalance(balance);
         const messageHash = type + ':balance';
         client.resolve(this.balance[type], messageHash);
     }
@@ -2869,11 +2870,11 @@ export default class kucoin extends kucoinRest {
         }
         const url = await this.negotiate(true);
         const market = this.market(symbol);
-        const topic = '/contract/position:' + market['id'];
+        const topic = '/contract/position:' + this.safeString(market, 'id', '');
         const request = {
             'privateChannel': true,
         };
-        const messageHash = 'position:' + market['symbol'];
+        const messageHash = 'position:' + this.safeString(market, 'symbol', '');
         const client = this.client(url);
         this.setPositionCache(client, symbol);
         const fetchPositionSnapshot = this.handleOption('watchPosition', 'fetchPositionSnapshot', true);
@@ -2921,7 +2922,7 @@ export default class kucoin extends kucoinRest {
         }
         const url = await this.getUtaUrl();
         const client = this.client(url);
-        this.setPositionsCache(client, utaOption);
+        this.setPositionsCache(client, utaOption === true);
         const fetchPositionSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionSnapshot = this.handleOption('watchPositions', 'awaitPositionsSnapshot', true);
         const cache = this.positions;
@@ -2943,8 +2944,7 @@ export default class kucoin extends kucoinRest {
         if (this.positions === undefined) {
             return undefined;
         }
-        const cache = this.positions.hashmap;
-        const symbolCache = this.safeDict(cache, symbol, {});
+        const symbolCache = this.safeDict(this.positions.hashmap, symbol, {});
         const values = Object.values(symbolCache);
         return this.safeDict(values, 0);
     }
@@ -3114,7 +3114,10 @@ export default class kucoin extends kucoinRest {
             }
         }
         const position = this.extend(currentPosition, newPosition);
-        cache.append(position);
+        // the cache exists once watchPosition(s) set it up
+        if (cache !== undefined) {
+            cache.append(position);
+        }
         client.resolve(position, messageHash);
     }
     handleUtaPosition(client, message) {
@@ -3190,7 +3193,7 @@ export default class kucoin extends kucoinRest {
         //
         const marketId = this.safeString(position, 's');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const timestamp = this.safeIntegerProduct(position, 'O', 0.000001);
         const amountString = this.safeString(position, 'q');
         const size = Precise.stringAbs(amountString);
@@ -3290,11 +3293,11 @@ export default class kucoin extends kucoinRest {
         //
         const data = this.safeDict(message, 'd', {});
         const fundingRate = this.parseWsFundingRate(data);
-        const symbol = fundingRate['symbol'];
+        const symbol = this.safeString(fundingRate, 'symbol');
         if (symbol !== undefined) {
             this.fundingRates[symbol] = fundingRate;
         }
-        const messageHash = 'fundingRate:' + symbol;
+        const messageHash = 'fundingRate:' + this.safeString(fundingRate, 'symbol', '');
         client.resolve(fundingRate, messageHash);
     }
     parseWsFundingRate(data, market = undefined) {
@@ -3507,9 +3510,10 @@ export default class kucoin extends kucoinRest {
             if (client.url.indexOf('connectId=' + type + 'Futures') >= 0) {
                 type += 'Futures';
             }
-            this.options['urls'][type] = undefined;
+            const urls = this.safeDict(this.options, 'urls', {});
+            this.options['urls'] = this.omit(urls, type);
         }
-        this.handleErrors(1, '', client.url, '', {}, data, message, {}, {});
+        this.handleErrors(1, '', client.url, '', {}, data, message, {}, undefined);
         return false;
     }
     handleMessage(client, message) {

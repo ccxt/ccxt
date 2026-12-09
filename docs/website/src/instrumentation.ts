@@ -28,9 +28,35 @@ export async function register() {
     } catch (err) {
       // a failed sweep keeps the previous snapshot on disk; never crash the server
       console.error('[health-monitor] sweep failed:', err);
+      const { captureServerException, serverLog } = await import('./lib/posthog-server');
+      captureServerException(err, { source: 'health_monitor' });
+      serverLog('error', 'health monitor sweep failed', { error_class: err instanceof Error ? err.name : 'unknown' });
     }
   };
   void run(); // first snapshot immediately, but don't block server boot on it
   // unref: a pending timer must not keep the process alive on shutdown
   setInterval(run, CHECK_INTERVAL_MS).unref();
+}
+
+// Next.js calls this when a Server Component, Route Handler or Server Action throws: report
+// it to PostHog Error tracking and Logs (src/lib/posthog-server.ts; a no-op when analytics is
+// off). Only the route and method go with it: no headers, query string or body.
+export async function onRequestError(
+  error: unknown,
+  request: { path: string; method: string },
+  context: { routerKind: string; routePath: string; routeType: string },
+) {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { captureServerException, serverLog } = await import('./lib/posthog-server');
+    const properties = {
+      source: 'onRequestError',
+      method: request.method,
+      path: request.path.split('?')[0],
+      route_path: context.routePath,
+      route_type: context.routeType,
+      router_kind: context.routerKind,
+    };
+    captureServerException(error, properties);
+    serverLog('error', 'request failed', { ...properties, error_class: error instanceof Error ? error.name : 'unknown' });
+  }
 }

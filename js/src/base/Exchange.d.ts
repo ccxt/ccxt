@@ -5,6 +5,7 @@ import { type FutureInterface } from './ws/Future.js';
 import { WsOrderBook, IndexedOrderBook, CountedOrderBook } from './ws/OrderBook.js';
 import type { Market, Trade, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFee, DepositWithdrawFees, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CancellationRequest, IsolatedBorrowRate, IsolatedBorrowRates, CrossBorrowRates, CrossBorrowRate, Dict, FundingRates, LeverageTiers, Bool, int, DepositAddress, LongShortRatio, OrderBooks, OpenInterests, ConstructorArgs, ADL, NullableDict, SubType, NestedDictionary, List, NullableList, Status, PositionModeInfo, MarginLoan, AllGreeks, DepositAddresses, OrderBookL3 } from './types.js';
 import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
+import { decryptPrivateKey } from './functions/crypto-decrypt.js';
 export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, Bool, OrderType, OrderSide, Position, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, CrossBorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, Conversion, DepositAddress, LongShortRatio, ADL } from './types.js';
 /**
  * @class Exchange
@@ -14,7 +15,7 @@ export declare class BaseExchange {
     static ccxtVersion: string;
     options: Dict;
     isSandboxModeEnabled: boolean;
-    api: Dictionary<any>;
+    api: Dictionary<Dict>;
     certified: boolean;
     pro: boolean;
     countries: Strings;
@@ -98,10 +99,11 @@ export declare class BaseExchange {
     ohlcvs: Dictionary<Dictionary<ArrayCacheByTimestamp>>;
     myLiquidations: ArrayCache | undefined;
     myTrades: ArrayCache | undefined;
-    positions: any;
+    positions: ArrayCache | undefined;
+    positionsByType: Dictionary<ArrayCache>;
     urls: {
         logo?: string;
-        api: NestedDictionary;
+        api: Dict;
         test: NestedDictionary;
         www?: string;
         doc?: string[];
@@ -122,7 +124,7 @@ export declare class BaseExchange {
     enableLastHttpResponse: boolean;
     enableLastResponseHeaders: boolean;
     last_http_response: string | undefined;
-    last_json_response: any;
+    last_json_response: Dict | undefined;
     last_response_headers: Dictionary<string> | undefined;
     last_request_headers: Dictionary<string> | undefined;
     last_request_body: any;
@@ -133,7 +135,7 @@ export declare class BaseExchange {
     id: string;
     markets: Dictionary<any> | undefined;
     has: Dictionary<boolean | 'emulated' | undefined>;
-    features: Dictionary<Dictionary<any> | undefined>;
+    features: Dictionary<NullableDict>;
     status: {
         status: Str;
         updated: Num;
@@ -180,7 +182,7 @@ export declare class BaseExchange {
             deposit: {};
         };
     };
-    markets_by_id: Dictionary<any> | undefined;
+    markets_by_id: Dictionary<any[]> | undefined;
     symbols: string[];
     ids: Strings;
     currencies: Currencies;
@@ -196,7 +198,7 @@ export declare class BaseExchange {
     hostname: Str;
     precisionMode: Int;
     paddingMode: Int;
-    exceptions: Dict;
+    exceptions: Dictionary<Dict>;
     timeframes: Dictionary<number | string>;
     version: Str;
     name: Str;
@@ -212,7 +214,7 @@ export declare class BaseExchange {
     alias: boolean;
     clients: Dictionary<WsClient>;
     newUpdates: boolean;
-    streaming: Dictionary<any>;
+    streaming: Dictionary<Dict>;
     sleep: typeof functions.sleep;
     deepExtend: typeof functions.deepExtend;
     deepExtendSafe: typeof functions.deepExtend;
@@ -221,7 +223,6 @@ export declare class BaseExchange {
     clone: typeof functions.clone;
     unique: typeof functions.unique;
     indexBy: typeof functions.indexBy;
-    indexBySafe: typeof functions.indexBy;
     roundTimeframe: typeof functions.roundTimeframe;
     sortBy: typeof functions.sortBy;
     sortBy2: typeof functions.sortBy2;
@@ -244,6 +245,7 @@ export declare class BaseExchange {
     binaryToBase16: (data: Uint8Array) => string;
     numberToBE: typeof functions.numberToBE;
     base16ToBinary: (str: string) => Uint8Array;
+    decryptPrivateKey: typeof decryptPrivateKey;
     iso8601: typeof functions.iso8601;
     omit: typeof functions.omit;
     isJsonEncodedObject: typeof functions.isJsonEncodedObject;
@@ -313,6 +315,13 @@ export declare class BaseExchange {
     existsFile: typeof functions.existsFile;
     getTempDir: typeof functions.getTempDir;
     constructor(userConfig?: ConstructorArgs);
+    /**
+     * @method
+     * @name Exchange#setValidateServerSsl
+     * @description enables or disables server ssl certificate validation for REST and WS connections, disable only for servers with self-signed certificates such as a local IBKR client portal gateway
+     * @param {boolean} validate false skips certificate and hostname verification
+     */
+    setValidateServerSsl(validate: boolean): void;
     loadExchangeSpecificFiles(): Promise<void>;
     uuid5(namespace: string, name: string): string;
     encodeURIComponent(...args: any[]): string;
@@ -335,7 +344,7 @@ export declare class BaseExchange {
     isBinaryMessage(msg: any): boolean;
     stringToBinary(content: any): Uint8Array;
     binaryToString(binary: any): string;
-    decodeProtoMsg(data: any): any;
+    decodeProtoMsg(data: any): Dict;
     /**
      * @ignore
      * @method
@@ -439,7 +448,7 @@ export declare class BaseExchange {
     hasUnsafeInteger(value: any): boolean;
     parseJson(jsonString: any): any;
     getResponseHeaders(response: any): Dict;
-    handleRestResponse(response: any, url: any, method?: string, requestHeaders?: any, requestBody?: any): any;
+    handleRestResponse(response: any, url: any, method?: string, requestHeaders?: NullableDict, requestBody?: any): any;
     onRestResponse(statusCode: any, statusText: any, url: any, method: any, responseHeaders: any, responseBody: any, requestHeaders: any, requestBody: any): any;
     onJsonResponse(responseBody: any): any;
     loadMarketsHelper(reload?: boolean, params?: Dict): Promise<Dictionary<Market>>;
@@ -457,7 +466,7 @@ export declare class BaseExchange {
      *          If the markets are being reloaded, the method waits for the reload to complete before returning the markets.
      *          If an error occurs during the loading or preparation of the markets, the promise is rejected with the error.
      */
-    loadMarkets(reload?: boolean, params?: object): Promise<Dictionary<Market>>;
+    loadMarkets(reload?: boolean, params?: Dict): Promise<Dictionary<Market>>;
     fetchCurrencies(params?: Dict): Promise<Currencies>;
     fetchCurrenciesWs(params?: Dict): Promise<Currencies>;
     fetchMarkets(params?: Dict): Promise<Market[]>;
@@ -474,15 +483,19 @@ export declare class BaseExchange {
     orderBook(snapshot?: {}, depth?: number): WsOrderBook;
     indexedOrderBook(snapshot?: {}, depth?: number): IndexedOrderBook;
     countedOrderBook(snapshot?: {}, depth?: number): CountedOrderBook;
-    handleMessage(client: any, message: any): void;
+    handleMessage(client: Client, message: Dict): void;
+    handleTextMessage(client: Client, message: string): void;
+    handleListMessage(client: Client, message: List): void;
+    handleBinaryMessage(client: Client, message: unknown): void;
+    routeMessage(client: Client, message: Dict | List | string | Uint8Array): void;
     ping(client: Client): Dict | Str;
     client(url: Str): WsClient;
     calculateWsBackoffDelay(url: string): number;
     watchMultiple(url: Str, messageHashes: string[], message?: any, subscribeHashes?: Strings, subscription?: any): FutureInterface;
     watch(url: Str, messageHash: Str, message?: any, subscribeHash?: any, subscription?: any): any;
     onConnected(client: any, message?: any): void;
-    onError(client: any, error: any): void;
-    onClose(client: any, error: any): void;
+    onError(client: Client, error: any): void;
+    onClose(client: Client, error: any): void;
     close(cleanInstanceCache?: boolean): Promise<void>;
     convertToBigInt(value: string): bigint;
     stringToCharsArray(value: string): string[];
@@ -514,10 +527,14 @@ export declare class BaseExchange {
     encodeDydxTxForSimulation(message: any, memo: any, sequence: any, publicKey: any): string;
     encodeDydxTxForSigning(message: any, memo: any, chainId: any, account: any, authenticators: any, fee?: any): [string, Dict];
     encodeDydxTxRaw(signDoc: Dict, signature: string): string;
+    initFileSystem(): Promise<any>;
     intToBase16(elem: any): string;
     extendExchangeOptions(newOptions: Dict): void;
     createSafeDictionary(isWs?: boolean): {};
     convertToSafeDictionary(dict: any): any;
+    readDhParam(path: string): string;
+    modPow(base: bigint, exponent: bigint, modulus: bigint): bigint;
+    bigToBytes(value: bigint): Uint8Array;
     checkOptionString(methodName: Str, optionName: string, value: any): Str;
     checkOptionBool(methodName: Str, optionName: string, value: any): Bool;
     checkOptionInteger(methodName: Str, optionName: string, value: any): Int;
@@ -547,10 +564,11 @@ export declare class BaseExchange {
     lighterGenerateApiKey(signer: any): any[];
     lighterSignChangePubkey(signer: any, request: any): any[];
     setLastRestRequestTimestamp(): void;
-    setLastRequest(request: any): void;
-    describe(): any;
+    setLastRequest(request: Dict): void;
+    describe(): Dict;
     cleanRestData(): void;
     cleanWsData(): void;
+    beforeClose(): any;
     safeBoolN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue: boolean): boolean;
     safeBoolN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: Bool): boolean | undefined;
     safeBool2(dictionaryOrList: any, key1: NullableIndexType, key2: NullableIndexType, defaultValue: boolean): boolean;
@@ -567,27 +585,27 @@ export declare class BaseExchange {
     safeListN(dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: any[]): any[] | undefined;
     safeList2(dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: any[]): any[];
     safeList2(dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue?: any[]): any[] | undefined;
+    safeStringList(dictionaryOrList: any, keys: NullableIndexType[]): Strings;
     safeList(dictionaryOrList: any, key: NullableIndexType, defaultValue: any[]): any[];
     safeList(dictionaryOrList: any, key: NullableIndexType, defaultValue?: any[]): any[] | undefined;
-    storeByKey(dict: any, key: NullableIndexType, value: any): void;
     handleDeltas(bookside: any, deltas: any[]): void;
     handleDelta(bookside: any, delta: any): void;
-    handleBookDeltas(orderbook: WsOrderBook, deltas: any): void;
+    handleBookDeltas(orderbook: WsOrderBook, deltas: any[]): void;
     handleBookDelta(orderbook: WsOrderBook, delta: any): void;
-    handleDeltasWithKeys(bookSide: any, deltas: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): void;
-    getCacheIndex(orderbook: any, deltas: any): number;
+    handleDeltasWithKeys(bookSide: any, deltas: any[], priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): void;
+    getCacheIndex(orderbook: NullableDict, deltas: any[]): number;
     arraysConcat(arraysOfArrays: any[]): any[];
-    findTimeframe(timeframe: any, timeframes?: NullableDict): Str;
+    findTimeframe(timeframe: Str, timeframes?: NullableDict): Str;
     checkProxyUrlSettings(url?: Str, method?: Str, headers?: any, body?: any): Str;
     urlEncoderForProxyUrl(targetUrl: string): string;
     checkProxySettings(url?: Str, method?: Str, headers?: any, body?: any): Str[];
     checkWsProxySettings(): Str[];
-    checkConflictingProxies(proxyAgentSet: any, proxyUrlSet: any): void;
+    checkConflictingProxies(proxyAgentSet: Str, proxyUrlSet: Str): void;
     checkAddress(address?: Str, code?: Str, tag?: Str): Str;
     findMessageHashes(client: any, element: string): string[];
     filterByLimit(array: any[], limit?: Int, key?: IndexType, fromStart?: boolean): any[];
     filterBySinceLimit(array: object[] | undefined, since?: Int, limit?: Int, key?: IndexType, tail?: boolean): any[];
-    filterByValueSinceLimit(array: object[], field: IndexType, value?: any, since?: Int, limit?: Int, key?: string, tail?: boolean): any[];
+    filterByValueSinceLimit(array: object[] | undefined, field: IndexType, value?: Str, since?: Int, limit?: Int, key?: string, tail?: boolean): any[];
     /**
      * @method
      * @name Exchange#setSandboxMode
@@ -625,9 +643,9 @@ export declare class BaseExchange {
     fetchTime(params?: Dict): Promise<Int>;
     fetchTradingLimits(symbols?: Strings, params?: Dict): Promise<Dict>;
     parseCurrency(rawCurrency: Dict): Currency;
-    parseCurrencies(rawCurrencies: any): Currencies;
+    parseCurrencies(rawCurrencies: List): Currencies;
     parseMarket(market: Dict): Market;
-    parseMarkets(markets: any): Market[];
+    parseMarkets(markets: List): Market[];
     parseTicker(ticker: Dict, market?: Market): Ticker;
     parseDepositAddress(depositAddress: Dict, currency?: Currency): DepositAddress;
     parseTrade(trade: Dict, market?: Market): Trade;
@@ -641,7 +659,7 @@ export declare class BaseExchange {
     parseMarketLeverageTiers(info: any, market?: Market): LeverageTier[];
     fetchLeverageTiers(symbols?: Strings, params?: Dict): Promise<LeverageTiers>;
     parsePosition(position: Dict, market?: Market): Position;
-    parseFundingRateHistory(info: any, market?: Market): FundingRateHistory;
+    parseFundingRateHistory(info: Dict, market?: Market): FundingRateHistory;
     parseBorrowInterest(info: Dict, market?: Market): BorrowInterest;
     parseIsolatedBorrowRate(info: Dict, market?: Market): IsolatedBorrowRate;
     parseWsTrade(trade: Dict, market?: Market): Trade;
@@ -666,24 +684,24 @@ export declare class BaseExchange {
     setMargin(symbol: string, amount: number, params?: Dict): Promise<MarginModification>;
     fetchLongShortRatio(symbol: string, timeframe?: Str, params?: Dict): Promise<LongShortRatio>;
     fetchLongShortRatioHistory(symbol?: Str, timeframe?: Str, since?: Int, limit?: Int, params?: Dict): Promise<LongShortRatio[]>;
-    fetchMarginAdjustmentHistory(symbol?: Str, type?: Str, since?: Num, limit?: Num, params?: Dict): Promise<MarginModification[]>;
+    fetchMarginAdjustmentHistory(symbol?: Str, type?: Str, since?: Int, limit?: Int, params?: Dict): Promise<MarginModification[]>;
     setMarginMode(marginMode: string, symbol?: Str, params?: Dict): Promise<{}>;
     fetchDepositAddressesByNetwork(code: string, params?: Dict): Promise<DepositAddresses>;
     fetchOpenInterestHistory(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OpenInterest[]>;
     fetchOpenInterests(symbols?: Strings, params?: Dict): Promise<OpenInterests>;
-    signIn(params?: {}): Promise<{}>;
+    signIn(params?: Dict): Promise<{}>;
     fetchPaymentMethods(params?: Dict): Promise<Dict[]>;
     parseToInt(number: any): number;
     parseToNumeric(number: any): number;
     isRoundNumber(value: number): boolean;
     isEmptyString(value: any): boolean;
-    safeNumberOmitZero(obj: object, key: NullableIndexType, defaultValue?: Num): Num;
-    safeIntegerOmitZero(obj: object, key: NullableIndexType, defaultValue?: Int): Int;
+    safeNumberOmitZero(obj: any, key: NullableIndexType, defaultValue?: Num): Num;
+    safeIntegerOmitZero(obj: any, key: NullableIndexType, defaultValue?: Int): Int;
     afterConstruct(userConfig?: Dict): void;
     hasAutocorrect(): void;
     initRestRateLimiter(): void;
     featuresGenerator(): void;
-    featuresMapper(initialFeatures: Dict, marketType: Str, subType?: Str): any;
+    featuresMapper(initialFeatures: Dict, marketType: string, subType?: Str): NullableDict;
     featureValue(symbol: string, methodName?: Str, paramName?: Str, defaultValue?: any): any;
     featureValueByType(marketType: string, subType: Str, methodName?: Str, paramName?: Str, defaultValue?: any): any;
     orderbookChecksumMessage(symbol: Str): string;
@@ -694,11 +712,11 @@ export declare class BaseExchange {
     safeCurrencyStructure(currency: Dict): CurrencyInterface;
     safeMarketStructure(market?: NullableDict): Market;
     setMarkets(markets: any, currencies?: any): Dictionary<Market>;
-    setMarketsFromExchange(sourceExchange: any): this;
+    setMarketsFromExchange(sourceExchange: BaseExchange): this;
     getDescribeForExtendedWsExchange(currentRestInstance: any, parentRestInstance: any, wsBaseDescribe: Dictionary<any>): any;
     safeBalance(balance: Dict): Balances;
     safeOrder(order: Dict, market?: Market): Order;
-    parseOrders(orders: Dict | Dict[] | undefined, market?: Market, since?: Int, limit?: Int, params?: Dict): Order[];
+    parseOrders(orders: NullableList, market?: Market, since?: Int, limit?: Int, params?: Dict): Order[];
     calculateFeeWithRate(symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker?: string, feeRate?: Num, params?: Dict): {
         type: string;
         currency: any;
@@ -714,11 +732,11 @@ export declare class BaseExchange {
     safeLiquidation(liquidation: Dict, market?: Market): Liquidation;
     safeTrade(trade: Dict, market?: Market): Trade;
     createCcxtTradeId(timestamp?: Int, side?: Str, amount?: Str, price?: Str, takerOrMaker?: Str): Str;
-    parsedFeeAndFees(container: any): (any[] | Dictionary<any>)[];
-    parseFeeNumeric(fee: any): any;
+    parsedFeeAndFees(container: any): [Dict, Dict[]];
+    parseFeeNumeric(fee: any): Dict;
     findNearestCeiling(arr: number[], providedValue: number): number;
-    addKeyInArrayItems(obj: any, keyName: any): Dict[];
-    invertFlatStringDictionary(dict: any): Dict;
+    addKeyInArrayItems(obj: Dict, keyName: string): Dict[];
+    invertFlatStringDictionary(dict: Dict): Dict;
     stringToBase16(str: any): string;
     reduceFeesByCurrency(fees: any): Dict[];
     safeTicker(ticker: Dict, market?: Market): Ticker;
@@ -736,7 +754,7 @@ export declare class BaseExchange {
     watchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     convertTradingViewToOHLCV(ohlcvs: NullableDict, timestamp?: string, open?: string, high?: string, low?: string, close?: string, volume?: string, ms?: boolean): OHLCV[];
     convertOHLCVToTradingView(ohlcvs: number[][], timestamp?: string, open?: string, high?: string, low?: string, close?: string, volume?: string, ms?: boolean): Dict;
-    fetchWebEndpoint(method: string, endpointMethod: any, returnAsJson: any, startRegex?: Str, endRegex?: Str): Promise<any>;
+    fetchWebEndpoint(method: string, endpointMethod: any, returnAsJson: boolean, startRegex?: Str, endRegex?: Str): Promise<any>;
     marketIds(symbols: string[]): string[];
     marketIds(symbols?: Strings): Strings;
     currencyIds(codes: string[]): string[];
@@ -748,10 +766,10 @@ export declare class BaseExchange {
     marketCodes(codes?: Strings): Strings;
     parseOrderBookBidsAsks(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Num[][];
     parseOrderBookBidsAsksL3(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): any[][];
-    filterByKey(objects: any, key: IndexType, value?: Str): any;
-    filterBySymbol(objects: any, symbol?: Str): any;
+    filterByKey(objects: any[], key: IndexType, value?: Str): Dict[];
+    filterBySymbol(objects: any[], symbol?: Str): Dict[];
     parseOHLCV(ohlcv: any, market?: Market): OHLCV;
-    safeNetwork(network: any): {
+    safeNetwork(network: Dict): {
         info: any;
         id: Str;
         name: Str;
@@ -775,11 +793,11 @@ export declare class BaseExchange {
     networkCodeToId(networkCode: Str, currencyCode?: Str): Str;
     networkIdToCode(networkId?: Str, currencyCode?: Str): Str;
     handleNetworkCodeAndParams(params: Dict): [Str, Dict];
-    selectNetworkKeyFromNetworks(currencyCode: string, networkCode: Str, indexedNetworkEntries: any, isIndexedByUnifiedNetworkCode?: boolean): Str;
+    selectNetworkKeyFromNetworks(currencyCode: string, networkCode: Str, indexedNetworkEntries: Dict, isIndexedByUnifiedNetworkCode?: boolean): Str;
     safeNumber2(dictionary: object | undefined, key1: NullableIndexType, key2: NullableIndexType, d?: Num): number;
     parseOrderBook(orderbook: object | undefined, symbol: Str, timestamp?: Int, bidsKey?: string, asksKey?: string, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): OrderBook;
     parseOrderBookL3(orderbook: object | undefined, symbol: Str, timestamp?: Int, bidsKey?: string, asksKey?: string, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): OrderBookL3;
-    parseOHLCVs(ohlcvs: object[] | undefined, market?: any, timeframe?: string, since?: Int, limit?: Int, tail?: Bool): OHLCV[];
+    parseOHLCVs(ohlcvs: NullableList, market?: Market, timeframe?: string, since?: Int, limit?: Int, tail?: Bool): OHLCV[];
     parseLeverageTiers(response: any, symbols?: Strings, marketIdKey?: Str): LeverageTiers;
     loadTradingLimits(symbols?: Strings, reload?: boolean, params?: Dict): Promise<Dict | undefined>;
     safePosition(position: Dict): Position;
@@ -793,7 +811,7 @@ export declare class BaseExchange {
     parseTransactions(transactions: List, currency?: Currency, since?: Int, limit?: Int, params?: Dict): Transaction[];
     parseTransfers(transfers: List, currency?: Currency, since?: Int, limit?: Int, params?: Dict): TransferEntry[];
     parseLedger(data: any, currency?: Currency, since?: Int, limit?: Int, params?: Dict): LedgerEntry[];
-    nonce(): number;
+    nonce(): int;
     /**
      * @method
      * @ignore
@@ -805,7 +823,7 @@ export declare class BaseExchange {
      * so it narrows the duplicate-nonce race but does not remove it across instances or processes.
      * @returns {int} a strictly-increasing nonce in the unit returned by nonce ()
      */
-    incrementingNonce(): number;
+    incrementingNonce(): int;
     setHeaders(headers: any): any;
     currencyId(code: Str): Str;
     marketId(symbol: Str): Str;
@@ -819,10 +837,11 @@ export declare class BaseExchange {
     handleParamBool(params: object, paramName: string, defaultValue?: Bool): [Bool, object];
     handleParamBool2(params: object, paramName1: string, paramName2: string, defaultValue?: Bool): [Bool, object];
     resolvePath(path: any, params: any): any[];
-    getListFromObjectValues(objects: any, key: IndexType): string[];
+    getListFromObjectValues(objects: any, key: string): string[];
+    getListFromArrayIndex(rows: List, index: int): string[];
     getSymbolsForMarketType(marketType?: Str, subType?: Str, symbolWithActiveStatus?: boolean, symbolWithUnknownStatus?: boolean): string[];
-    filterByArray(objects: any, key: IndexType, values?: any, indexed?: boolean): any;
-    filterOutByArray(objects: any, key: IndexType, values?: any, indexed?: boolean): any;
+    filterByArray(objects: Dictionary<any> | object[] | undefined, key: string, values?: any, indexed?: boolean): any;
+    filterOutByArray(objects: any, key: string, values?: any, indexed?: boolean): any;
     fetch2(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     request(path: string, api?: string[], method?: string, params?: Dict, config?: Dict): Promise<any>;
     loadAccounts(reload?: boolean, params?: Dict): Promise<Account[]>;
@@ -833,16 +852,16 @@ export declare class BaseExchange {
     fetchLedgerEntry(id: string, code?: Str, params?: Dict): Promise<LedgerEntry>;
     parseOrderBookBidAsk(bidask: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Num[];
     parseOrderBookBidAskL3(bidask: any, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): any[];
-    safeCurrency(currencyId: Str, currency?: Currency): CurrencyInterface;
+    safeCurrency(currencyId?: Str, currency?: Currency): CurrencyInterface;
     safeMarket(marketId?: Str, market?: Market, delimiter?: Str, marketType?: Str): MarketInterface;
     marketOrNull(symbol?: Str): Market;
     checkRequiredCredentials(error?: boolean): boolean;
     oath(): string;
     fetchBalance(params?: Dict): Promise<Balances>;
     fetchBalanceWs(params?: Dict): Promise<Balances>;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     watchBalance(params?: Dict): Promise<Balances>;
-    fetchPartialBalance(part: any, params?: Dict): Promise<Balance>;
+    fetchPartialBalance(part: string, params?: Dict): Promise<Balance>;
     fetchFreeBalance(params?: Dict): Promise<Balance>;
     fetchUsedBalance(params?: Dict): Promise<Balance>;
     fetchTotalBalance(params?: Dict): Promise<Balance>;
@@ -851,8 +870,8 @@ export declare class BaseExchange {
     fetchTransactionFees(codes?: Strings, params?: Dict): Promise<{}>;
     fetchDepositWithdrawFees(codes?: Strings, params?: Dict): Promise<DepositWithdrawFees>;
     fetchDepositWithdrawFee(code: string, params?: Dict): Promise<DepositWithdrawFee>;
-    getSupportedMapping(key: Str, mapping?: Dict): any;
-    fetchCrossBorrowRate(code: string, params?: {}): Promise<CrossBorrowRate>;
+    getSupportedMapping(key: Str, mapping?: Dict): string;
+    fetchCrossBorrowRate(code: string, params?: Dict): Promise<CrossBorrowRate>;
     fetchIsolatedBorrowRate(symbol: string, params?: Dict): Promise<IsolatedBorrowRate>;
     requireValue<T>(value: T | undefined, message?: Str): T;
     handleOptionAndParams<T>(params: object, methodName: string, optionName: string, defaultValue: T): [T, Dict];
@@ -874,12 +893,13 @@ export declare class BaseExchange {
     handleOption(methodName: string, optionName: string, defaultValue?: any): any;
     handleMarketTypeAndParams(methodName: string, market?: Market, params?: Dict, defaultValue?: Str): [string, Dict];
     handleSubTypeAndParams(methodName: string, market?: Market, params?: Dict, defaultValue?: any): [SubType, Dict];
+    handleMarginModeAndParams(methodName: string, params: Dict, defaultValue: string): [string, Dict];
     handleMarginModeAndParams(methodName: string, params?: Dict, defaultValue?: Str): [Str, Dict];
-    throwExactlyMatchedException(exact: any, string: any, message: any): void;
-    throwBroadlyMatchedException(broad: any, string: any, message: any): void;
-    findBroadlyMatchedKey(broad: any, string: Str): Str;
-    handleErrors(statusCode: int, statusText: string, url: string, method: string, responseHeaders: Dict, responseBody: string, response: any, requestHeaders: any, requestBody: any): undefined;
-    calculateRateLimiterCost(api: string[], method: any, path: any, params: any, config?: Dict): any;
+    throwExactlyMatchedException(exact: Dict, string: Str, message: Str): void;
+    throwBroadlyMatchedException(broad: Dict, string: Str, message: Str): void;
+    findBroadlyMatchedKey(broad: Dict, errorString: Str): Str;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: any, config?: Dict): any;
     fetchSpotTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     fetchContractTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     fetchOrderBooks(symbols?: Strings, limit?: Int, params?: Dict): Promise<OrderBooks>;
@@ -927,14 +947,14 @@ export declare class BaseExchange {
      * @param {object} result the code-keyed balance dict being built
      * @param {string} code unified currency code
      * @param {object} account a balance account with string free/used/total/debt
-     * @returns {object} result — callers MUST reassign (`result = this.mergeBalanceAccount (result, ...)`): PHP arrays are passed by value, so the mutation is not visible through the argument
+     * @returns {object} result — callers MUST reassign the return value to their own result: PHP arrays are passed by value, so the mutation is not visible through the argument
      */
     mergeBalanceAccount(result: Dict, code: string, account: Dict): Dict;
     commonCurrencyCode(code: string): string;
     currency(code: Str): CurrencyInterface;
     market(symbol: Str): MarketInterface;
     createExpiredOptionMarket(symbol: string): MarketInterface;
-    isLeveragedCurrency(currencyCode: any, checkBaseCoin?: Bool, existingCurrencies?: NullableDict): boolean;
+    isLeveragedCurrency(currencyCode: string, checkBaseCoin?: Bool, existingCurrencies?: NullableDict): boolean;
     costToPrecision(symbol: Str, cost: any): Str;
     priceToPrecision(symbol: Str, price: any): Str;
     amountToPrecision(symbol: Str, amount: any): Str;
@@ -952,67 +972,71 @@ export declare class BaseExchange {
     fetchMarketLeverageTiers(symbol: string, params?: Dict): Promise<LeverageTier[]>;
     createSubAccount(name: string, params?: Dict): Promise<{}>;
     safeCurrencyCode(currencyId: Str, currency?: Currency): Str;
-    filterBySymbolSinceLimit(array: any, symbol?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
-    filterByCurrencySinceLimit(array: any, code?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
-    filterBySymbolsSinceLimit(array: any, symbols?: Strings, since?: Int, limit?: Int, tail?: boolean): any[];
+    filterBySymbolSinceLimit(array: object[] | undefined, symbol?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
+    filterByCurrencySinceLimit(array: object[] | undefined, code?: Str, since?: Int, limit?: Int, tail?: boolean): any[];
+    filterBySymbolsSinceLimit(array: object[] | undefined, symbols?: Strings, since?: Int, limit?: Int, tail?: boolean): any[];
     parseLastPrices(pricesData: any, symbols?: Strings, params?: Dict): LastPrices;
+    parseLastPricesList(pricesData: Dict[], symbols?: Strings, params?: Dict): LastPrices;
+    parseLastPricesDict(pricesData: Dict, symbols?: Strings, params?: Dict): LastPrices;
     parseTickers(tickers: any, symbols?: Strings, params?: Dict): Tickers;
-    parseDepositAddresses(addresses: any, codes?: Strings, indexed?: boolean, params?: Dict): DepositAddress[];
-    parseBorrowInterests(response: any, market?: Market): BorrowInterest[];
+    parseTickersList(tickers: Dict[], symbols?: Strings, params?: Dict): Tickers;
+    parseTickersDict(tickers: Dict, symbols?: Strings, params?: Dict): Tickers;
+    parseDepositAddresses(addresses: List, codes?: Strings, indexed?: boolean, params?: Dict): DepositAddress[];
+    parseBorrowInterests(response: List, market?: Market): BorrowInterest[];
     parseBorrowRate(info: any, currency?: Currency): Dict;
-    parseBorrowRateHistory(response: any, code: Str, since: Int, limit: Int): any[];
-    parseIsolatedBorrowRates(info: any): IsolatedBorrowRates;
-    parseFundingRateHistories(response: any, market?: Market, since?: Int, limit?: Int): FundingRateHistory[];
+    parseBorrowRateHistory(response: object[], code: Str, since: Int, limit: Int): any[];
+    parseIsolatedBorrowRates(info: List): IsolatedBorrowRates;
+    parseFundingRateHistories(response: Dict[], market?: Market, since?: Int, limit?: Int): FundingRateHistory[];
     safeSymbol(marketId: Str, market?: Market, delimiter?: Str, marketType?: Str): string;
-    parseFundingRate(contract: string, market?: Market): FundingRate;
-    parseFundingRates(response: any, symbols?: Strings): FundingRates;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
+    parseFundingRates(response: Dict[], symbols?: Strings): FundingRates;
     parseLongShortRatio(info: Dict, market?: Market): LongShortRatio;
-    parseLongShortRatioHistory(response: any, market?: Market, since?: Int, limit?: Int): LongShortRatio[];
-    handleTriggerPricesAndParams(symbol: any, params: any, omitParams?: boolean): [Str, Str, Str, Dict];
-    handleTriggerDirectionAndParams(params: any, exchangeSpecificKey?: Str, allowEmpty?: Bool): [Str, Dict];
-    handleTriggerAndParams(params: any): [Bool, Dict];
-    isTriggerOrder(params: any): [Bool, Dict];
-    isPostOnly(isMarketOrder: boolean, exchangeSpecificParam: any, params?: Dict): boolean;
+    parseLongShortRatioHistory(response: Dict[], market?: Market, since?: Int, limit?: Int): LongShortRatio[];
+    handleTriggerPricesAndParams(symbol: any, params: Dict, omitParams?: boolean): [Str, Str, Str, Dict];
+    handleTriggerDirectionAndParams(params: Dict, exchangeSpecificKey?: Str, allowEmpty?: Bool): [Str, Dict];
+    handleTriggerAndParams(params: Dict): [Bool, Dict];
+    isTriggerOrder(params: Dict): [Bool, Dict];
+    isPostOnly(isMarketOrder: boolean, exchangeSpecificParam: boolean, params?: Dict): boolean;
     handlePostOnly(isMarketOrder: boolean, exchangeSpecificPostOnlyOption: boolean, params?: Dict): [boolean, Dict];
     fetchLastPrices(symbols?: Strings, params?: Dict): Promise<LastPrices>;
     fetchTradingFees(params?: Dict): Promise<TradingFees>;
     fetchTradingFeesWs(params?: Dict): Promise<TradingFees>;
     fetchConvertCurrencies(params?: Dict): Promise<Currencies>;
     parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
-    parseOpenInterests(response: any, symbols?: Strings): OpenInterests;
-    parseOpenInterestsHistory(response: any, market?: Market, since?: Int, limit?: Int): OpenInterest[];
+    parseOpenInterests(response: List, symbols?: Strings): OpenInterests;
+    parseOpenInterestsHistory(response: object[], market?: Market, since?: Int, limit?: Int): OpenInterest[];
     fetchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
     fetchFundingInterval(symbol: string, params?: Dict): Promise<FundingRate>;
     fetchMarkOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     fetchIndexOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     fetchPremiumIndexOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     handleTimeInForce(params?: Dict): Str;
-    convertTypeToAccount(account: any): any;
+    convertTypeToAccount(account: string): string;
     checkRequiredArgument(methodName: string, argument: any, argumentName: string, options?: string[]): void;
     checkRequiredMarginArgument(methodName: string, symbol: Str, marginMode: string): void;
     parseDepositWithdrawFees(response: any, codes?: Strings, currencyIdKey?: Str): Dict;
     parseDepositWithdrawFee(fee: NullableDict, currency?: Currency): any;
-    depositWithdrawFee(info: any): any;
-    assignDefaultDepositWithdrawFees(fee: any, currency?: Currency): any;
+    depositWithdrawFee(info: NullableDict): Dict;
+    assignDefaultDepositWithdrawFees(fee: Dict, currency?: Currency): Dict;
     parseIncome(info: Dict, market?: Market): object;
-    parseIncomes(incomes: any, market?: Market, since?: Int, limit?: Int): FundingHistory[];
+    parseIncomes(incomes: Dict[], market?: Market, since?: Int, limit?: Int): FundingHistory[];
     getMarketFromSymbols(symbols: string[]): MarketInterface;
     getMarketFromSymbols(symbols?: Strings): Market;
-    parseWsOHLCVs(ohlcvs: object[], market?: any, timeframe?: string, since?: Int, limit?: Int): OHLCV[];
+    parseWsOHLCVs(ohlcvs: object[], market?: Market, timeframe?: string, since?: Int, limit?: Int): OHLCV[];
     fetchTransactions(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Transaction[]>;
-    filterByArrayPositions(objects: any, key: IndexType, values?: any): Position[];
-    filterByArrayTickers(objects: any, key: IndexType, values?: any): Dictionary<Ticker>;
-    filterByArrayADLRanks(objects: any, key: IndexType, values?: any, indexed?: boolean): ADL[];
-    createOHLCVObject(symbol: string, timeframe: string, data: any): Dictionary<Dictionary<OHLCV[]>>;
+    filterByArrayPositions(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Position[];
+    filterByArrayTickers(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): Dictionary<Ticker>;
+    filterByArrayADLRanks(objects: Dictionary<any> | object[] | undefined, key: string, values?: any): ADL[];
+    createOHLCVObject(symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>>;
     handleMaxEntriesPerRequestAndParams(method: string, maxEntriesPerRequest?: Int, params?: Dict): [Int, any];
     fetchPaginatedCallDynamic(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, maxEntriesPerRequest?: Int, removeRepeated?: boolean): Promise<any[]>;
     safeDeterministicCall(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict): Promise<any>;
     fetchPaginatedCallDeterministic(method: string, symbol?: Str, since?: Int, limit?: Int, timeframe?: Str, params?: Dict, maxEntriesPerRequest?: Int): Promise<any[]>;
     fetchPaginatedCallCursor(method: string, symbol?: Str | Strings, since?: Int, limit?: Int, params?: Dict, cursorReceived?: Str, cursorSent?: Str, cursorIncrement?: Int, maxEntriesPerRequest?: Int): Promise<any[]>;
     fetchPaginatedCallIncremental(method: string, symbol?: Str, since?: Int, limit?: Int, params?: Dict, pageKey?: Str, maxEntriesPerRequest?: Int): Promise<any[]>;
-    sortCursorPaginatedResult(result: any): any;
-    removeRepeatedElementsFromArray(input: any, fallbackToTimestamp?: boolean): any;
-    removeRepeatedTradesFromArray(input: any): any;
+    sortCursorPaginatedResult(result: any[]): any[];
+    removeRepeatedElementsFromArray(input: any[], fallbackToTimestamp?: boolean): any[];
+    removeRepeatedTradesFromArray(input: Dict[]): any;
     removeKeysFromDict(dict: Dict, removeKeys: string[]): Dict;
     handleUntilOption(key: string, request: Dict, params: Dict, multiplier?: number): [Dict, Dict];
     safeOpenInterest(interest: Dict, market?: Market): OpenInterest;
@@ -1020,8 +1044,10 @@ export declare class BaseExchange {
     parseLiquidations(liquidations: Dict[], market?: Market, since?: Int, limit?: Int): Liquidation[];
     parseGreeks(greeks: Dict, market?: Market): Greeks;
     parseAllGreeks(greeks: any, symbols?: Strings, params?: Dict): AllGreeks;
+    parseAllGreeksList(greeks: Dict[], symbols?: Strings, params?: Dict): AllGreeks;
+    parseAllGreeksDict(greeks: Dict, symbols?: Strings, params?: Dict): AllGreeks;
     parseOption(chain: Dict, currency?: Currency, market?: Market): Option;
-    parseOptionChain(response: object[], currencyKey?: Str, symbolKey?: Str): OptionChain;
+    parseOptionChain(response: Dict[], currencyKey?: Str, symbolKey?: Str): OptionChain;
     parseMarginModes(response: object[], symbols?: Strings, symbolKey?: Str, marketType?: MarketType | undefined): MarginModes;
     parseMarginMode(marginMode: Dict, market?: Market): MarginMode;
     parseLeverages(response: object[], symbols?: Strings, symbolKey?: Str, marketType?: MarketType | undefined): Leverages;
@@ -1033,7 +1059,7 @@ export declare class BaseExchange {
     convertMarketIdExpireDate(date: Str): Str;
     loadMarketsAndSignIn(): Promise<void>;
     parseMarginModification(data: Dict, market?: Market): MarginModification;
-    parseMarginModifications(response: object[] | undefined, symbols?: Strings, symbolKey?: Str, marketType?: MarketType | undefined): MarginModification[];
+    parseMarginModifications(response: Dict[], symbols?: Strings, symbolKey?: Str, marketType?: MarketType | undefined): MarginModification[];
     fetchTransfer(id: string, code?: Str, params?: Dict): Promise<TransferEntry>;
     fetchTransfers(code?: Str, since?: Int, limit?: Int, params?: Dict): Promise<TransferEntry[]>;
     unWatchOHLCV(symbol: string, timeframe?: string, params?: Dict): Promise<any>;
@@ -1103,11 +1129,11 @@ export default class Exchange extends BaseExchange {
     fetchTickerWs(symbol: string, params?: Dict): Promise<Ticker>;
     fetchTickersWs(symbols?: Strings, params?: Dict): Promise<Tickers>;
     fetchTradesWs(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    loadOrderBook(client: any, messageHash: string, symbol: string, limit?: Int, params?: {}): Promise<void>;
+    loadOrderBook(client: any, messageHash: string, symbol: string, limit?: Int, params?: Dict): Promise<void>;
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     watchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
-    fetchRestOrderBookSafe(symbol: any, limit?: Int, params?: Dict): Promise<OrderBook | undefined>;
+    fetchRestOrderBookSafe(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook | undefined>;
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     fetchOpenInterest(symbol: string, params?: Dict): Promise<OpenInterest>;
     fetchL2OrderBook(symbol: string, limit?: Int, params?: Dict): Promise<any>;
@@ -1136,7 +1162,7 @@ export default class Exchange extends BaseExchange {
      */
     fetchOrderWithClientOrderId(clientOrderId: string, symbol?: Str, params?: Dict): Promise<Order>;
     fetchOrderStatus(id: string, symbol?: Str, params?: Dict): Promise<Str>;
-    fetchUnifiedOrder(order: any, params?: Dict): Promise<Order>;
+    fetchUnifiedOrder(order: Order, params?: Dict): Promise<Order>;
     createOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<Order>;
     createTrailingAmountOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, trailingAmount?: Num, trailingTriggerPrice?: Num, params?: Dict): Promise<Order>;
     createTrailingPercentOrder(symbol: string, type: OrderType, side: OrderSide, amount: number, price?: Num, trailingPercent?: Num, trailingTriggerPrice?: Num, params?: Dict): Promise<Order>;

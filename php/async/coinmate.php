@@ -17,7 +17,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class coinmate extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinmate',
             'name' => 'CoinMate',
@@ -461,14 +461,14 @@ class coinmate extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'data', array());
         $result = array( 'info' => $response );
         $currencyIds = is_array($balances) ? array_keys($balances) : array();
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
-            $balance = $this->safe_dict($balances, $currencyId);
+            $balance = $this->safe_dict($balances, $currencyId, array());
             $account = $this->account();
             $account['free'] = $this->safe_string($balance, 'available');
             $account['used'] = $this->safe_string($balance, 'reserved');
@@ -566,7 +566,7 @@ class coinmate extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_ticker($data, $market);
     }
 
@@ -613,8 +613,11 @@ class coinmate extends Exchange {
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $market = $this->market($keys[$i]);
-            $ticker = $this->parse_ticker($this->safe_value($data, $keys[$i]), $market);
-            $result[$market['symbol']] = $ticker;
+            $ticker = $this->parse_ticker($this->safe_dict($data, $keys[$i], array()), $market);
+            $symbol = $this->safe_string($market, 'symbol');
+            if ($symbol !== null) {
+                $result[$symbol] = $ticker;
+            }
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -646,12 +649,12 @@ class coinmate extends Exchange {
             'ask' => $this->safe_number($ticker, 'ask'),
             'vwap' => null,
             'askVolume' => null,
-            'open' => null,
+            'open' => $this->safe_number($ticker, 'open'),
             'close' => $last,
             'last' => $last,
             'previousClose' => null,
             'change' => null,
-            'percentage' => null,
+            'percentage' => $this->safe_number($ticker, 'change'),
             'average' => null,
             'baseVolume' => $this->safe_number($ticker, 'amount'),
             'quoteVolume' => null,
@@ -1307,7 +1310,7 @@ class coinmate extends Exchange {
             $market = $this->market($symbol);
         }
         $response = Async\await($this->privatePostOrderById($this->extend($request, $params)));
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_order($data, $market);
     }
 
@@ -1339,11 +1342,11 @@ class coinmate extends Exchange {
         //        }
         //    }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_order($data);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
@@ -1357,8 +1360,9 @@ class coinmate extends Exchange {
         }
         $url = $apiUrl . '/' . $path;
         if ($apiName === 'public') {
-            if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
+            $publicQuery = $this->extend(array(), $params);
+            if (count($publicQuery) > 0) {
+                $url .= '?' . $this->urlencode($publicQuery);
             }
         } else {
             $this->check_required_credentials();
@@ -1381,7 +1385,7 @@ class coinmate extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

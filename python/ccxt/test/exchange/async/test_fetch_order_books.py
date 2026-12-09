@@ -26,5 +26,5 @@ async def test_fetch_order_books(exchange, skipped_properties):
     assert len(order_book_keys) > 0, exchange.id + ' ' + method + ' returned 0 length data'
     for i in range(0, len(order_book_keys)):
         symbol_inner = order_book_keys[i]
-        test_order_book(exchange, skipped_properties, method, order_books[symbol_inner], symbol_inner)
+        test_order_book(exchange, skipped_properties, method, exchange.safe_value(order_books, symbol_inner), symbol_inner)
     return True

@@ -25,7 +25,7 @@ class coinbase extends coinbase$1["default"] {
                 'fetchTradesWs': false,
                 'watchBalance': false,
                 'watchMyTrades': false,
-                'watchOHLCV': false,
+                'watchOHLCV': true,
                 'watchOrderBook': true,
                 'watchOrderBookForSymbols': true,
                 'watchOrders': true,
@@ -66,28 +66,20 @@ class coinbase extends coinbase$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    async subscribe(name, isPrivate, symbol = undefined, params = {}) {
+    async subscribe(name, isPrivate = false, symbol = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         let market = undefined;
         let messageHash = name;
         let productIds = [];
-        if (Array.isArray(symbol)) {
-            const symbols = this.marketSymbols(symbol);
-            const marketIds = this.marketIds(symbols);
-            if (marketIds === undefined) {
-                productIds = [];
-            }
-            else {
-                productIds = marketIds;
-            }
-            messageHash = messageHash + '::' + symbols.join(',');
-        }
-        else if (symbol !== undefined) {
+        const authIds = [];
+        if (symbol !== undefined) {
             market = this.market(symbol);
             messageHash = name + '::' + symbol;
-            productIds = [this.safeString(market, 'id')];
+            const marketId = this.safeString(market, 'id', '');
+            productIds = [marketId];
+            authIds.push(marketId);
         }
         const url = this.urls['api']['ws'];
         let subscribe = {
@@ -99,7 +91,7 @@ class coinbase extends coinbase$1["default"] {
             // 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         };
         if (isPrivate) {
-            subscribe = this.extend(subscribe, this.createWSAuth(name, productIds));
+            subscribe = this.extend(subscribe, this.createWSAuth(name, authIds.join(',')));
         }
         return await this.watch(url, messageHash, subscribe, messageHash);
     }
@@ -114,7 +106,7 @@ class coinbase extends coinbase$1["default"] {
      * @param {string} [symbol] unified market symbol
      * @returns {object} subscription to a websocket channel
      */
-    async unSubscribe(topic, name, isPrivate, symbol = undefined) {
+    async unSubscribe(topic, name, isPrivate = false, symbol = undefined) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -126,23 +118,16 @@ class coinbase extends coinbase$1["default"] {
         let watchMessageHash = name;
         let unWatchMessageHash = 'unsubscribe:' + name;
         let productIds = [];
-        if (Array.isArray(symbol)) {
-            const symbols = this.marketSymbols(symbol);
-            const marketIds = this.marketIds(symbols);
-            if (marketIds === undefined) {
-                productIds = [];
-            }
-            else {
-                productIds = marketIds;
-            }
-            watchMessageHash = watchMessageHash + '::' + symbols.join(',');
-            unWatchMessageHash = unWatchMessageHash + '::' + symbols.join(',');
-        }
-        else if (symbol !== undefined) {
+        const authIds = [];
+        const subscriptionSymbols = [];
+        if (symbol !== undefined) {
             market = this.market(symbol);
             watchMessageHash = name + '::' + symbol;
-            unWatchMessageHash = unWatchMessageHash + '::' + symbol;
-            productIds = [this.safeString(market, 'id')];
+            unWatchMessageHash = 'unsubscribe:' + name + '::' + symbol;
+            const marketId = this.safeString(market, 'id', '');
+            productIds = [marketId];
+            authIds.push(marketId);
+            subscriptionSymbols.push(market['symbol']);
         }
         const url = this.urls['api']['ws'];
         // '{"type": "unsubscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channel": "ticker"}'
@@ -156,10 +141,10 @@ class coinbase extends coinbase$1["default"] {
             'subMessageHashes': [watchMessageHash],
             'topic': topic,
             'unsubscribe': true,
-            'symbols': [symbol],
+            'symbols': subscriptionSymbols,
         };
         if (isPrivate) {
-            message = this.extend(message, this.createWSAuth(name, productIds));
+            message = this.extend(message, this.createWSAuth(name, authIds.join(',')));
         }
         this.options['unSubscription'] = subscription;
         const res = await this.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription);
@@ -178,18 +163,20 @@ class coinbase extends coinbase$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    async subscribeMultiple(name, isPrivate, symbols = undefined, params = {}) {
+    async subscribeMultiple(name, isPrivate = false, symbols = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const productIds = [];
+        const authIds = [];
         const messageHashes = [];
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const marketId = market['id'];
+            const marketId = this.safeString(market, 'id', '');
             productIds.push(marketId);
+            authIds.push(marketId);
             messageHashes.push(name + '::' + symbol);
         }
         const url = this.urls['api']['ws'];
@@ -199,7 +186,7 @@ class coinbase extends coinbase$1["default"] {
             'channel': name,
         };
         if (isPrivate) {
-            subscribe = this.extend(subscribe, this.createWSAuth(name, productIds));
+            subscribe = this.extend(subscribe, this.createWSAuth(name, authIds.join(',')));
         }
         return await this.watchMultiple(url, messageHashes, subscribe, messageHashes);
     }
@@ -215,7 +202,7 @@ class coinbase extends coinbase$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} subscription to a websocket channel
      */
-    async unSubscribeMultiple(topic, name, isPrivate, symbols = undefined, params = {}) {
+    async unSubscribeMultiple(topic, name, isPrivate = false, symbols = undefined, params = {}) {
         if (this.safeBool(this.options, 'unSubscriptionPending', false)) {
             throw new errors.ExchangeError(this.id + ' another unSubscription is pending, coinbase does not support concurrent unSubscriptions');
         }
@@ -224,14 +211,16 @@ class coinbase extends coinbase$1["default"] {
             await this.loadMarkets();
         }
         const productIds = [];
+        const authIds = [];
         const watchMessageHashes = [];
         const unWatchMessageHashes = [];
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const marketId = market['id'];
+            const marketId = this.safeString(market, 'id', '');
             productIds.push(marketId);
+            authIds.push(marketId);
             watchMessageHashes.push(name + '::' + symbol);
             unWatchMessageHashes.push('unsubscribe:' + name + '::' + symbol);
         }
@@ -242,7 +231,7 @@ class coinbase extends coinbase$1["default"] {
             'channel': name,
         };
         if (isPrivate) {
-            message = this.extend(message, this.createWSAuth(name, productIds));
+            message = this.extend(message, this.createWSAuth(name, authIds.join(',')));
         }
         const subscription = {
             'messageHashes': unWatchMessageHashes,
@@ -257,13 +246,13 @@ class coinbase extends coinbase$1["default"] {
         this.options['unSubscription'] = undefined;
         return res;
     }
-    createWSAuth(name, productIds) {
+    createWSAuth(name, productIdsJoined) {
         const subscribe = {};
         const timestamp = this.numberToString(this.seconds());
         this.checkRequiredCredentials();
         const isCloudAPiKey = (this.apiKey.indexOf('organizations/') >= 0) || (this.secret.startsWith('-----BEGIN'));
         const isV2CloudAPiKey = this.isEddsaApiKey();
-        const auth = timestamp + name + productIds.join(',');
+        const auth = timestamp + name + productIdsJoined;
         if (!isCloudAPiKey && !isV2CloudAPiKey) {
             subscribe['api_key'] = this.apiKey;
             subscribe['timestamp'] = timestamp;
@@ -274,12 +263,12 @@ class coinbase extends coinbase$1["default"] {
                 throw new errors.ArgumentsRequired(this.id + ' apiKey should contain the name (eg: organizations/3b910e93....) and not the public key');
             }
             const currentToken = this.safeString(this.options, 'wsToken');
-            const tokenTimestamp = this.safeInteger(this.options, 'wsTokenTimestamp', 0);
+            const tokenTimestamp = this.parseToInt(this.safeInteger(this.options, 'wsTokenTimestamp', 0));
             const seconds = this.seconds();
             const tokenExpiry = tokenTimestamp + 90;
             if (currentToken === undefined || tokenExpiry < seconds) {
                 // we should generate new token
-                const token = this.createAuthToken(seconds, undefined, undefined, this.isEddsaApiKey());
+                const token = this.createAuthToken(seconds, '', undefined, this.isEddsaApiKey());
                 this.options['wsToken'] = token;
                 this.options['wsTokenTimestamp'] = seconds;
             }
@@ -332,15 +321,15 @@ class coinbase extends coinbase$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let symbolsResolved = symbols;
+        let symbolsResolved = this.marketSymbols(symbols);
         if (symbols === undefined) {
-            symbolsResolved = this.symbols;
+            symbolsResolved = this.marketSymbols(this.symbols);
         }
         const name = 'ticker_batch';
         const ticker = await this.subscribeMultiple(name, false, symbolsResolved, params);
         if (this.newUpdates) {
             const tickers = {};
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol', '');
             tickers[symbol] = ticker;
             return tickers;
         }
@@ -462,7 +451,7 @@ class coinbase extends coinbase$1["default"] {
             const tickersObj = this.safeDict(events, i);
             const tickers = this.safeList(tickersObj, 'tickers', []);
             for (let j = 0; j < tickers.length; j++) {
-                const ticker = tickers[j];
+                const ticker = this.safeDict(tickers, j, {});
                 const wsMarketId = this.safeString(ticker, 'product_id');
                 if (wsMarketId === undefined) {
                     continue;
@@ -470,7 +459,7 @@ class coinbase extends coinbase$1["default"] {
                 const result = this.parseWsTicker(ticker);
                 result['timestamp'] = timestamp;
                 result['datetime'] = datetime;
-                const symbol = result['symbol'];
+                const symbol = this.safeString(result, 'symbol', '');
                 if (symbol !== undefined) {
                     this.tickers[symbol] = result;
                 }
@@ -526,6 +515,90 @@ class coinbase extends coinbase$1["default"] {
             'baseVolume': this.safeString(ticker, 'volume_24_h'),
             'quoteVolume': undefined,
         });
+    }
+    /**
+     * @method
+     * @name coinbase#watchOHLCV
+     * @description watches historical candlestick data containing the open, high, low, close price, and volume of a market
+     * @see https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/websocket/websocket-channels#candles-channel
+     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents, only 5m is supported
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+     */
+    async watchOHLCV(symbol, timeframe = '5m', since = undefined, limit = undefined, params = {}) {
+        if (timeframe !== '5m') {
+            throw new errors.NotSupported(this.id + ' watchOHLCV() only supports the 5m timeframe');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolValue = this.symbol(symbol);
+        const name = 'candles';
+        const ohlcv = await this.subscribe(name, false, symbolValue, params);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
+        }
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
+    }
+    handleOHLCV(client, message) {
+        //
+        //     {
+        //         "channel": "candles",
+        //         "timestamp": "2023-06-09T20:19:35.39625135Z",
+        //         "sequence_num": 0,
+        //         "events": [
+        //             {
+        //                 "type": "snapshot",
+        //                 "candles": [
+        //                     {
+        //                         "start": "1688998200",
+        //                         "high": "1867.72",
+        //                         "low": "1865.63",
+        //                         "open": "1867.38",
+        //                         "close": "1866.81",
+        //                         "volume": "0.20269406",
+        //                         "product_id": "ETH-USD"
+        //                     }
+        //                 ]
+        //             }
+        //         ]
+        //     }
+        //
+        const events = this.safeList(message, 'events', []);
+        const timeframe = '5m';
+        for (let i = 0; i < events.length; i++) {
+            const event = events[i];
+            const candles = this.safeList(event, 'candles', []);
+            for (let j = 0; j < candles.length; j++) {
+                const candle = candles[j];
+                const marketId = this.safeString(candle, 'product_id');
+                const market = this.safeMarket(marketId);
+                const symbol = market['symbol'];
+                const parsed = [
+                    this.safeTimestamp(candle, 'start'),
+                    this.safeNumber(candle, 'open'),
+                    this.safeNumber(candle, 'high'),
+                    this.safeNumber(candle, 'low'),
+                    this.safeNumber(candle, 'close'),
+                    this.safeNumber(candle, 'volume'),
+                ];
+                this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+                let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
+                if (stored === undefined) {
+                    const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+                    stored = new Cache.ArrayCacheByTimestamp(limit);
+                    this.ohlcvs[symbol][timeframe] = stored;
+                }
+                stored.append(parsed);
+                const messageHash = 'candles::' + symbol;
+                client.resolve(stored, messageHash);
+                this.tryResolveUsdc(client, messageHash, stored);
+            }
+        }
     }
     /**
      * @method
@@ -663,7 +736,7 @@ class coinbase extends coinbase$1["default"] {
         }
         const name = 'level2';
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const orderbook = await this.subscribe(name, false, symbolValue, params);
         return orderbook.limit();
     }
@@ -751,8 +824,7 @@ class coinbase extends coinbase$1["default"] {
             // coinbase sends trades newest-first, append them in reverse so the cache stays sorted by ascending timestamp
             const tradesLength = currentTrades.length;
             for (let j = 0; j < tradesLength; j++) {
-                const item = currentTrades[tradesLength - j - 1];
-                tradesArray.append(this.parseTrade(item));
+                tradesArray.append(this.parseTrade(this.safeDict(currentTrades, tradesLength - j - 1, {})));
             }
         }
         client.resolve(tradesArray, messageHash);
@@ -792,6 +864,7 @@ class coinbase extends coinbase$1["default"] {
             return;
         }
         const marketIds = [];
+        const seenMarketIds = {};
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new Cache.ArrayCacheBySymbolById(limit);
@@ -808,7 +881,8 @@ class coinbase extends coinbase$1["default"] {
                 const cachedOrders = this.orders;
                 const marketId = this.safeString(responseOrder, 'product_id');
                 if (marketId !== undefined) {
-                    if (!(marketId in marketIds)) {
+                    if (!(marketId in seenMarketIds)) {
+                        seenMarketIds[marketId] = true;
                         marketIds.push(marketId);
                     }
                 }
@@ -925,7 +999,7 @@ class coinbase extends coinbase$1["default"] {
             const marketId = this.safeString(event, 'product_id');
             // sometimes we subscribe to BTC/USDC and coinbase returns BTC/USD, as they are aliases
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             const messageHash = 'level2::' + symbol;
             const subscription = this.safeDict(client.subscriptions, messageHash, {});
             const limit = this.safeInteger(subscription, 'limit');
@@ -981,16 +1055,18 @@ class coinbase extends coinbase$1["default"] {
         const events = this.safeList(message, 'events', []);
         const firstEvent = this.safeDict(events, 0, {});
         const isUnsub = ('subscriptions' in firstEvent);
-        const subKeys = Object.keys(firstEvent['subscriptions']);
+        const subKeys = Object.keys(this.safeDict(firstEvent, 'subscriptions', {}));
         const subKeysLength = subKeys.length;
         if (isUnsub && subKeysLength === 0) {
             const unSubObject = this.safeDict(this.options, 'unSubscription', {});
-            const messageHashes = this.safeList(unSubObject, 'messageHashes', []);
+            const messageHashes = this.safeStringList(unSubObject, ['messageHashes']);
             const subMessageHashes = this.safeList(unSubObject, 'subMessageHashes', []);
-            for (let i = 0; i < messageHashes.length; i++) {
-                const messageHash = messageHashes[i];
-                const subHash = subMessageHashes[i];
-                this.cleanUnsubscription(client, subHash, messageHash);
+            if (messageHashes !== undefined) {
+                for (let i = 0; i < messageHashes.length; i++) {
+                    const messageHash = messageHashes[i];
+                    const subHash = subMessageHashes[i];
+                    this.cleanUnsubscription(client, subHash, messageHash);
+                }
             }
             this.cleanCache(unSubObject);
         }
@@ -1021,6 +1097,7 @@ class coinbase extends coinbase$1["default"] {
             'subscriptions': this.handleSubscriptionStatus,
             'ticker': this.handleTickers,
             'ticker_batch': this.handleTickers,
+            'candles': this.handleOHLCV,
             'market_trades': this.handleTrade,
             'user': this.handleOrder,
             'l2_data': this.handleOrderBook,

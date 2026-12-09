@@ -9,6 +9,7 @@ use Exception; // a common import
 use ccxt\async\abstract\foxbit as Exchange;
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\BadRequest;
 use ccxt\InvalidOrder;
 use ccxt\Precise;
 use React\Async;
@@ -17,7 +18,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class foxbit extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'foxbit',
             'name' => 'Foxbit',
@@ -400,16 +401,14 @@ class foxbit extends Exchange {
             $networkCode = $this->network_id_to_code($networkId, $code);
             $networkWithdrawInfo = $this->safe_dict($network, 'withdraw_info');
             $networkDepositInfo = $this->safe_dict($network, 'deposit_info');
-            $isWithdrawEnabled = $this->safe_string($networkWithdrawInfo, 'status') === 'ENABLED';
-            $isDepositEnabled = $this->safe_string($networkDepositInfo, 'status') === 'ENABLED';
             if ($networkCode !== null) {
                 $parsedNetworks[$networkCode] = array(
                     'info' => $rawCurrency,
                     'id' => $networkId,
                     'network' => $networkCode,
                     'name' => $this->safe_string($network, 'name'),
-                    'deposit' => $isDepositEnabled,
-                    'withdraw' => $isWithdrawEnabled,
+                    'deposit' => ($this->safe_string($networkDepositInfo, 'status') === 'ENABLED'),
+                    'withdraw' => ($this->safe_string($networkWithdrawInfo, 'status') === 'ENABLED'),
                     'active' => true,
                     'precision' => null,
                     'fee' => $this->safe_number($networkWithdrawInfo, 'fee'),
@@ -703,7 +702,7 @@ class foxbit extends Exchange {
             $entry = $data[$i];
             $marketId = $this->safe_string($entry, 'market_symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $result[$symbol] = $this->parse_trading_fee($entry, $market);
         }
         return $result;
@@ -952,7 +951,39 @@ class foxbit extends Exchange {
     }
 
     private function do_fetch_canceled_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
-        return Async\await($this->fetch_orders_by_status('CANCELED', $symbol, $since, $limit, $params));
+        /**
+         * fetches the $canceled $orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a $state of the order listing and is not returned
+         *
+         * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+         *
+         * @param {string} [$symbol] unified market $symbol of the market $orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch $orders for, with $limit the latest $orders after it are returned
+         * @param {int} [$limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each $state
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+         * @param {int} [$params->page] the page to fetch, only with $params->state, $since a page of each $state is not a page of both
+         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        $state = $this->safe_string($params, 'state');
+        if ($state !== null) {
+            if (($state !== 'CANCELED') && ($state !== 'PARTIALLY_CANCELED')) {
+                throw new BadRequest($this->id . ' fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED');
+            }
+            return Async\await($this->fetch_orders_by_status($state, $symbol, $since, $limit, $this->omit($params, 'state')));
+        }
+        if ($this->safe_string($params, 'page') !== null) {
+            throw new BadRequest($this->id . ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both');
+        }
+        $canceled = Async\await($this->fetch_orders_by_status('CANCELED', $symbol, $since, $limit, $params));
+        $partiallyCanceled = Async\await($this->fetch_orders_by_status('PARTIALLY_CANCELED', $symbol, $since, $limit, $params));
+        $orders = $this->sort_by($this->array_concat($canceled, $partiallyCanceled), 'timestamp');
+        $pageLimit = $limit;
+        if ($pageLimit === null) {
+            $pageLimit = 10;
+        } elseif ($pageLimit > 100) {
+            $pageLimit = 100;
+        }
+        return $this->filter_by_since_limit($orders, $since, $pageLimit, 'timestamp', true);
     }
 
     public function fetch_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1086,7 +1117,7 @@ class foxbit extends Exchange {
             $order = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($order, 'symbol');
             $market = $this->market($symbol);
-            $type = $this->safe_string_upper($order, 'type');
+            $type = $this->safe_string_upper($order, 'type', '');
             $orderParams = $this->safe_dict($order, 'params', array());
             if ($type !== 'LIMIT' && $type !== 'MARKET' && $type !== 'STOP_MARKET' && $type !== 'STOP_LIMIT' && $type !== 'INSTANT') {
                 throw new InvalidOrder('Invalid order type => ' . $type . '. Must be one of => limit, market, stop_market, stop_limit, instant.');
@@ -1264,8 +1295,7 @@ class foxbit extends Exchange {
         //     "instant_amount_executed": "290.0",
         //     "created_at": "2021-02-15T22:06:32.999Z",
         //     "trades_count": "2",
-        //     "remark": "A remarkable note for the order.",
-        //     "funds_received": "290.0"
+        //     "remark": "A remarkable note for the order."
         // }
         return $this->parse_order($response);
     }
@@ -1325,8 +1355,7 @@ class foxbit extends Exchange {
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -1479,7 +1508,7 @@ class foxbit extends Exchange {
         //     ]
         // }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_transactions($data, $currency, $since, $limit);
+        return $this->parse_transactions($data, $currency, $since, $limit, array( 'type' => 'deposit' ));
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1548,7 +1577,7 @@ class foxbit extends Exchange {
         //     ]
         // }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_transactions($data, $currency, $since, $limit);
+        return $this->parse_transactions($data, $currency, $since, $limit, array( 'type' => 'withdrawal' ));
     }
 
     public function fetch_transactions(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1563,16 +1592,25 @@ class foxbit extends Exchange {
          * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
          *
          * @param {string} [$code] unified currency $code
-         * @param {int} [$since] the earliest time in ms to fetch $withdrawals for
-         * @param {int} [$limit] the maximum number of withdrawal structures to retrieve
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$since] the earliest time in ms to fetch transactions for, with $limit the latest transactions after it are returned
+         * @param {int} [$limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of $deposits and of $withdrawals
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint, $params->page is not supported $since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
+        if ($this->safe_string($params, 'page') !== null) {
+            throw new BadRequest($this->id . ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
+        }
         $withdrawals = Async\await($this->fetch_withdrawals($code, $since, $limit, $params));
         $deposits = Async\await($this->fetch_deposits($code, $since, $limit, $params));
         $allTransactions = $this->array_concat($withdrawals, $deposits);
         $result = $this->sort_by($allTransactions, 'timestamp');
-        return $result;
+        $pageLimit = $limit;
+        if ($pageLimit === null) {
+            $pageLimit = 10;
+        } elseif ($pageLimit > 100) {
+            $pageLimit = 100;
+        }
+        return $this->filter_by_since_limit($result, $since, $pageLimit, 'timestamp', true);
     }
 
     public function fetch_status($params = array()): PromiseInterface {
@@ -1589,22 +1627,21 @@ class foxbit extends Exchange {
          * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
          */
         $response = Async\await($this->statusPublicGetStatus($params));
-        // {
-        //     "data": {
-        //       "id": 1,
-        //       "attributes": {
-        //         "status": "NORMAL",
-        //         "createdAt": "2023-05-17T18:37:05.934Z",
-        //         "updatedAt": "2024-04-17T02:33:50.945Z",
-        //         "publishedAt": "2023-05-17T18:37:07.653Z",
-        //         "locale": "pt-BR"
-        //       }
-        //     },
-        //     "meta": {
+        //
+        //     {
+        //         "data": {
+        //             "id": 14,
+        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        //             "alert": null,
+        //             "status": "NORMAL",
+        //             "updatedAt": "2026-10-31T18:46:16.100Z",
+        //             "locale": "pt-BR"
+        //         },
+        //         "meta": {}
         //     }
-        // }
+        //
         $data = $this->safe_dict($response, 'data', array());
-        $attributes = $this->safe_dict($data, 'attributes', array());
+        $attributes = $this->safe_dict($data, 'attributes', $data);
         $statusRaw = $this->safe_string($attributes, 'status');
         $statusMap = array(
             'NORMAL' => 'ok',
@@ -1648,31 +1685,32 @@ class foxbit extends Exchange {
         }
         $market = $this->market($symbol);
         $this->check_required_argument('editOrder', $side, 'side');
+        $createRequest = array(
+            'type' => $typeValue,
+            'side' => strtoupper($side),
+            'market_symbol' => $market['id'],
+        );
+        if ($typeValue === 'LIMIT' || $typeValue === 'MARKET') {
+            $createRequest['quantity'] = $this->amount_to_precision($symbol, $amount);
+            if ($typeValue === 'LIMIT') {
+                $createRequest['price'] = $this->price_to_precision($symbol, $price);
+            }
+        }
+        if ($typeValue === 'STOP_MARKET') {
+            $createRequest['stop_price'] = $this->price_to_precision($symbol, $price);
+            $createRequest['quantity'] = $this->amount_to_precision($symbol, $amount);
+        }
+        if ($typeValue === 'INSTANT') {
+            $createRequest['amount'] = $this->price_to_precision($symbol, $amount);
+        }
         $request = array(
             'mode' => 'ALLOW_FAILURE',
             'cancel' => array(
                 'type' => 'ID',
                 'id' => $this->parse_number($id),
             ),
-            'create' => array(
-                'type' => $typeValue,
-                'side' => strtoupper($side),
-                'market_symbol' => $market['id'],
-            ),
+            'create' => $createRequest,
         );
-        if ($typeValue === 'LIMIT' || $typeValue === 'MARKET') {
-            $request['create']['quantity'] = $this->amount_to_precision($symbol, $amount);
-            if ($typeValue === 'LIMIT') {
-                $request['create']['price'] = $this->price_to_precision($symbol, $price);
-            }
-        }
-        if ($typeValue === 'STOP_MARKET') {
-            $request['create']['stop_price'] = $this->price_to_precision($symbol, $price);
-            $request['create']['quantity'] = $this->amount_to_precision($symbol, $amount);
-        }
-        if ($typeValue === 'INSTANT') {
-            $request['create']['amount'] = $this->price_to_precision($symbol, $amount);
-        }
         $response = Async\await($this->v3PrivatePostOrdersCancelReplace($this->extend($request, $params)));
         // {
         //     "cancel": {
@@ -1724,13 +1762,20 @@ class foxbit extends Exchange {
         }
         $response = Async\await($this->v3PrivatePostWithdrawals($this->extend($request, $paramsNetworkCode)));
         // {
-        //     "amount": "2",
+        //     "sn": "WBZYUBF73C4GUU",
+        //     "state": "SUBMITTED",
         //     "currency_symbol": "xrp",
-        //     "network_code": "ripple",
-        //     "destination_address": "0x1234567890123456789012345678",
-        //     "destination_tag": "123456"
+        //     "amount": "2",
+        //     "fee": "0.25",
+        //     "created_at": "2026-10-07T16:45:00.000Z",
+        //     "details_crypto": {
+        //         "transaction_id": null,
+        //         "destination_address": "r00000000000000000000000000000000",
+        //         "destination_tag": "123456",
+        //         "network_code": "ripple"
+        //     }
         // }
-        return $this->parse_transaction($response);
+        return $this->extend($this->parse_transaction($response, $currency), array( 'type' => 'withdrawal' ));
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1904,6 +1949,7 @@ class foxbit extends Exchange {
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
+        $tradeMarket = $this->safe_market($this->safe_string($trade, 'market_symbol'), $market);
         $timestamp = $this->parse_date($this->safe_string($trade, 'created_at'));
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string($trade, 'volume', $this->safe_string($trade, 'quantity'));
@@ -1911,7 +1957,7 @@ class foxbit extends Exchange {
         $side = $this->safe_string_lower($trade, 'taker_side', $privateSideField);
         $cost = Precise::string_mul($price, $amount);
         $fee = array(
-            'currency' => $this->safe_symbol($this->safe_string($trade, 'fee_currency_symbol')),
+            'currency' => $this->safe_currency_code($this->safe_string($trade, 'fee_currency_symbol')),
             'cost' => $this->safe_number($trade, 'fee'),
             'rate' => null,
         );
@@ -1920,21 +1966,21 @@ class foxbit extends Exchange {
             'info' => $trade,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $this->safe_string($market, 'symbol'),
-            'order' => null,
+            'symbol' => $tradeMarket['symbol'],
+            'order' => $this->safe_string($trade, 'order_id'),
             'type' => null,
             'side' => $side,
-            'takerOrMaker' => null,
+            'takerOrMaker' => $this->safe_string_lower($trade, 'role'),
             'price' => $price,
             'amount' => $amount,
             'cost' => $cost,
             'fee' => $fee,
-        ), $market);
+        ), $tradeMarket);
     }
 
     public function parse_order_status(?string $status): ?string {
         $statuses = array(
-            'PARTIALLY_CANCELED' => 'open',
+            'PARTIALLY_CANCELED' => 'canceled',
             'ACTIVE' => 'open',
             'PARTIALLY_FILLED' => 'open',
             'FILLED' => 'closed',
@@ -1947,10 +1993,10 @@ class foxbit extends Exchange {
     public function parse_order(array $order, ?array $market = null): array {
         $symbol = $this->safe_string($order, 'market_symbol');
         $marketResolved = $market;
-        if (($market === null) && ($symbol !== null)) {
+        if ($market !== null) {
+            $symbol = $this->safe_string($market, 'symbol');
+        } elseif ($symbol !== null) {
             $marketResolved = $this->market($symbol);
-        }
-        if ($marketResolved !== null) {
             $symbol = $this->safe_string($marketResolved, 'symbol');
         }
         $timestamp = $this->parse_date($this->safe_string($order, 'created_at'));
@@ -1962,12 +2008,7 @@ class foxbit extends Exchange {
         if ($remaining !== null && $filled !== null) {
             $amount = Precise::string_add($remaining, $filled);
         }
-        $cost = $this->safe_string($order, 'funds_received');
-        if (($cost === null) || ($cost === '')) {
-            $priceAverage = $this->safe_string($order, 'price_avg');
-            $priceToCalculate = $this->safe_string($order, 'price', $priceAverage);
-            $cost = Precise::string_mul($priceToCalculate, $amount);
-        }
+        $cost = Precise::string_mul($this->safe_string($order, 'price_avg'), $filled);
         $side = $this->safe_string_lower($order, 'side');
         $feeCurrency = $this->safe_string_upper($marketResolved, 'quoteId');
         if ($side === 'buy') {
@@ -1982,7 +2023,7 @@ class foxbit extends Exchange {
             'lastTradeTimestamp' => null,
             'status' => $this->parse_order_status($this->safe_string($order, 'state')),
             'symbol' => $this->safe_string($marketResolved, 'symbol'),
-            'type' => $this->safe_string($order, 'type'),
+            'type' => $this->safe_string_lower($order, 'type'),
             'timeInForce' => $this->safe_string($order, 'time_in_force'),
             'postOnly' => $this->safe_bool($order, 'post_only'),
             'reduceOnly' => null,
@@ -2024,13 +2065,18 @@ class foxbit extends Exchange {
             'SUBMITTING' => 'pending',
             'SUBMITTED' => 'pending',
             'REJECTED' => 'failed',
+            'AWAITING_TRAVEL_RULE' => 'pending',
+            'AWAITING_TRAVEL_RULE_REVIEW' => 'pending',
             // DEPOSIT-SPECIFIC
             'CANCELLED' => 'canceled',
             'ACCEPTED' => 'ok',
             'WARNING' => 'pending',
             'UNBLOCKED' => 'pending',
             'BLOCKED' => 'pending',
+            'MANUAL_CHARGEBACK_INITIATED' => 'pending',
+            'CHARGEDBACK' => 'failed',
             // WITHDRAWAL-SPECIFIC
+            'AWAITING_CONFIRMATION' => 'pending',
             'PROCESSING' => 'pending',
             'CANCELED' => 'canceled',
             'FAILED' => 'failed',
@@ -2039,14 +2085,10 @@ class foxbit extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_transaction(mixed $transaction, ?array $currency = null, ?int $since = null, ?int $limit = null): array {
-        $cryptoDetails = $this->safe_dict($transaction, 'details_crypto');
+    public function parse_transaction(array $transaction, ?array $currency = null): array {
+        $cryptoDetails = $this->safe_dict($transaction, 'details_crypto', $transaction);
         $address = $this->safe_string_2($cryptoDetails, 'receiving_address', 'destination_address');
-        $sn = $this->safe_string($transaction, 'sn');
-        $type = 'withdrawal';
-        if ($sn !== null && $sn[0] === 'D') {
-            $type = 'deposit';
-        }
+        $tag = $this->safe_string($cryptoDetails, 'destination_tag');
         $fee = $this->safe_string($transaction, 'fee', '0');
         $amount = $this->safe_string($transaction, 'amount');
         $currencySymbol = $this->safe_string($transaction, 'currency_symbol');
@@ -2072,14 +2114,14 @@ class foxbit extends Exchange {
             'txid' => $this->safe_string($cryptoDetails, 'transaction_id'),
             'timestamp' => $timestamp,
             'datetime' => $datetime,
-            'network' => $this->network_id_to_code($this->safe_string($transaction, 'network_code'), $currencyCode),
+            'network' => $this->network_id_to_code($this->safe_string($cryptoDetails, 'network_code'), $currencyCode),
             'address' => $address,
             'addressTo' => $address,
             'addressFrom' => null,
-            'tag' => $this->safe_string($transaction, 'destination_tag'),
-            'tagTo' => $this->safe_string($transaction, 'destination_tag'),
+            'tag' => $tag,
+            'tagTo' => $tag,
             'tagFrom' => null,
-            'type' => $type,
+            'type' => null,
             'amount' => $this->parse_number($amount),
             'currency' => $currencyCode,
             'status' => $status,
@@ -2179,7 +2221,8 @@ class foxbit extends Exchange {
         $query = '';
         $signatureQuery = '';
         if ($method === 'GET') {
-            $paramKeys = is_array($paramsOmitted) ? array_keys($paramsOmitted) : array();
+            $paramsCopy = $this->extend(array(), $paramsOmitted);
+            $paramKeys = is_array($paramsCopy) ? array_keys($paramsCopy) : array();
             $paramKeysLength = count($paramKeys);
             $lastKeyIndex = $paramKeysLength - 1;
             if ($paramKeysLength > 0) {
@@ -2198,12 +2241,11 @@ class foxbit extends Exchange {
             }
         }
         $requestBody = null;
-        if ($method === 'POST' || $method === 'PUT') {
-            $requestBody = $this->json($paramsOmitted);
-        }
         $bodyToSignature = '';
-        if ($requestBody !== null) {
-            $bodyToSignature = $requestBody;
+        if ($method === 'POST' || $method === 'PUT') {
+            $jsonBody = $this->json($paramsOmitted);
+            $requestBody = $jsonBody;
+            $bodyToSignature = $jsonBody;
         }
         $headersValue = array(
             'Content-Type' => 'application/json',
@@ -2212,34 +2254,34 @@ class foxbit extends Exchange {
         );
         if ($urlPath === 'private') {
             $this->check_required_credentials();
-            $preHash = $this->number_to_string($timestamp) . $method . $fullPath . $signatureQuery . $bodyToSignature;
+            $preHash = (string) $timestamp . $method . $fullPath . $signatureQuery . $bodyToSignature;
             $signature = $this->hmac($this->encode($preHash), $this->encode($this->secret), 'sha256', 'hex');
             $headersValue['X-FB-ACCESS-KEY'] = $this->apiKey;
-            $headersValue['X-FB-ACCESS-TIMESTAMP'] = $this->number_to_string($timestamp);
+            $headersValue['X-FB-ACCESS-TIMESTAMP'] = (string) $timestamp;
             $headersValue['X-FB-ACCESS-SIGNATURE'] = $signature;
         }
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $headersValue );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
         $error = $this->safe_dict($response, 'error');
-        $code = $this->safe_string($error, 'code');
+        $codeError = $this->safe_string($error, 'code');
         $details = $this->safe_list($error, 'details');
-        $message = $this->safe_string($error, 'message');
+        $message = $this->safe_string($error, 'message', '');
         $detailsString = '';
         if ($details !== null) {
             for ($i = 0; $i < count($details); $i++) {
-                $detailsString = $detailsString . $details[$i] . ' ';
+                $detailsString = $detailsString . $this->safe_string($details, $i, '') . ' ';
             }
         }
         if ($error !== null) {
             $feedback = $this->id . ' ' . $message . ' details => ' . $detailsString;
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $detailsString, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
             throw new ExchangeError($feedback);
         }
         return null;

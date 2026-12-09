@@ -62,7 +62,7 @@ use function abs, array_change_key_case, array_filter, array_is_list, array_key_
     stripos, strlen, strpos, strtolower, strtotime, strtoupper, strtr, strval, substr, sys_get_temp_dir,
     time, trim, unpack, urldecode, urlencode, usleep, usort, var_export;
 
-$version = '4.5.91';
+$version = '4.5.97';
 
 // rounding mode
 const TRUNCATE = 0;
@@ -81,10 +81,10 @@ const PAD_WITH_ZERO = 6;
 
 class BaseExchange {
 
-    const VERSION = '4.5.91';
+    const VERSION = '4.5.97';
 
     // this is updated by build/vss.js
-    public static $ccxt_version = '4.5.91';
+    public static $ccxt_version = '4.5.97';
 
     private static $base58_alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
     private static $base58_encoder = null;
@@ -212,6 +212,7 @@ class BaseExchange {
     public $trades = array();
     public $transactions = array();
     public $positions = null;
+    public $positionsByType = array();
     public $ohlcvs = array();
     public $exceptions = array();
     public $accounts = null;
@@ -371,6 +372,7 @@ class BaseExchange {
         'binanceusdm',
         'bingx',
         'bit2c',
+        'bit2me',
         'bitbank',
         'bitbns',
         'bitfinex',
@@ -394,7 +396,6 @@ class BaseExchange {
         'bybit',
         'bybiteu',
         'bybitid',
-        'bydfi',
         'cex',
         'coinbase',
         'coinbaseexchange',
@@ -427,6 +428,7 @@ class BaseExchange {
         'hyperliquid',
         'independentreserve',
         'indodax',
+        'interactivebrokers',
         'kraken',
         'krakenfutures',
         'kucoin',
@@ -750,32 +752,15 @@ class BaseExchange {
     }
 
     public static function uuid22($length = 22) {
-        return bin2hex(random_bytes(intval($length / 2)));
+        return static::uuid16($length);
     }
 
     public static function uuid() {
-        return sprintf(
-            '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-            // 32 bits for "time_low"
-            mt_rand(0, 0xffff),
-            mt_rand(0, 0xffff),
-
-            // 16 bits for "time_mid"
-            mt_rand(0, 0xffff),
-
-            // 16 bits for "time_hi_and_version",
-            // four most significant bits holds version number 4
-            mt_rand(0, 0x0fff) | 0x4000,
-
-            // 16 bits, 8 bits for "clk_seq_hi_res", 8 bits for "clk_seq_low",
-            // two most significant bits holds zero and one for variant DCE1.1
-            mt_rand(0, 0x3fff) | 0x8000,
-
-            // 48 bits for "node"
-            mt_rand(0, 0xffff),
-            mt_rand(0, 0xffff),
-            mt_rand(0, 0xffff)
-        );
+        // RFC 4122 version 4: set the version nibble to 4 and the variant bits to 10
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 
     public static function parse_timeframe($timeframe) {
@@ -903,11 +888,6 @@ class BaseExchange {
             }
         }
         return $result;
-    }
-
-    public static function index_by_safe($array, $key) {
-        // wrapper for go
-        return static::index_by($array, $key);
     }
 
     public static function index_by($array, $key) {
@@ -1259,6 +1239,18 @@ class BaseExchange {
     }
 
     public static function int_to_base16($integer) {
+        // BN::toString(16) pads to an even length, strip it to match number.toString(16)
+        if ($integer instanceof BN) {
+            $hex = ltrim($integer->toString(16), '0'); // e.g. mod_pow results, 2048-bit values do not fit an int
+            return ($hex === '') ? '0' : $hex;
+        }
+        if (is_string($integer) && !is_numeric($integer)) {
+            return dechex($integer); // keeps the previous TypeError for non-numeric input
+        }
+        if (is_string($integer) && (strlen(ltrim($integer, '-')) > 18)) {
+            $hex = ltrim((new BN($integer, 10))->toString(16), '0'); // decimal strings above PHP_INT_MAX
+            return ($hex === '') ? '0' : $hex;
+        }
         return dechex($integer);
     }
 
@@ -1422,6 +1414,11 @@ class BaseExchange {
         return $token . '.' . static::urlencode_base64($signature);
     }
 
+    public function init_file_system() {
+        // file io is synchronous in php, nothing to load before the first read_file call
+        return null;
+    }
+
     public function get_temp_dir(): string {
         $tmp = realpath(sys_get_temp_dir()) ?: '';
         return str_ends_with($tmp, DIRECTORY_SEPARATOR) ? $tmp : $tmp . DIRECTORY_SEPARATOR;
@@ -1429,20 +1426,14 @@ class BaseExchange {
 
 
     public function ensure_whitelisted_file(string $filePath) {
-        $tempDir = $this->get_temp_dir();
-        if (!str_ends_with($tempDir, DIRECTORY_SEPARATOR)) {
-            $tempDir .= DIRECTORY_SEPARATOR;
+        $sanitized = basename($filePath);
+        $exts = array('ccxtfile', 'pem', 'wasm');
+        foreach ($exts as $ext) {
+            if (str_ends_with($sanitized, '.' . $ext)) {
+                return;
+            }
         }
-        // resolve parent dir (which exists) + filename
-        $dir = realpath(dirname($filePath));
-        if ($dir === false) {
-            throw new \RuntimeException('dir path does not exist: ' . $filePath);
-        }
-        $sanitized = $dir . DIRECTORY_SEPARATOR . basename($filePath);
-        if (str_starts_with($sanitized, $tempDir) && str_ends_with($sanitized, '.ccxtfile')) {
-            return;
-        }
-        throw new \RuntimeException('invalid file path: ' . $filePath);
+        throw new \RuntimeException('invalid file path: ' . $filePath . ', allowed extensions are: ' . implode(' | ', $exts));
     }
 
     public function read_file(string $filePath) {
@@ -1508,6 +1499,16 @@ class BaseExchange {
         $signature = null;
         \openssl_sign($request, $signature, $secret, $algName);
         return \base64_encode($signature);
+    }
+
+    public static function decrypt_private_key($encryptionPrivKey, $encryptionSecret) {
+        // RSA PKCS#1 v1.5 decryption of a base64-encoded ciphertext with a PEM RSA private key,
+        // same as node's crypto.privateDecrypt({ key, padding: RSA_PKCS1_PADDING }, base64.decode(secret))
+        $decrypted = null;
+        if (!\openssl_private_decrypt(\base64_decode($encryptionSecret), $decrypted, $encryptionPrivKey, \OPENSSL_PKCS1_PADDING)) {
+            throw new ExchangeError('decrypt_private_key() failed: ' . \openssl_error_string());
+        }
+        return $decrypted;
     }
 
     public static function mgf1($seed, $maskLen, $alg = 'sha256') {
@@ -2172,11 +2173,11 @@ class BaseExchange {
         }
 
         curl_setopt($this->curl, CURLOPT_RETURNTRANSFER, true);
-        if (!$this->validateClientSsl) {
+        if (!$this->validateClientSsl || !$this->validateServerSsl) {
             curl_setopt($this->curl, CURLOPT_SSL_VERIFYPEER, false);
         }
         if (!$this->validateServerSsl) {
-            curl_setopt($this->curl, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($this->curl, CURLOPT_SSL_VERIFYHOST, 0);
         }
 
         curl_setopt($this->curl, CURLOPT_ENCODING, '');
@@ -2354,6 +2355,11 @@ class BaseExchange {
 
     public function precision_from_string($str) {
         return static::precisionFromString($str);
+    }
+
+    // enables or disables server ssl certificate validation for REST and WS connections
+    public function set_validate_server_ssl(bool $validate) {
+        $this->validateServerSsl = $validate;
     }
 
     public function __call($function, $params) {
@@ -2911,16 +2917,17 @@ class BaseExchange {
     }
 
     function array_slice($array, $first, $second = null) {
-        if (is_string($array)) {
-            // this is needed because we convert
-            // base64ToBinary to base64_decode in php
-            return substr($array, $first, $second);
-        }
+        // mirrors js Array.prototype.slice (start, end): the second argument is the end index (exclusive),
+        // whereas php array_slice/substr take a length as the third argument
+        $isString = is_string($array); // this is needed because we convert base64ToBinary to base64_decode in php
         if ($second === null) {
-            return array_slice($array, $first);
-        } else {
-            return array_slice($array, $first, $second);
+            return $isString ? substr($array, $first) : array_slice($array, $first);
         }
+        $size = $isString ? strlen($array) : count($array);
+        $start = ($first < 0) ? max($size + $first, 0) : min($first, $size);
+        $end = ($second < 0) ? max($size + $second, 0) : min($second, $size);
+        $length = max($end - $start, 0);
+        return $isString ? substr($array, $start, $length) : array_slice($array, $start, $length);
     }
 
     function get_property($obj, $property, $defaultValue = null) {
@@ -2964,6 +2971,83 @@ class BaseExchange {
         return $dict;
     }
 
+    public function read_dh_param($path) {
+        // reads a PEM-encoded DH parameters file (DER SEQUENCE { INTEGER prime, INTEGER generator }) and returns the prime as a hex string
+        $pem = $this->read_file($path);
+        $der = base64_decode(preg_replace('/-----[^-]+-----|\s/', '', $pem));
+        $derLength = strlen($der);
+        $pos = 0;
+        $readByte = function () use ($der, $derLength, &$pos) {
+            if ($pos >= $derLength) {
+                throw new ExchangeError($this->id . ' read_dh_param() unexpected end of the DH_param file');
+            }
+            return ord($der[$pos++]);
+        };
+        $readLen = function () use ($readByte) {
+            $len = $readByte();
+            if ($len & 0x80) {
+                $n = $len & 0x7f;
+                $len = 0;
+                for ($i = 0; $i < $n; $i++) {
+                    $len = ($len << 8) | $readByte();
+                }
+            }
+            return $len;
+        };
+        $readInt = function () use ($der, $readByte, $readLen, &$pos) {
+            if ($readByte() !== 0x02) {
+                throw new ExchangeError($this->id . ' read_dh_param() expected INTEGER while reading DH_param file');
+            }
+            $len = $readLen();
+            $hex = bin2hex(substr($der, $pos, $len));
+            $pos += $len;
+            return (substr($hex, 0, 2) === '00') ? substr($hex, 2) : $hex; // strip sign byte
+        };
+        if ($readByte() !== 0x30) {
+            throw new ExchangeError($this->id . ' read_dh_param() expected SEQUENCE while reading DH_param file');
+        }
+        $readLen();
+        $prime = $readInt();
+        $readInt(); // generator
+        return $prime;
+    }
+
+    public function mod_pow($base, $exponent, $modulus) {
+        // accepts BN instances, integers, decimal strings or 0x-prefixed hex strings, returns a BN
+        $toBn = function ($value) {
+            if ($value instanceof BN) {
+                return $value;
+            }
+            if (is_string($value) && (str_starts_with($value, '0x') || str_starts_with($value, '0X'))) {
+                return new BN(substr($value, 2), 16);
+            }
+            return new BN(strval($value), 10);
+        };
+        $b = $toBn($base);
+        $e = $toBn($exponent);
+        $m = $toBn($modulus);
+        return new BN($b->bi->powMod($e->bi, $m->bi));
+    }
+
+    public function big_to_bytes($value) {
+        // big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
+        if ($value instanceof BN) {
+            $hex = $value->toString(16);
+        } elseif (is_string($value) && (str_starts_with($value, '0x') || str_starts_with($value, '0X'))) {
+            $hex = ltrim(substr($value, 2), '0');
+            $hex = ($hex === '') ? '0' : $hex;
+        } else {
+            $hex = (new BN(strval($value), 10))->toString(16);
+        }
+        if ((strlen($hex) % 2) === 1) {
+            $hex = '0' . $hex;
+        }
+        if (hexdec($hex[0]) >= 8) {
+            $hex = '00' . $hex; // prepend the sign byte
+        }
+        return hex2bin($hex);
+    }
+
     public function check_option_string($methodName, $optionName, $value) {
         // the statically typed ports throw on a present non-string value; here it passes through unchanged
         return $value;
@@ -2998,6 +3082,8 @@ class BaseExchange {
     }
 
     public function close($cleanInstanceData = false) {
+        // a derived exchange stops its own background loops here (e.g. scheduled keep-alive requests)
+        $this->before_close();
         // ##### language-specific cleanup of WS & REST resources #####
         // [REST]
         if ($this->curl !== null) {
@@ -3125,7 +3211,7 @@ class BaseExchange {
 
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
-    public function describe(): mixed {
+    public function describe(): array {
         return array(
             'id' => $this->id,
             'name' => $this->name,
@@ -3499,6 +3585,13 @@ class BaseExchange {
         $this->ohlcvs = $this->create_safe_dictionary(true);
         $this->myTrades = null;
         $this->positions = null;
+        $this->positionsByType = array();
+    }
+
+    public function before_close(): mixed {
+        // called first by close (), a derived exchange overrides it to stop its own background loops
+        // (e.g. scheduled keep-alive requests that would otherwise keep the event loop alive)
+        return null;
     }
 
     public function safe_bool_n(mixed $dictionaryOrList, array $keys, ?bool $defaultValue = null) {
@@ -3551,9 +3644,6 @@ class BaseExchange {
          * @return array(object | null)
          */
         $value = $this->safe_value_n($dictionaryOrList, $keys, $defaultValue);
-        if ($value === null) {
-            return $defaultValue;
-        }
         if ($this->is_dictionary($value)) {
             return $value;
         }
@@ -3567,9 +3657,6 @@ class BaseExchange {
          * @return array(object | null)
          */
         $value = $this->safe_value($dictionaryOrList, $key, $defaultValue);
-        if ($value === null) {
-            return $defaultValue;
-        }
         if ($this->is_dictionary($value)) {
             return $value;
         }
@@ -3626,6 +3713,19 @@ class BaseExchange {
         return $defaultValue;
     }
 
+    public function safe_string_list(mixed $dictionaryOrList, array $keys) {
+        /**
+         * @ignore
+         * a value that is a string or a list of strings by API contract, read as a list (a string becomes a one-element list)
+         * @return {string[]|null}
+         */
+        $str = $this->safe_string_n($dictionaryOrList, $keys);
+        if ($str !== null) {
+            return array( $str );
+        }
+        return $this->safe_list_n($dictionaryOrList, $keys);
+    }
+
     public function safe_list(mixed $dictionaryOrList, int|string|null $key, ?array $defaultValue = null) {
         /**
          * @ignore
@@ -3642,20 +3742,9 @@ class BaseExchange {
         return $defaultValue;
     }
 
-    public function store_by_key(mixed $dict, int|string|null $key, mixed $value) {
-        /**
-         * @ignore
-         * store $value under $key if $key is defined (no-op on null)
-         */
-        $k = $key;
-        if ($k !== null) {
-            $dict[$k] = $value;
-        }
-    }
-
     public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
-            $this->handle_delta($bookside, $deltas[$i]);
+            $this->handle_delta($bookside, $this->safe_value($deltas, $i));
         }
     }
 
@@ -3663,9 +3752,9 @@ class BaseExchange {
         throw new NotSupported($this->id . ' handleDelta not supported yet');
     }
 
-    public function handle_book_deltas(mixed $orderbook, mixed $deltas) {
+    public function handle_book_deltas(mixed $orderbook, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
-            $this->handle_book_delta($orderbook, $deltas[$i]);
+            $this->handle_book_delta($orderbook, $this->safe_value($deltas, $i));
         }
     }
 
@@ -3673,14 +3762,14 @@ class BaseExchange {
         throw new NotSupported($this->id . ' handleBookDelta not supported yet');
     }
 
-    public function handle_deltas_with_keys(mixed $bookSide, mixed $deltas, int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
+    public function handle_deltas_with_keys(mixed $bookSide, array $deltas, int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
         for ($i = 0; $i < count($deltas); $i++) {
-            $bidAsk = $this->parse_order_book_bid_ask($deltas[$i], $priceKey, $amountKey, $countOrIdKey);
+            $bidAsk = $this->parse_order_book_bid_ask($this->safe_value($deltas, $i), $priceKey, $amountKey, $countOrIdKey);
             $bookSide->storeArray($bidAsk);
         }
     }
 
-    public function get_cache_index(mixed $orderbook, mixed $deltas) {
+    public function get_cache_index(?array $orderbook, array $deltas) {
         // return the first index of the cache that can be applied to the orderbook or -1 if not possible.
         return -1;
     }
@@ -3693,12 +3782,12 @@ class BaseExchange {
         return $result;
     }
 
-    public function find_timeframe(mixed $timeframe, ?array $timeframes = null) {
+    public function find_timeframe(?string $timeframe, ?array $timeframes = null) {
         $timeframesResolved = ($timeframes === null) ? $this->timeframes : $timeframes;
         $keys = is_array($timeframesResolved) ? array_keys($timeframesResolved) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($timeframesResolved[$key] === $timeframe) {
+            if ($this->safe_string($timeframesResolved, $key) === $timeframe) {
                 return $key;
             }
         }
@@ -3743,9 +3832,10 @@ class BaseExchange {
 
     public function url_encoder_for_proxy_url(string $targetUrl) {
         // to be overriden
-        $includesQuery = mb_strpos($targetUrl, '?') !== false;
-        $finalUrl = $includesQuery ? $this->encode_uri_component($targetUrl) : $targetUrl;
-        return $finalUrl;
+        if (mb_strpos($targetUrl, '?') !== false) {
+            return $this->encode_uri_component($targetUrl);
+        }
+        return $targetUrl;
     }
 
     public function check_proxy_settings(?string $url = null, ?string $method = null, mixed $headers = null, mixed $body = null) {
@@ -3836,7 +3926,7 @@ class BaseExchange {
         return array( $wsProxy, $wssProxy, $wsSocksProxy );
     }
 
-    public function check_conflicting_proxies(mixed $proxyAgentSet, mixed $proxyUrlSet) {
+    public function check_conflicting_proxies(?string $proxyAgentSet, ?string $proxyUrlSet) {
         $proxyAgentIsSet = ($proxyAgentSet !== null) && ($proxyAgentSet !== null) && ($proxyAgentSet !== '');
         $proxyUrlIsSet = ($proxyUrlSet !== null) && ($proxyUrlSet !== null) && ($proxyUrlSet !== '');
         if ($proxyAgentIsSet && $proxyUrlIsSet) {
@@ -3878,28 +3968,25 @@ class BaseExchange {
     }
 
     public function filter_by_limit(array $array, ?int $limit = null, int|string $key = 'timestamp', bool $fromStart = false) {
-        if ($this->value_is_defined($limit)) {
+        if ($limit !== null && $limit !== null) {
             $arrayLength = count($array);
             if ($arrayLength > 0) {
                 $ascending = true;
-                if ((is_array($array[0]) && array_key_exists($key ?? '', $array[0]))) {
-                    $first = $this->safe_float($array[0], $key);
-                    $last = $this->safe_float($array[$arrayLength - 1], $key);
-                    if ($first !== null && $last !== null) {
-                        $ascending = $last >= $first;  // true if array is sorted in ascending order based on 'timestamp'
-                    }
+                // a missing key reads as undefined, so no presence test is needed
+                $first = $this->safe_float($array[0], $key);
+                $last = $this->safe_float($array[$arrayLength - 1], $key);
+                if ($first !== null && $last !== null) {
+                    $ascending = $last >= $first;  // true if array is sorted in ascending order based on 'timestamp'
                 }
                 if ($fromStart) {
-                    $limitResolved = ($limit > $arrayLength) ? $arrayLength : $limit;
                     if ($ascending) {
+                        $limitResolved = ($limit > $arrayLength) ? $arrayLength : $limit;
                         return $this->array_slice($array, 0, $limitResolved);
                     }
-                    return $this->array_slice($array, -$limitResolved);
+                } elseif (!$ascending) {
+                    return $this->array_slice($array, 0, $limit);
                 }
-                if ($ascending) {
-                    return $this->array_slice($array, -$limit);
-                }
-                return $this->array_slice($array, 0, $limit);
+                return $this->array_slice($array, -$limit);
             }
         }
         return $array;
@@ -3909,7 +3996,7 @@ class BaseExchange {
         if ($array === null) {
             return array();
         }
-        $sinceIsDefined = $this->value_is_defined($since);
+        $sinceIsDefined = $since !== null && $since !== null;
         $parsedArray = $this->to_array($array);
         $result = $parsedArray;
         if ($sinceIsDefined) {
@@ -3931,9 +4018,9 @@ class BaseExchange {
         return $this->filter_by_limit($result, $limit, $key, $shouldFilterFromStart);
     }
 
-    public function filter_by_value_since_limit(mixed $array, int|string $field, mixed $value = null, ?int $since = null, ?int $limit = null, $key = 'timestamp', $tail = false) {
+    public function filter_by_value_since_limit(mixed $array, int|string $field, ?string $value = null, ?int $since = null, ?int $limit = null, $key = 'timestamp', $tail = false) {
         $valueIsDefined = $this->value_is_defined($value);
-        $sinceIsDefined = $this->value_is_defined($since);
+        $sinceIsDefined = $since !== null && $since !== null;
         $parsedArray = $this->to_array($array);
         $result = $parsedArray;
         // single-pass filter for both symbol and since
@@ -3941,13 +4028,13 @@ class BaseExchange {
             $result = array();
             for ($i = 0; $i < count($parsedArray); $i++) {
                 $entry = $parsedArray[$i];
-                // safeValue (not entry[field]) so a missing field is a non-match, not a
+                // safeString (not entry[field]) so a missing field is a non-match, not a
                 // KeyError in python/php — prediction structures key on outcome, not symbol
-                $entryFiledEqualValue = $this->safe_value($entry, $field) === $value;
-                $firstCondition = $valueIsDefined ? $entryFiledEqualValue : true;
+                $entryFiledEqualValue = $this->safe_string($entry, $field) === $value;
+                $firstCondition = !$valueIsDefined || $entryFiledEqualValue;
                 $entryKeyValue = $this->safe_integer($entry, $key);
                 $entryKeyGESince = ($entryKeyValue !== null) && ($entryKeyValue !== 0) && ($since !== null) && ($entryKeyValue >= $since);
-                $secondCondition = $sinceIsDefined ? $entryKeyGESince : true;
+                $secondCondition = !$sinceIsDefined || $entryKeyGESince;
                 if ($firstCondition && $secondCondition) {
                     $result[] = $entry;
                 }
@@ -4114,7 +4201,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseCurrency() is not supported yet');
     }
 
-    public function parse_currencies(mixed $rawCurrencies) {
+    public function parse_currencies(array $rawCurrencies) {
         $result = array();
         $arr = $this->to_array($rawCurrencies);
         for ($i = 0; $i < count($arr); $i++) {
@@ -4122,8 +4209,10 @@ class BaseExchange {
             if ($parsed === null) {
                 continue;
             }
-            $code = $parsed['code'];
-            $result[$code] = $parsed;
+            $code = $this->safe_string($parsed, 'code');
+            if ($code !== null) {
+                $result[$code] = $parsed;
+            }
         }
         return $result;
     }
@@ -4132,12 +4221,12 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseMarket() is not supported yet');
     }
 
-    public function parse_markets(mixed $markets) {
+    public function parse_markets(array $markets) {
         $result = array();
         for ($i = 0; $i < count($markets); $i++) {
             $market = $this->parse_market($markets[$i]);
             // parseMarket returns undefined for a market it cannot build (e.g. unknown base or quote)
-            if ($market !== null) {
+            if ($market !== null && $this->safe_string($market, 'id') !== null) {
                 $result[] = $market;
             }
         }
@@ -4161,9 +4250,6 @@ class BaseExchange {
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null) {
-        if ($transfer === null) {
-            throw new NotSupported($this->id . ' parseTransfer() is not supported yet');
-        }
         throw new NotSupported($this->id . ' parseTransfer() is not supported yet');
     }
 
@@ -4199,7 +4285,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parsePosition() is not supported yet');
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null) {
+    public function parse_funding_rate_history(array $info, ?array $market = null) {
         throw new NotSupported($this->id . ' parseFundingRateHistory() is not supported yet');
     }
 
@@ -4305,7 +4391,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' fetchLongShortRatioHistory() is not supported yet');
     }
 
-    public function fetch_margin_adjustment_history(?string $symbol = null, ?string $type = null, ?float $since = null, ?float $limit = null, $params = array()) {
+    public function fetch_margin_adjustment_history(?string $symbol = null, ?string $type = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetches the history of margin added or reduced from contract isolated positions
          * @param {string} [$symbol] unified market $symbol
@@ -4368,21 +4454,21 @@ class BaseExchange {
     public function is_round_number(float $value) {
         // this method is similar to isInteger, but this is more loyal and does not check for types.
         // i.e. isRoundNumber(1.000) returns true, while isInteger(1.000) returns false
-        $res = $this->parse_to_numeric((fmod($value, 1)));
-        return $res === 0;
+        $remainder = $this->number_to_string(fmod($value, 1));
+        return ($remainder === '0') || ($remainder === '-0');
     }
 
     public function is_empty_string(mixed $value) {
         return !$this->value_is_defined($value) || $value === '';
     }
 
-    public function safe_number_omit_zero(array $obj, int|string|null $key, ?float $defaultValue = null) {
+    public function safe_number_omit_zero(mixed $obj, int|string|null $key, ?float $defaultValue = null) {
         $value = $this->safe_string($obj, $key);
         $final = $this->parse_number($this->omit_zero($value));
         return ($final === null) ? $defaultValue : $final;
     }
 
-    public function safe_integer_omit_zero(array $obj, int|string|null $key, ?int $defaultValue = null) {
+    public function safe_integer_omit_zero(mixed $obj, int|string|null $key, ?int $defaultValue = null) {
         $timestamp = $this->safe_integer($obj, $key, $defaultValue);
         if ($timestamp === null || $timestamp === 0) {
             return null;
@@ -4392,8 +4478,8 @@ class BaseExchange {
 
     public function after_construct(array $userConfig = array()) {
         // networksById: inverse of options.networks, explicit options.networksById entries win
-        $networkIdsToCodesGenerated = $this->invert_flat_string_dictionary($this->safe_value($this->options, 'networks', array()));
-        $this->options['networksById'] = $this->extend($networkIdsToCodesGenerated, $this->safe_value($this->options, 'networksById', array()));
+        $networkIdsToCodesGenerated = $this->invert_flat_string_dictionary($this->safe_dict($this->options, 'networks', array()));
+        $this->options['networksById'] = $this->extend($networkIdsToCodesGenerated, $this->safe_dict($this->options, 'networksById', array()));
         $this->features_generator();
         $this->has_autocorrect();
         // init predefined markets if any
@@ -4405,7 +4491,7 @@ class BaseExchange {
         // sanbox mode
         $isSandbox = $this->safe_bool_2($this->options, 'sandbox', 'testnet', false);
         if ($isSandbox) {
-            $this->set_sandbox_mode($isSandbox);
+            $this->set_sandbox_mode(true);
         }
         // compatibility for sandbox/testnet options in userConfig
         if (($this->safe_bool($userConfig, 'sandbox', false)) || ($this->safe_bool($userConfig, 'testnet', false))) {
@@ -4424,7 +4510,7 @@ class BaseExchange {
         $targets = is_array($fallbacks) ? array_keys($fallbacks) : array();
         for ($i = 0; $i < count($targets); $i++) {
             $target = $targets[$i];
-            $source = $fallbacks[$target];
+            $source = $this->safe_string($fallbacks, $target, '');
             $sourceDefined = (is_array($this->has) && array_key_exists($source ?? '', $this->has)) && ($this->has[$source] !== null);
             $targetDefined = (is_array($this->has) && array_key_exists($target ?? '', $this->has)) && ($this->has[$target] !== null);
             if ($sourceDefined && !$targetDefined) {
@@ -4490,21 +4576,21 @@ class BaseExchange {
                 if ($marketType === 'spot') {
                     $this->features[$marketType] = $this->features_mapper($initialFeatures, $marketType);
                 } else {
-                    $this->features[$marketType] = array();
+                    $subTypeFeatures = array();
                     for ($j = 0; $j < count($subTypes); $j++) {
                         $subType = $subTypes[$j];
-                        $this->features[$marketType][$subType] = $this->features_mapper($initialFeatures, $marketType, $subType);
+                        $subTypeFeatures[$subType] = $this->features_mapper($initialFeatures, $marketType, $subType);
                     }
+                    $this->features[$marketType] = $subTypeFeatures;
                 }
             }
         }
     }
 
-    public function features_mapper(array $initialFeatures, ?string $marketType, ?string $subType = null) {
-        $featuresObj = ($subType !== null) ? $initialFeatures[$marketType][$subType] : $initialFeatures[$marketType];
-        // if exchange does not have that market-type (eg. future>inverse)
-        if ($featuresObj === null) {
-            return null;
+    public function features_mapper(array $initialFeatures, string $marketType, ?string $subType = null) {
+        $featuresObj = $this->safe_dict($initialFeatures, $marketType);
+        if ($subType !== null) {
+            $featuresObj = $this->safe_dict($featuresObj, $subType);
         }
         $extendsStr = $this->safe_string($featuresObj, 'extends');
         if ($extendsStr !== null) {
@@ -4512,26 +4598,34 @@ class BaseExchange {
             $extendObj = $this->features_mapper($initialFeatures, $extendsStr);
             $featuresObj = $this->deep_extend($extendObj, $featuresObj);
         }
+        // if exchange does not have that market-type (eg. future>inverse)
+        if ($featuresObj === null) {
+            return null;
+        }
         //
         // ### corrections ###
         //
         // createOrder
         if (is_array($featuresObj) && array_key_exists('createOrder' ?? '', $featuresObj)) {
-            $value = $this->safe_dict($featuresObj['createOrder'], 'attachedStopLossTakeProfit');
-            $featuresObj['createOrder']['stopLoss'] = $value;
-            $featuresObj['createOrder']['takeProfit'] = $value;
+            $createOrder = $this->extend(array(), $featuresObj['createOrder']);
+            $value = $this->safe_dict($createOrder, 'attachedStopLossTakeProfit');
+            $createOrder['stopLoss'] = $value;
+            $createOrder['takeProfit'] = $value;
             if ($marketType === 'spot') {
                 // default 'hedged': false
-                $featuresObj['createOrder']['hedged'] = false;
+                $createOrder['hedged'] = false;
                 // default 'leverage': false
-                if (!(is_array($featuresObj['createOrder']) && array_key_exists('leverage' ?? '', $featuresObj['createOrder']))) {
-                    $featuresObj['createOrder']['leverage'] = false;
+                if (!(is_array($createOrder) && array_key_exists('leverage' ?? '', $createOrder))) {
+                    $createOrder['leverage'] = false;
                 }
             }
             // default 'GTC' to true
-            if ($this->safe_bool($featuresObj['createOrder']['timeInForce'], 'GTC') === null) {
-                $featuresObj['createOrder']['timeInForce']['GTC'] = true;
+            if ($this->safe_bool($createOrder['timeInForce'], 'GTC') === null) {
+                $createOrder['timeInForce'] = $this->extend($this->safe_dict($createOrder, 'timeInForce', array()), array(
+                    'GTC' => true,
+                ));
             }
+            $featuresObj['createOrder'] = $createOrder;
         }
         // other methods
         $keys = is_array($featuresObj) ? array_keys($featuresObj) : array();
@@ -4558,7 +4652,7 @@ class BaseExchange {
          * @return {array} returns feature value
          */
         $market = $this->market($symbol);
-        return $this->feature_value_by_type($market['type'], $market['subType'], $methodName, $paramName, $defaultValue);
+        return $this->feature_value_by_type($this->safe_string($market, 'type', ''), $this->safe_string($market, 'subType'), $methodName, $paramName, $defaultValue);
     }
 
     public function feature_value_by_type(string $marketType, ?string $subType, ?string $methodName = null, ?string $paramName = null, mixed $defaultValue = null) {
@@ -4582,39 +4676,45 @@ class BaseExchange {
         if (!(is_array($this->features) && array_key_exists($marketType ?? '', $this->features))) {
             return $defaultValue; // unsupported marketType, check "exchange.features" for details
         }
+        $methodsContainer = $this->safe_dict($this->features, $marketType);
         // if marketType dict undefined
-        if ($this->features[$marketType] === null) {
+        if ($methodsContainer === null) {
             return $defaultValue;
         }
-        $methodsContainer = $this->features[$marketType];
         if ($subType === null) {
             if ($marketType !== 'spot') {
                 return $defaultValue; // subType is required for non-spot markets
             }
         } else {
-            if (!(is_array($this->features[$marketType]) && array_key_exists($subType ?? '', $this->features[$marketType]))) {
+            if (!(is_array($methodsContainer) && array_key_exists($subType ?? '', $methodsContainer))) {
                 return $defaultValue; // unsupported subType, check "exchange.features" for details
             }
+            $methodsContainer = $this->safe_dict($methodsContainer, $subType);
             // if subType dict undefined
-            if ($this->features[$marketType][$subType] === null) {
+            if ($methodsContainer === null) {
                 return $defaultValue;
             }
-            $methodsContainer = $this->features[$marketType][$subType];
         }
         // if user wanted only marketType and didn't provide methodName, eg: featureIsSupported('spot')
         if ($methodName === null) {
-            return ($defaultValue !== null) ? $defaultValue : $methodsContainer;
+            if ($defaultValue !== null) {
+                return $defaultValue;
+            }
+            return $methodsContainer;
         }
         if (!(is_array($methodsContainer) && array_key_exists($methodName ?? '', $methodsContainer))) {
             return $defaultValue; // unsupported method, check "exchange.features" for details');
         }
-        $methodDict = $methodsContainer[$methodName];
-        if ($methodDict === null) {
-            return $defaultValue;
-        }
         // if user wanted only method and didn't provide `paramName`, eg: featureIsSupported('swap', 'linear', 'createOrder')
         if ($paramName === null) {
-            return ($defaultValue !== null) ? $defaultValue : $methodDict;
+            if ($defaultValue !== null) {
+                return $defaultValue;
+            }
+            return $methodsContainer[$methodName];
+        }
+        $methodDict = $this->safe_dict($methodsContainer, $methodName);
+        if ($methodDict === null) {
+            return $defaultValue;
         }
         $splited = explode('.', $paramName); // can be only parent key (`stopLoss`) or with child (`stopLoss.triggerPrice`)
         $parentKey = $splited[0];
@@ -4626,24 +4726,23 @@ class BaseExchange {
         if ($dictionary === null) {
             // if the value is not dictionary but a scalar value (or undefined), return as is
             return $methodDict[$parentKey];
-        } else {
-            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
-            if ($subKey === null) {
-                return $methodDict[$parentKey];
-            }
-            // throw an exception for unsupported subKey
-            if (!(is_array($methodDict[$parentKey]) && array_key_exists($subKey ?? '', $methodDict[$parentKey]))) {
-                return $defaultValue; // unsupported subKey, check "exchange.features" for details
-            }
-            return $methodDict[$parentKey][$subKey];
         }
+        // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+        if ($subKey === null) {
+            return $methodDict[$parentKey];
+        }
+        // throw an exception for unsupported subKey
+        if (!(is_array($dictionary) && array_key_exists($subKey ?? '', $dictionary))) {
+            return $defaultValue; // unsupported subKey, check "exchange.features" for details
+        }
+        return $this->safe_value($dictionary, $subKey);
     }
 
     public function orderbook_checksum_message(?string $symbol) {
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' orderbookChecksumMessage() requires a symbol argument');
         }
-        return $symbol . ' : ' . 'orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options["watchOrderBook"]["checksum"] = false';
+        return $symbol . ' : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options["watchOrderBook"]["checksum"] = false';
     }
 
     public function get_default_options() {
@@ -4678,7 +4777,7 @@ class BaseExchange {
         }
         $fee = $this->safe_value($entry, 'fee');
         if ($fee !== null) {
-            $fee['cost'] = $this->safe_number($fee, 'cost');
+            $fee = $this->parse_fee_numeric($fee);
         }
         $timestamp = $this->safe_integer($entry, 'timestamp');
         $info = $this->safe_dict($entry, 'info', array());
@@ -4709,7 +4808,7 @@ class BaseExchange {
         if ($length !== 0) {
             for ($i = 0; $i < $length; $i++) {
                 $key = $keys[$i];
-                $network = $networks[$key];
+                $network = $this->safe_dict($networks, $key, array());
                 $deposit = $this->safe_bool($network, 'deposit');
                 $currencyDeposit = $this->safe_bool($currency, 'deposit');
                 if ($currencyDeposit === null || ($deposit === true)) {
@@ -4734,46 +4833,43 @@ class BaseExchange {
                 }
                 // limits
                 $limits = $this->safe_dict($network, 'limits');
-                $limitsMain = $this->safe_dict($currency, 'limits');
-                if ($limitsMain === null) {
-                    $currency['limits'] = array();
-                }
+                $limitsMain = $this->safe_dict($currency, 'limits', array());
                 // deposits
                 $limitsDeposit = $this->safe_dict($limits, 'deposit');
-                $limitsDepositMain = $this->safe_dict($limitsMain, 'deposit');
-                if ($limitsDepositMain === null) {
-                    $currency['limits']['deposit'] = array();
-                }
+                $limitsDepositMain = $this->safe_dict($limitsMain, 'deposit', array());
+                $limitsDepositNew = array();
                 $limitsDepositMin = $this->safe_string($limitsDeposit, 'min');
                 $limitsDepositMax = $this->safe_string($limitsDeposit, 'max');
                 $limitsDepositMinMain = $this->safe_string($limitsDepositMain, 'min');
                 $limitsDepositMaxMain = $this->safe_string($limitsDepositMain, 'max');
                 // find min
                 if ($limitsDepositMinMain === null || Precise::string_lt($limitsDepositMin, $limitsDepositMinMain)) {
-                    $currency['limits']['deposit']['min'] = $this->parse_number($limitsDepositMin);
+                    $limitsDepositNew['min'] = $this->parse_number($limitsDepositMin);
                 }
                 // find max
                 if ($limitsDepositMaxMain === null || Precise::string_gt($limitsDepositMax, $limitsDepositMaxMain)) {
-                    $currency['limits']['deposit']['max'] = $this->parse_number($limitsDepositMax);
+                    $limitsDepositNew['max'] = $this->parse_number($limitsDepositMax);
                 }
                 // withdrawals
                 $limitsWithdraw = $this->safe_dict($limits, 'withdraw');
-                $limitsWithdrawMain = $this->safe_dict($limitsMain, 'withdraw');
-                if ($limitsWithdrawMain === null) {
-                    $currency['limits']['withdraw'] = array();
-                }
+                $limitsWithdrawMain = $this->safe_dict($limitsMain, 'withdraw', array());
+                $limitsWithdrawNew = array();
                 $limitsWithdrawMin = $this->safe_string($limitsWithdraw, 'min');
                 $limitsWithdrawMax = $this->safe_string($limitsWithdraw, 'max');
                 $limitsWithdrawMinMain = $this->safe_string($limitsWithdrawMain, 'min');
                 $limitsWithdrawMaxMain = $this->safe_string($limitsWithdrawMain, 'max');
                 // find min
                 if ($limitsWithdrawMinMain === null || Precise::string_lt($limitsWithdrawMin, $limitsWithdrawMinMain)) {
-                    $currency['limits']['withdraw']['min'] = $this->parse_number($limitsWithdrawMin);
+                    $limitsWithdrawNew['min'] = $this->parse_number($limitsWithdrawMin);
                 }
                 // find max
                 if ($limitsWithdrawMaxMain === null || Precise::string_gt($limitsWithdrawMax, $limitsWithdrawMaxMain)) {
-                    $currency['limits']['withdraw']['max'] = $this->parse_number($limitsWithdrawMax);
+                    $limitsWithdrawNew['max'] = $this->parse_number($limitsWithdrawMax);
                 }
+                $currency['limits'] = $this->extend($limitsMain, array(
+                    'deposit' => $this->extend($limitsDepositMain, $limitsDepositNew),
+                    'withdraw' => $this->extend($limitsWithdrawMain, $limitsWithdrawNew),
+                ));
             }
         }
         return $this->extend(array(
@@ -4815,14 +4911,14 @@ class BaseExchange {
             'quoteId' => null,
             'settleId' => null,
             'type' => null,
-            'spot' => null,
+            'spot' => false,
             'margin' => null,
-            'swap' => null,
-            'future' => null,
-            'option' => null,
+            'swap' => false,
+            'future' => false,
+            'option' => false,
             'index' => null,
             'active' => null,
-            'contract' => null,
+            'contract' => false,
             'linear' => null,
             'inverse' => null,
             'subType' => null,
@@ -4868,20 +4964,20 @@ class BaseExchange {
         if ($market !== null) {
             $result = $this->extend($cleanStructure, $market);
             // set undefined swap/future/etc
-            if ($result['spot'] === true) {
-                if ($result['contract'] === null) {
+            if ($this->safe_bool($result, 'spot', false)) {
+                if ($this->safe_bool($result, 'contract') === null) {
                     $result['contract'] = false;
                 }
-                if ($result['swap'] === null) {
+                if ($this->safe_bool($result, 'swap') === null) {
                     $result['swap'] = false;
                 }
-                if ($result['future'] === null) {
+                if ($this->safe_bool($result, 'future') === null) {
                     $result['future'] = false;
                 }
-                if ($result['option'] === null) {
+                if ($this->safe_bool($result, 'option') === null) {
                     $result['option'] = false;
                 }
-                if ($result['index'] === null) {
+                if ($this->safe_bool($result, 'index') === null) {
                     $result['index'] = false;
                 }
             }
@@ -4898,14 +4994,12 @@ class BaseExchange {
         // we insert spot markets first
         $marketValues = $this->sort_by($this->to_array($markets), 'spot', true, true);
         for ($i = 0; $i < count($marketValues); $i++) {
-            $value = $marketValues[$i];
-            if (is_array($marketsById) && array_key_exists($value['id'] ?? '', $marketsById)) {
-                $marketsByIdArray = ($marketsById[$value['id']]);
-                $marketsByIdArray[] = $value;
-                $marketsById[$value['id']] = $marketsByIdArray;
-            } else {
-                $marketsById[$value['id']] = array( $value );
+            $value = $this->safe_dict($marketValues, $i, array());
+            $id = $this->safe_string($value, 'id', '');
+            if (!(is_array($marketsById) && array_key_exists($id ?? '', $marketsById))) {
+                $marketsById[$id] = array();
             }
+            $marketsById[$id][] = $value;
             // strip undefined-valued keys from the parsed market before deepExtend,
             // otherwise an explicit `taker: undefined` (from safeMarketStructure)
             // would clobber the fee defaults from this.fees['trading'] in the merge
@@ -4921,9 +5015,9 @@ class BaseExchange {
                 'precision' => $this->precision,
                 'limits' => $this->limits,
             ), $this->fees['trading'], $valueDefined);
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $market['subType'] = 'linear';
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $market['subType'] = 'inverse';
             } else {
                 $market['subType'] = null;
@@ -4938,7 +5032,8 @@ class BaseExchange {
         $this->ids = is_array($marketsSortedById) ? array_keys($marketsSortedById) : array();
         $numCurrencies = 0;
         if ($currencies !== null) {
-            $keys = is_array($currencies) ? array_keys($currencies) : array();
+            $currenciesDict = $this->extend(array(), $currencies);
+            $keys = is_array($currenciesDict) ? array_keys($currenciesDict) : array();
             $numCurrencies = count($keys);
         }
         if ($numCurrencies > 0) {
@@ -4974,8 +5069,7 @@ class BaseExchange {
             $quoteCurrencies = $this->sort_by($quoteCurrencies, 'code', false, '');
             $this->baseCurrencies = $this->map_to_safe_map($this->index_by($baseCurrencies, 'code'));
             $this->quoteCurrencies = $this->map_to_safe_map($this->index_by($quoteCurrencies, 'code'));
-            $allCurrencies = $this->array_concat($baseCurrencies, $quoteCurrencies);
-            $groupedCurrencies = $this->group_by($allCurrencies, 'code');
+            $groupedCurrencies = $this->group_by($this->array_concat($baseCurrencies, $quoteCurrencies), 'code');
             $codes = is_array($groupedCurrencies) ? array_keys($groupedCurrencies) : array();
             $resultingCurrencies = array();
             for ($i = 0; $i < count($codes); $i++) {
@@ -4999,10 +5093,9 @@ class BaseExchange {
                 }
                 $resultingCurrencies[] = $highestPrecisionCurrency;
             }
-            $sortedCurrencies = $this->sort_by($resultingCurrencies, 'code');
-            $this->currencies = $this->map_to_safe_map($this->deep_extend($this->currencies, $this->index_by($sortedCurrencies, 'code')));
+            $this->currencies = $this->map_to_safe_map($this->deep_extend($this->currencies, $this->index_by($this->sort_by($resultingCurrencies, 'code'), 'code')));
         }
-        $this->currencies_by_id = $this->index_by_safe($this->currencies, 'id');
+        $this->currencies_by_id = $this->index_by($this->currencies, 'id');
         $currenciesSortedByCode = $this->keysort($this->currencies);
         $this->codes = is_array($currenciesSortedByCode) ? array_keys($currenciesSortedByCode) : array();
         if ($this->markets === null) {
@@ -5014,7 +5107,7 @@ class BaseExchange {
     public function set_markets_from_exchange(mixed $sourceExchange) {
         // Validate that both exchanges are of the same type
         if ($this->id !== $sourceExchange->id) {
-            throw new ArgumentsRequired($this->id . ' shareMarkets() can only share markets with exchanges of the same type (got ' . $sourceExchange['id'] . ')');
+            throw new ArgumentsRequired($this->id . ' shareMarkets() can only share markets with exchanges of the same type (got ' . $sourceExchange->id . ')');
         }
         // Validate that source exchange has loaded markets
         if (($sourceExchange->markets === null) || ($sourceExchange->markets === null)) {
@@ -5033,7 +5126,7 @@ class BaseExchange {
         // check marketHelperProps
         $sourceExchangeHelpers = $this->safe_list($sourceExchange->options, 'marketHelperProps', array());
         for ($i = 0; $i < count($sourceExchangeHelpers); $i++) {
-            $helper = $sourceExchangeHelpers[$i];
+            $helper = $this->safe_string($sourceExchangeHelpers, $i, '');
             if ($sourceExchange->options[$helper] !== null) {
                 $this->options[$helper] = $sourceExchange->options[$helper];
             }
@@ -5050,16 +5143,16 @@ class BaseExchange {
     public function safe_balance(array $balance) {
         $balances = $this->omit($balance, array( 'info', 'timestamp', 'datetime', 'free', 'used', 'total' ));
         $codes = is_array($balances) ? array_keys($balances) : array();
-        $balance['free'] = array();
-        $balance['used'] = array();
-        $balance['total'] = array();
+        $freeBalance = array();
+        $usedBalance = array();
+        $totalBalance = array();
         $debtBalance = array();
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
-            $total = $this->safe_string($balance[$code], 'total');
-            $free = $this->safe_string($balance[$code], 'free');
-            $used = $this->safe_string($balance[$code], 'used');
-            $debt = $this->safe_string($balance[$code], 'debt');
+            $total = $this->safe_string($balances[$code], 'total');
+            $free = $this->safe_string($balances[$code], 'free');
+            $used = $this->safe_string($balances[$code], 'used');
+            $debt = $this->safe_string($balances[$code], 'debt');
             if (($total === null) && ($free !== null) && ($used !== null)) {
                 $total = Precise::string_add($free, $used);
             }
@@ -5069,20 +5162,26 @@ class BaseExchange {
             if (($used === null) && ($total !== null) && ($free !== null)) {
                 $used = Precise::string_sub($total, $free);
             }
-            $balance[$code]['free'] = $this->parse_number($free);
-            $balance[$code]['used'] = $this->parse_number($used);
-            $balance[$code]['total'] = $this->parse_number($total);
-            $balance['free'][$code] = $balance[$code]['free'];
-            $balance['used'][$code] = $balance[$code]['used'];
-            $balance['total'][$code] = $balance[$code]['total'];
+            $freeBalance[$code] = $this->parse_number($free);
+            $usedBalance[$code] = $this->parse_number($used);
+            $totalBalance[$code] = $this->parse_number($total);
+            $entry = array(
+                'free' => $freeBalance[$code],
+                'used' => $usedBalance[$code],
+                'total' => $totalBalance[$code],
+            );
             if ($debt !== null) {
-                $balance[$code]['debt'] = $this->parse_number($debt);
-                $debtBalance[$code] = $balance[$code]['debt'];
+                $debtBalance[$code] = $this->parse_number($debt);
+                $entry['debt'] = $debtBalance[$code];
             }
+            $balance[$code] = $this->extend($balances[$code], $entry);
         }
+        $balance['free'] = $freeBalance;
+        $balance['used'] = $usedBalance;
+        $balance['total'] = $totalBalance;
         $debtBalanceArray = is_array($debtBalance) ? array_keys($debtBalance) : array();
         $length = count($debtBalanceArray);
-        if (($length !== null) && ($length !== 0)) {
+        if ($length !== 0) {
             $balance['debt'] = $debtBalance;
         }
         return $balance;
@@ -5114,43 +5213,25 @@ class BaseExchange {
         $parseSymbol = $symbol === null;
         $parseSide = $side === null;
         $shouldParseFees = $parseFee || $parseFees;
-        $fees = $this->safe_list($orderDict, 'fees', array());
+        $tradeFeeCopies = array();
         $trades = array();
         $isTriggerOrSLTpOrder = (($this->safe_string($orderDict, 'triggerPrice') !== null || ($this->safe_string($orderDict, 'stopLossPrice') !== null)) || ($this->safe_string($orderDict, 'takeProfitPrice') !== null));
         if ($parseFilled || $parseCost || $shouldParseFees) {
-            $rawTrades = $this->safe_value($orderDict, 'trades', $trades);
             // const oldNumber = this.number;
             // we parse trades as strings here!
             // i don't think this is needed anymore
             // (this as any).number = String;
-            $firstTrade = $this->safe_value($rawTrades, 0);
+            $firstTrade = $this->safe_dict($this->safe_value($orderDict, 'trades'), 0);
             // parse trades if they haven't already been parsed
             $tradesAreParsed = (($firstTrade !== null) && (is_array($firstTrade) && array_key_exists('info' ?? '', $firstTrade)) && (is_array($firstTrade) && array_key_exists('id' ?? '', $firstTrade)));
             if (!$tradesAreParsed) {
-                $trades = $this->parse_trades($rawTrades, $market);
+                $trades = $this->parse_trades($this->safe_list($orderDict, 'trades', array()), $market);
             } else {
-                $trades = $rawTrades;
+                $trades = $this->safe_list($orderDict, 'trades', array());
             }
             // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
-            $tradesLength = 0;
-            $isArray = (gettype($trades) === 'array' && array_keys($trades) === array_keys(array_keys($trades)));
-            if ($isArray) {
-                $tradesLength = count($trades);
-            }
-            if ($isArray && ($tradesLength > 0)) {
-                // move properties that are defined in trades up into the order
-                if ($orderDict['symbol'] === null) {
-                    $orderDict['symbol'] = $trades[0]['symbol'];
-                }
-                if ($orderDict['side'] === null) {
-                    $orderDict['side'] = $trades[0]['side'];
-                }
-                if ($orderDict['type'] === null) {
-                    $orderDict['type'] = $trades[0]['type'];
-                }
-                if ($orderDict['id'] === null) {
-                    $orderDict['id'] = $trades[0]['order'];
-                }
+            $tradesLength = count($trades);
+            if ($tradesLength > 0) {
                 if ($parseFilled) {
                     $filled = '0';
                 }
@@ -5159,6 +5240,21 @@ class BaseExchange {
                 }
                 for ($i = 0; $i < count($trades); $i++) {
                     $trade = $trades[$i];
+                    if ($i === 0) {
+                        // move properties that are defined in trades up into the order
+                        if ($parseSymbol) {
+                            $orderDict['symbol'] = $trade['symbol'];
+                        }
+                        if ($parseSide) {
+                            $orderDict['side'] = $trade['side'];
+                        }
+                        if ($this->safe_string($orderDict, 'type') === null) {
+                            $orderDict['type'] = $trade['type'];
+                        }
+                        if ($this->safe_string($orderDict, 'id') === null) {
+                            $orderDict['id'] = $trade['order'];
+                        }
+                    }
                     $tradeAmount = $this->safe_string($trade, 'amount');
                     if ($parseFilled && ($tradeAmount !== null)) {
                         $filled = Precise::string_add($filled, $tradeAmount);
@@ -5173,25 +5269,23 @@ class BaseExchange {
                     if ($parseSide) {
                         $side = $this->safe_string($trade, 'side');
                     }
-                    $tradeTimestamp = $this->safe_value($trade, 'timestamp');
+                    $tradeTimestamp = $this->safe_integer($trade, 'timestamp');
                     if ($parseLastTradeTimeTimestamp && ($tradeTimestamp !== null)) {
-                        if ($lastTradeTimeTimestamp === null) {
+                        if ($lastTradeTimeTimestamp === null || $tradeTimestamp > $lastTradeTimeTimestamp) {
                             $lastTradeTimeTimestamp = $tradeTimestamp;
-                        } else {
-                            $lastTradeTimeTimestamp = max($lastTradeTimeTimestamp, $tradeTimestamp);
                         }
                     }
                     if ($shouldParseFees) {
-                        $tradeFees = $this->safe_value($trade, 'fees');
+                        $tradeFees = $this->safe_list($trade, 'fees');
                         if ($tradeFees !== null) {
                             for ($j = 0; $j < count($tradeFees); $j++) {
                                 $tradeFee = $tradeFees[$j];
-                                $fees[] = $this->extend(array(), $tradeFee);
+                                $tradeFeeCopies[] = $this->extend(array(), $tradeFee);
                             }
                         } else {
                             $tradeFee = $this->safe_value($trade, 'fee');
                             if ($tradeFee !== null) {
-                                $fees[] = $this->extend(array(), $tradeFee);
+                                $tradeFeeCopies[] = $this->extend(array(), $tradeFee);
                             }
                         }
                     }
@@ -5199,32 +5293,24 @@ class BaseExchange {
             }
         }
         if ($shouldParseFees) {
+            $fees = $this->array_concat($this->safe_list($orderDict, 'fees', array()), $tradeFeeCopies);
             $reducedFees = $fees;
             if ($this->reduceFees) {
                 $reducedFees = $this->reduce_fees_by_currency($fees);
             }
-            if ($reducedFees === null) {
-                $reducedFees = array();
-            }
             $reducedLength = count($reducedFees);
-            for ($i = 0; $i < $reducedLength; $i++) {
-                $reducedFees[$i]['cost'] = $this->safe_number($reducedFees[$i], 'cost');
-                if (is_array($reducedFees[$i]) && array_key_exists('rate' ?? '', $reducedFees[$i])) {
-                    $reducedFees[$i]['rate'] = $this->safe_number($reducedFees[$i], 'rate');
+            $numericFees = array();
+            for ($i = 0; $i < count($reducedFees); $i++) {
+                $numericFees[] = $this->parse_fee_numeric($reducedFees[$i]);
+                if ($parseFee && ($reducedLength === 1)) {
+                    $orderDict['fee'] = $this->parse_fee_numeric($reducedFees[$i]);
                 }
             }
             if (!$parseFee && ($reducedLength === 0)) {
                 // copy fee to avoid modification by reference
-                $feeCopy = $this->deep_extend($fee);
-                $feeCopy['cost'] = $this->safe_number($feeCopy, 'cost');
-                if (is_array($feeCopy) && array_key_exists('rate' ?? '', $feeCopy)) {
-                    $feeCopy['rate'] = $this->safe_number($feeCopy, 'rate');
-                }
-                $reducedFees[] = $feeCopy;
-            }
-            $orderDict['fees'] = $reducedFees;
-            if ($parseFee && ($reducedLength === 1)) {
-                $orderDict['fee'] = $reducedFees[0];
+                $orderDict['fees'] = array( $this->parse_fee_numeric($fee) );
+            } else {
+                $orderDict['fees'] = $numericFees;
             }
         }
         if ($amount === null) {
@@ -5290,14 +5376,15 @@ class BaseExchange {
             }
         }
         // support for market orders
-        $orderType = $this->safe_value($orderDict, 'type');
+        $orderType = $this->safe_string($orderDict, 'type');
         $emptyPrice = ($price === null) || Precise::string_equals($price, '0');
         if ($emptyPrice && ($orderType === 'market')) {
             $price = $average;
         }
         // we have trades with string values at this point so we will mutate them
+        $numericTrades = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $entry = $trades[$i];
+            $entry = $this->extend(array(), $this->safe_dict($trades, $i, array()));
             $entry['amount'] = $this->safe_number($entry, 'amount');
             $entry['price'] = $this->safe_number($entry, 'price');
             $entry['cost'] = $this->safe_number($entry, 'cost');
@@ -5306,13 +5393,20 @@ class BaseExchange {
             if (is_array($tradeFee) && array_key_exists('rate' ?? '', $tradeFee)) {
                 $tradeFee['rate'] = $this->safe_number($tradeFee, 'rate');
             }
-            $entryFees = $this->safe_list($entry, 'fees', array());
-            for ($j = 0; $j < count($entryFees); $j++) {
-                $entryFees[$j]['cost'] = $this->safe_number($entryFees[$j], 'cost');
+            $entryFees = $this->safe_list($entry, 'fees');
+            $numericEntryFees = array();
+            if ($entryFees !== null) {
+                for ($j = 0; $j < count($entryFees); $j++) {
+                    $entryFee = $this->extend(array(), $this->safe_dict($entryFees, $j, array()));
+                    $entryFee['cost'] = $this->safe_number($entryFee, 'cost');
+                    $numericEntryFees[] = $entryFee;
+                }
             }
-            $entry['fees'] = $entryFees;
+            $entry['fees'] = $numericEntryFees;
             $entry['fee'] = $tradeFee;
+            $numericTrades[] = $entry;
         }
+        $trades = $numericTrades;
         $timeInForce = $this->safe_string($orderDict, 'timeInForce');
         $postOnly = $this->safe_value($orderDict, 'postOnly');
         // timeInForceHandling
@@ -5366,7 +5460,7 @@ class BaseExchange {
         ));
     }
 
-    public function parse_orders(mixed $orders, ?array $market = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function parse_orders(?array $orders, ?array $market = null, ?int $since = null, ?int $limit = null, $params = array()) {
         //
         // the value of orders is either a dict or a list
         //
@@ -5394,19 +5488,13 @@ class BaseExchange {
         $results = array();
         if ((gettype($orders) === 'array' && array_keys($orders) === array_keys(array_keys($orders)))) {
             for ($i = 0; $i < count($orders); $i++) {
-                $parsed = $this->parse_order($orders[$i], $market); // don't inline this call
+                $parsed = $this->parse_order($this->safe_dict($orders, $i, array()), $market); // don't inline this call
                 $order = $this->extend($parsed, $params);
                 $results[] = $order;
             }
         } else {
-            $ids = is_array($orders) ? array_keys($orders) : array();
-            for ($i = 0; $i < count($ids); $i++) {
-                $id = $ids[$i];
-                $idExtended = $this->extend(array( 'id' => $id ), $orders[$id]);
-                $parsedOrder = $this->parse_order($idExtended, $market); // don't  inline these calls
-                $order = $this->extend($parsedOrder, $params);
-                $results[] = $order;
-            }
+            $noExtraKeys = array();
+            return $this->parse_orders($this->add_key_in_array_items($this->extend($orders, $noExtraKeys), 'id'), $market, $since, $limit, $params);
         }
         $results = $this->sort_by($results, 'timestamp');
         $symbol = $this->safe_string($market, 'symbol');
@@ -5421,7 +5509,7 @@ class BaseExchange {
         if ($markets === null) {
             throw new ExchangeError($this->id . ' markets not loaded');
         }
-        $market = $markets[$symbol];
+        $market = $this->safe_dict($markets, $symbol, array());
         $feeSide = $this->safe_string($market, 'feeSide', 'quote');
         $useQuote = null;
         if ($feeSide === 'get') {
@@ -5522,78 +5610,71 @@ class BaseExchange {
 
     public function create_ccxt_trade_id(?int $timestamp = null, ?string $side = null, ?string $amount = null, ?string $price = null, ?string $takerOrMaker = null) {
         // this approach is being used by multiple exchanges (mexc, woo, coinsbit, dydx, ...)
-        $id = null;
         if ($timestamp !== null) {
             $id = $this->number_to_string($timestamp);
             if ($side !== null) {
                 $id .= '-' . $side;
             }
             if ($amount !== null) {
-                $id .= '-' . $this->number_to_string($amount);
+                $id .= '-' . $amount;
             }
             if ($price !== null) {
-                $id .= '-' . $this->number_to_string($price);
+                $id .= '-' . $price;
             }
             if ($takerOrMaker !== null) {
                 $id .= '-' . $takerOrMaker;
             }
+            return $id;
         }
-        return $id;
+        return null;
     }
 
     public function parsed_fee_and_fees(mixed $container) {
+        $parsedFees = array();
         $fee = $this->safe_dict($container, 'fee');
-        $fees = $this->safe_list($container, 'fees');
         $feeDefined = $fee !== null;
-        $feesDefined = $fees !== null;
+        $feesDefined = $this->safe_list($container, 'fees') !== null;
         // parsing only if at least one of them is defined
-        $shouldParseFees = ($feeDefined || $feesDefined);
-        if ($shouldParseFees) {
+        if ($feeDefined || $feesDefined) {
+            $feeList = array();
             if ($feeDefined) {
                 $fee = $this->parse_fee_numeric($fee);
+                $feeList[] = $fee;
             }
-            if (!$feesDefined) {
-                // just set it directly, no further processing needed.
-                $fees = array( $fee );
-            }
-            // 'fees' were set, so reparse them
-            $reducedFees = $fees;
+            // when 'fees' are not set, the single fee is the list, otherwise reparse them
+            $rawFees = $this->array_concat($this->safe_list($container, 'fees', $feeList), array());
+            $reducedFees = $rawFees;
             if ($this->reduceFees) {
-                $reducedFees = $this->reduce_fees_by_currency($fees);
-            }
-            if ($reducedFees === null) {
-                $reducedFees = array();
+                $reducedFees = $this->reduce_fees_by_currency($rawFees);
             }
             $reducedLength = count($reducedFees);
-            for ($i = 0; $i < $reducedLength; $i++) {
-                $reducedFees[$i] = $this->parse_fee_numeric($reducedFees[$i]);
+            for ($i = 0; $i < count($reducedFees); $i++) {
+                $parsedFees[] = $this->parse_fee_numeric($reducedFees[$i]);
+                if ($reducedLength === 1) {
+                    $fee = $this->parse_fee_numeric($reducedFees[$i]);
+                }
             }
-            $fees = $reducedFees;
-            if ($reducedLength === 1) {
-                $fee = $reducedFees[0];
-            } elseif ($reducedLength === 0) {
+            if ($reducedLength === 0) {
                 $fee = null;
             }
         }
-        // in case `fee & fees` are undefined, set `fees` as empty array
+        // in case `fee & fees` are undefined, the fee is empty and `fees` is an empty array
         if ($fee === null) {
             $fee = array(
                 'cost' => null,
                 'currency' => null,
             );
         }
-        if ($fees === null) {
-            $fees = array();
-        }
-        return array( $fee, $fees );
+        return array( $this->extend(array(), $fee), $parsedFees );
     }
 
     public function parse_fee_numeric(mixed $fee) {
-        $fee['cost'] = $this->safe_number($fee, 'cost'); // ensure numeric
-        if (is_array($fee) && array_key_exists('rate' ?? '', $fee)) {
-            $fee['rate'] = $this->safe_number($fee, 'rate');
+        $result = $this->extend(array(), $fee);
+        $result['cost'] = $this->safe_number($result, 'cost'); // ensure numeric
+        if (is_array($result) && array_key_exists('rate' ?? '', $result)) {
+            $result['rate'] = $this->safe_number($result, 'rate');
         }
-        return $fee;
+        return $result;
     }
 
     public function find_nearest_ceiling(array $arr, float $providedValue) {
@@ -5608,9 +5689,10 @@ class BaseExchange {
         return $arr[$length - 1];
     }
 
-    public function add_key_in_array_items(mixed $obj, mixed $keyName) {
+    public function add_key_in_array_items(array $obj, string $keyName) {
         $result = array();
-        $keys = is_array($obj) ? array_keys($obj) : array();
+        $objDict = $this->extend(array(), $obj);
+        $keys = is_array($objDict) ? array_keys($objDict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             $item = $obj[$key];
@@ -5624,7 +5706,7 @@ class BaseExchange {
         return $result;
     }
 
-    public function invert_flat_string_dictionary(mixed $dict) {
+    public function invert_flat_string_dictionary(array $dict) {
         $reversed = array();
         $keys = is_array($dict) ? array_keys($dict) : array();
         for ($i = 0; $i < count($keys); $i++) {
@@ -5688,8 +5770,9 @@ class BaseExchange {
         //     ]
         //
         $reduced = array();
-        for ($i = 0; $i < count($fees); $i++) {
-            $fee = $fees[$i];
+        $feesList = $this->to_array($fees);
+        for ($i = 0; $i < count($feesList); $i++) {
+            $fee = $feesList[$i];
             $code = $this->safe_string($fee, 'currency');
             $feeCurrencyCode = ($code !== null) ? $code : (string) $i;
             if ($feeCurrencyCode !== null) {
@@ -5704,22 +5787,32 @@ class BaseExchange {
                 }
                 $rateKey = ($rate === null) ? '' : $rate;
                 if (is_array($reduced[$feeCurrencyCode]) && array_key_exists($rateKey ?? '', $reduced[$feeCurrencyCode])) {
-                    $reduced[$feeCurrencyCode][$rateKey]['cost'] = Precise::string_add($reduced[$feeCurrencyCode][$rateKey]['cost'], $cost);
+                    $previousCost = $this->safe_string($reduced[$feeCurrencyCode][$rateKey], 'cost');
+                    $summedRateFee = array(
+                        'currency' => $code,
+                        'cost' => Precise::string_add($previousCost, $cost),
+                    );
+                    if ($rate !== null) {
+                        $summedRateFee['rate'] = $rate;
+                    }
+                    $reduced[$feeCurrencyCode][$rateKey] = $summedRateFee;
                 } else {
-                    $reduced[$feeCurrencyCode][$rateKey] = array(
+                    $newRateFee = array(
                         'currency' => $code,
                         'cost' => $cost,
                     );
                     if ($rate !== null) {
-                        $reduced[$feeCurrencyCode][$rateKey]['rate'] = $rate;
+                        $newRateFee['rate'] = $rate;
                     }
+                    $reduced[$feeCurrencyCode][$rateKey] = $newRateFee;
                 }
             }
         }
         $result = array();
         $feeValues = is_array($reduced) ? array_values($reduced) : array();
         for ($i = 0; $i < count($feeValues); $i++) {
-            $reducedFeeValues = is_array($feeValues[$i]) ? array_values($feeValues[$i]) : array();
+            $feeValue = $this->safe_dict($feeValues, $i, array());
+            $reducedFeeValues = is_array($feeValue) ? array_values($feeValue) : array();
             $result = $this->array_concat($result, $reducedFeeValues);
         }
         return $result;
@@ -5906,25 +5999,29 @@ class BaseExchange {
         $result[$close] = array();
         $result[$volume] = array();
         for ($i = 0; $i < count($ohlcvs); $i++) {
-            $ts = $ms ? $ohlcvs[$i][0] : $this->parse_to_int($ohlcvs[$i][0] / 1000);
+            $ohlcv = $ohlcvs[$i];
+            $rawTs = $this->safe_integer($ohlcvs[$i], 0);
+            $ts = $rawTs;
+            if (!$ms && ($rawTs !== null)) {
+                $ts = $this->parse_to_int($rawTs / 1000);
+            }
             $resultTimestamp = $result[$timestamp];
             $resultTimestamp[] = $ts;
             $resultOpen = $result[$open];
-            $resultOpen[] = $ohlcvs[$i][1];
+            $resultOpen[] = $ohlcv[1];
             $resultHigh = $result[$high];
-            $resultHigh[] = $ohlcvs[$i][2];
+            $resultHigh[] = $ohlcv[2];
             $resultLow = $result[$low];
-            $resultLow[] = $ohlcvs[$i][3];
+            $resultLow[] = $ohlcv[3];
             $resultClose = $result[$close];
-            $resultClose[] = $ohlcvs[$i][4];
+            $resultClose[] = $ohlcv[4];
             $resultVolume = $result[$volume];
-            $resultVolume[] = $ohlcvs[$i][5];
+            $resultVolume[] = $ohlcv[5];
         }
         return $result;
     }
 
-    public function fetch_web_endpoint(string $method, mixed $endpointMethod, mixed $returnAsJson, ?string $startRegex = null, ?string $endRegex = null) {
-        $errorMessage = '';
+    public function fetch_web_endpoint(string $method, mixed $endpointMethod, bool $returnAsJson, ?string $startRegex = null, ?string $endRegex = null) {
         $options = $this->safe_value($this->options, $method, array());
         $muteOnFailure = $this->safe_bool($options, 'webApiMuteFailure', true);
         try {
@@ -5934,16 +6031,14 @@ class BaseExchange {
             }
             $maxRetries = $this->safe_integer($options, 'webApiRetries', 10);
             $response = null;
-            $retry = 0;
             $shouldBreak = false;
-            while ($retry < $maxRetries) {
+            for ($retry = 0; $retry < $maxRetries; $retry++) {
                 try {
                     $response = $this->$endpointMethod(array());
                     $shouldBreak = true;
                     break;
                 } catch (Exception $e) {
-                    $retry = $retry + 1;
-                    if ($retry === $maxRetries) {
+                    if ($retry + 1 >= $maxRetries) {
                         throw $e;
                     }
                 }
@@ -5951,22 +6046,33 @@ class BaseExchange {
                     break; // this is needed because of GO
                 }
             }
-            $content = $response;
-            if ($content === null) {
+            if ($response === null) {
                 throw new NullResponse($this->id . ' fetchWebEndpoint() returned empty content');
             }
+            if (gettype($response) !== 'string') {
+                if (($startRegex !== null) || ($endRegex !== null)) {
+                    throw new BadResponse($this->id . ' fetchWebEndpoint() returned non-string content');
+                }
+                return $response;
+            }
+            $content = $response;
             if ($startRegex !== null) {
                 $splitted_by_start = explode($startRegex, $content);
+                $startLen = count($splitted_by_start);
+                if ($startLen < 2) {
+                    throw new NullResponse($this->id . ' fetchWebEndpoint() returned empty content');
+                }
                 $content = $splitted_by_start[1]; // we need second part after start
-            }
-            if ($content === null) {
-                throw new NullResponse($this->id . ' fetchWebEndpoint() returned empty content');
             }
             if ($endRegex !== null) {
                 $splitted_by_end = explode($endRegex, $content);
+                $endLen = count($splitted_by_end);
+                if ($endLen < 1) {
+                    throw new NullResponse($this->id . ' fetchWebEndpoint() returned empty content');
+                }
                 $content = $splitted_by_end[0]; // we need first part after start
             }
-            if (($returnAsJson === true) && (gettype($content) === 'string')) {
+            if ($returnAsJson === true) {
                 $jsoned = $this->parse_json(trim($content)); // content should be trimmed before json parsing
                 if (($jsoned !== null) && ($jsoned !== null)) {
                     return $jsoned; // if parsing was not successfull, exception should be thrown
@@ -5977,13 +6083,11 @@ class BaseExchange {
                 return $content;
             }
         } catch (Exception $e) {
-            $errorMessage = $this->id . ' ' . $method . '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.';
+            if (!$muteOnFailure) {
+                throw new BadResponse($this->id . ' ' . $method . '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.');
+            }
         }
-        if ($muteOnFailure) {
-            return null;
-        } else {
-            throw new BadResponse($errorMessage);
-        }
+        return null;
     }
 
     public function market_ids(?array $symbols = null) {
@@ -6044,14 +6148,11 @@ class BaseExchange {
             if (!$allowEmpty) {
                 throw new ArgumentsRequired($this->id . ' empty list of symbols is not supported');
             }
-            return $symbols;
+            return null;
         }
         $symbolsLength = count($symbols);
-        if ($symbolsLength === 0) {
-            if (!$allowEmpty) {
-                throw new ArgumentsRequired($this->id . ' empty list of symbols is not supported');
-            }
-            return $symbols;
+        if (($symbolsLength === 0) && !$allowEmpty) {
+            throw new ArgumentsRequired($this->id . ' empty list of symbols is not supported');
         }
         $result = array();
         $marketType = null;
@@ -6059,20 +6160,20 @@ class BaseExchange {
         for ($i = 0; $i < count($symbols); $i++) {
             $market = $this->market($symbols[$i]);
             if ($sameTypeOnly && ($marketType !== null)) {
-                if ($market['type'] !== $marketType) {
+                if ($this->safe_string($market, 'type') !== $marketType) {
                     throw new BadRequest($this->id . ' symbols must be of the same type, either ' . $marketType . ' or ' . $market['type'] . '.');
                 }
             }
             if ($sameSubTypeOnly && ($isLinearSubType !== null)) {
-                if ($market['linear'] !== $isLinearSubType) {
+                if ($this->safe_bool($market, 'linear') !== $isLinearSubType) {
                     throw new BadRequest($this->id . ' symbols must be of the same subType, either linear or inverse.');
                 }
             }
-            if ($type !== null && $market['type'] !== $type) {
+            if ($type !== null && $this->safe_string($market, 'type') !== $type) {
                 throw new BadRequest($this->id . ' symbols must be of the same type ' . $type . '. If the type is incorrect you can change it in options or the params of the request');
             }
             $marketType = $this->safe_string($market, 'type');
-            if ($market['spot'] !== true) {
+            if (!$this->safe_bool($market, 'spot', false)) {
                 $isLinearSubType = $this->safe_bool($market, 'linear');
             }
             $symbol = $this->safe_string($market, 'symbol', $symbols[$i]);
@@ -6110,21 +6211,18 @@ class BaseExchange {
         return $result;
     }
 
-    public function filter_by_key(mixed $objects, int|string $key, ?string $value = null) {
-        if ($value === null) {
-            return $objects;
-        }
+    public function filter_by_key(array $objects, int|string $key, ?string $value = null) {
         $result = array();
         for ($i = 0; $i < count($objects); $i++) {
             $objectValue = $this->safe_string($objects[$i], $key);
-            if ($objectValue === $value) {
+            if (($value === null) || ($objectValue === $value)) {
                 $result[] = $objects[$i];
             }
         }
         return $result;
     }
 
-    public function filter_by_symbol(mixed $objects, ?string $symbol = null) {
+    public function filter_by_symbol(array $objects, ?string $symbol = null) {
         return $this->filter_by_key($objects, 'symbol', $symbol);
     }
 
@@ -6139,10 +6237,17 @@ class BaseExchange {
                 $this->safe_number($ohlcv, 5), // volume
             );
         }
-        return $ohlcv;
+        return array(
+            $this->safe_integer($ohlcv, 'timestamp'),
+            $this->safe_number($ohlcv, 'open'),
+            $this->safe_number($ohlcv, 'high'),
+            $this->safe_number($ohlcv, 'low'),
+            $this->safe_number($ohlcv, 'close'),
+            $this->safe_number($ohlcv, 'volume'),
+        );
     }
 
-    public function safe_network(mixed $network) {
+    public function safe_network(array $network) {
         $withdrawEnabled = $this->safe_bool($network, 'withdraw');
         $depositEnabled = $this->safe_bool($network, 'deposit');
         $limits = $this->safe_dict($network, 'limits');
@@ -6197,19 +6302,14 @@ class BaseExchange {
         $aliasKeys = is_array($aliases) ? array_keys($aliases) : array();
         for ($i = 0; $i < count($aliasKeys); $i++) {
             $alias = $aliasKeys[$i];
-            if (($aliases[$alias] === $unifiedCode) && (is_array($networkIdsByCodes) && array_key_exists($alias ?? '', $networkIdsByCodes))) {
-                return $networkIdsByCodes[$alias];
+            if (($this->safe_string($aliases, $alias) === $unifiedCode) && (is_array($networkIdsByCodes) && array_key_exists($alias ?? '', $networkIdsByCodes))) {
+                return $this->safe_string($networkIdsByCodes, $alias);
             }
         }
         // fall back to scanning loaded currencies
-        $currenciesToCheck = array();
-        if ($currencyCode === null) {
-            $currenciesToCheck = is_array($this->currencies) ? array_keys($this->currencies) : array();
-        } else {
-            $currenciesToCheck = array( $this->safe_dict($this->currencies, $currencyCode) );
-        }
-        for ($i = 0; $i < count($currenciesToCheck); $i++) {
-            $networks = $this->safe_dict($currenciesToCheck[$i], 'networks', array());
+        if ($currencyCode !== null) {
+            $currencies = array( $this->safe_dict($this->currencies, $currencyCode) );
+            $networks = $this->safe_dict($currencies[0], 'networks', array());
             if (is_array($networks) && array_key_exists($unifiedCode ?? '', $networks)) {
                 return $this->safe_string($networks[$unifiedCode], 'id');
             }
@@ -6241,7 +6341,7 @@ class BaseExchange {
         return array( $networkCodeInParams, $paramsOmitted );
     }
 
-    public function select_network_key_from_networks(string $currencyCode, ?string $networkCode, mixed $indexedNetworkEntries, $isIndexedByUnifiedNetworkCode = false) {
+    public function select_network_key_from_networks(string $currencyCode, ?string $networkCode, array $indexedNetworkEntries, $isIndexedByUnifiedNetworkCode = false) {
         // this method is used against raw & unparse network entries, which are just indexed by network id
         $chosenNetworkId = null;
         $availableNetworkIds = is_array($indexedNetworkEntries) ? array_keys($indexedNetworkEntries) : array();
@@ -6286,8 +6386,8 @@ class BaseExchange {
     }
 
     public function parse_order_book(?array $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
-        $bids = $this->parse_order_book_bids_asks($this->safe_value($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
-        $asks = $this->parse_order_book_bids_asks($this->safe_value($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $bids = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $asks = $this->parse_order_book_bids_asks($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
             'symbol' => $symbol,
             'bids' => $this->sort_by($bids, 0, true),
@@ -6299,8 +6399,8 @@ class BaseExchange {
     }
 
     public function parse_order_book_l3(?array $orderbook, ?string $symbol, ?int $timestamp = null, $bidsKey = 'bids', $asksKey = 'asks', int|string $priceKey = 0, int|string $amountKey = 1, int|string $countOrIdKey = 2) {
-        $bids = $this->parse_order_book_bids_asks_l3($this->safe_value($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
-        $asks = $this->parse_order_book_bids_asks_l3($this->safe_value($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $bids = $this->parse_order_book_bids_asks_l3($this->safe_list($orderbook, $bidsKey, array()), $priceKey, $amountKey, $countOrIdKey);
+        $asks = $this->parse_order_book_bids_asks_l3($this->safe_list($orderbook, $asksKey, array()), $priceKey, $amountKey, $countOrIdKey);
         return array(
             'symbol' => $symbol,
             'bids' => $this->sort_by($bids, 0, true),
@@ -6311,7 +6411,7 @@ class BaseExchange {
         );
     }
 
-    public function parse_ohlcvs(mixed $ohlcvs, mixed $market = null, string $timeframe = '1m', ?int $since = null, ?int $limit = null, ?bool $tail = false) {
+    public function parse_ohlcvs(?array $ohlcvs, ?array $market = null, string $timeframe = '1m', ?int $since = null, ?int $limit = null, ?bool $tail = false) {
         if ($ohlcvs === null) {
             return array();
         }
@@ -6334,22 +6434,23 @@ class BaseExchange {
         $noSymbols = ($symbolsNormalized === null) || ($symbolsLength === 0);
         if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
             for ($i = 0; $i < count($response); $i++) {
-                $item = $response[$i];
+                $item = $this->safe_value($response, $i);
                 $id = ($marketIdKey === null) ? null : $this->safe_string($item, $marketIdKey);
                 $market = $this->safe_market($id, null, null, 'swap');
-                $symbol = $market['symbol'];
+                $symbol = $this->safe_string($market, 'symbol', '');
                 $contract = $this->safe_bool($market, 'contract', false);
                 if (($contract) && ($noSymbols || (($symbolsNormalized !== null) && $this->in_array($symbol, $symbolsNormalized)))) {
                     $tiers[$symbol] = $this->parse_market_leverage_tiers($item, $market);
                 }
             }
         } else {
-            $keys = is_array($response) ? array_keys($response) : array();
+            $tiersById = $this->extend(array(), $response);
+            $keys = is_array($tiersById) ? array_keys($tiersById) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $marketId = $keys[$i];
-                $item = $response[$marketId];
+                $item = $this->safe_value($tiersById, $marketId);
                 $market = $this->safe_market($marketId, null, null, 'swap');
-                $symbol = $market['symbol'];
+                $symbol = $this->safe_string($market, 'symbol', '');
                 $contract = $this->safe_bool($market, 'contract', false);
                 if (($contract) && ($noSymbols || (($symbolsNormalized !== null) && $this->in_array($symbol, $symbolsNormalized)))) {
                     $tiers[$symbol] = $this->parse_market_leverage_tiers($item, $market);
@@ -6363,14 +6464,16 @@ class BaseExchange {
         if ($this->has['fetchTradingLimits'] !== null && $this->has['fetchTradingLimits'] !== false) {
             if ($reload || !(is_array($this->options) && array_key_exists('limitsLoaded' ?? '', $this->options))) {
                 $response = $this->fetch_trading_limits($symbols);
-                $symbolsArray = $this->require_value($symbols, 'loadTradingLimits() requires a symbols argument');
+                if ($symbols === null) {
+                    throw new ArgumentsRequired($this->id . ' loadTradingLimits() requires a symbols argument');
+                }
                 $markets = $this->markets;
                 if ($markets === null) {
                     throw new ExchangeError($this->id . ' markets not loaded');
                 }
-                for ($i = 0; $i < count($symbolsArray); $i++) {
-                    $symbol = $symbolsArray[$i];
-                    $markets[$symbol] = $this->deep_extend($markets[$symbol], $response[$symbol]);
+                for ($i = 0; $i < count($symbols); $i++) {
+                    $symbol = $symbols[$i];
+                    $markets[$symbol] = $this->deep_extend($markets[$symbol], $response[$symbol], array());
                 }
                 $this->options['limitsLoaded'] = $this->milliseconds();
             }
@@ -6710,7 +6813,7 @@ class BaseExchange {
         $positionsArray = $this->to_array($positions);
         $result = array();
         for ($i = 0; $i < count($positionsArray); $i++) {
-            $position = $this->extend($this->parse_position($positionsArray[$i]), $params);
+            $position = $this->extend($this->parse_position($this->safe_dict($positionsArray, $i, array())), $params);
             $result[] = $position;
         }
         return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
@@ -6728,7 +6831,7 @@ class BaseExchange {
         $ranksArray = $this->to_array($ranks);
         $result = array();
         for ($i = 0; $i < count($ranksArray); $i++) {
-            $rank = $this->extend($this->parse_adl_rank($ranksArray[$i]), $params);
+            $rank = $this->extend($this->parse_adl_rank($this->extend(array(), $ranksArray[$i])), $params);
             $result[] = $rank;
         }
         return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
@@ -6738,7 +6841,7 @@ class BaseExchange {
         $accountsArray = $this->to_array($accounts);
         $result = array();
         for ($i = 0; $i < count($accountsArray); $i++) {
-            $account = $this->extend($this->parse_account($accountsArray[$i]), $params);
+            $account = $this->extend($this->parse_account($this->extend(array(), $accountsArray[$i])), $params);
             $result[] = $account;
         }
         return $result;
@@ -6774,11 +6877,11 @@ class BaseExchange {
         $transactionsArray = $this->to_array($transactions);
         $result = array();
         for ($i = 0; $i < count($transactionsArray); $i++) {
-            $transaction = $this->extend($this->parse_transaction($transactionsArray[$i], $currency), $params);
+            $transaction = $this->extend($this->parse_transaction($this->safe_dict($transactionsArray, $i, array()), $currency), $params);
             $result[] = $transaction;
         }
         $result = $this->sort_by($result, 'timestamp');
-        $code = ($currency !== null) ? $currency['code'] : null;
+        $code = ($currency !== null) ? $this->safe_string($currency, 'code') : null;
         return $this->filter_by_currency_since_limit($result, $code, $since, $limit);
     }
 
@@ -6786,11 +6889,11 @@ class BaseExchange {
         $transfersArray = $this->to_array($transfers);
         $result = array();
         for ($i = 0; $i < count($transfersArray); $i++) {
-            $transfer = $this->extend($this->parse_transfer($transfersArray[$i], $currency), $params);
+            $transfer = $this->extend($this->parse_transfer($this->safe_dict($transfersArray, $i, array()), $currency), $params);
             $result[] = $transfer;
         }
         $result = $this->sort_by($result, 'timestamp');
-        $code = ($currency !== null) ? $currency['code'] : null;
+        $code = ($currency !== null) ? $this->safe_string($currency, 'code') : null;
         return $this->filter_by_currency_since_limit($result, $code, $since, $limit);
     }
 
@@ -6798,25 +6901,19 @@ class BaseExchange {
         $result = array();
         $arrayData = $this->to_array($data);
         for ($i = 0; $i < count($arrayData); $i++) {
-            $itemOrItems = $this->parse_ledger_entry($arrayData[$i], $currency);
-            if ((gettype($itemOrItems) === 'array' && array_keys($itemOrItems) === array_keys(array_keys($itemOrItems)))) {
-                for ($j = 0; $j < count($itemOrItems); $j++) {
-                    $result[] = $this->extend($itemOrItems[$j], $params);
-                }
-            } else {
-                $result[] = $this->extend($itemOrItems, $params);
-            }
+            $entry = $this->parse_ledger_entry($this->safe_dict($arrayData, $i, array()), $currency);
+            $result[] = $this->extend($entry, $params);
         }
         $result = $this->sort_by($result, 'timestamp');
-        $code = ($currency !== null) ? $currency['code'] : null;
+        $code = ($currency !== null) ? $this->safe_string($currency, 'code') : null;
         return $this->filter_by_currency_since_limit($result, $code, $since, $limit);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->seconds();
     }
 
-    public function incrementing_nonce() {
+    public function incrementing_nonce(): int {
         /**
          * @ignore
          * returns a strictly-increasing nonce for venues that reject duplicate nonces per signer;
@@ -6843,10 +6940,11 @@ class BaseExchange {
         if ($code === null) {
             return $code;
         }
-        $currency = $this->safe_dict($this->currencies, $code);
-        if ($currency === null) {
-            $currency = $this->safe_currency($code);
+        $currencyById = $this->safe_dict($this->currencies, $code);
+        if ($currencyById !== null) {
+            return $currencyById['id'];
         }
+        $currency = $this->safe_currency($code);
         if ($currency !== null) {
             return $currency['id'];
         }
@@ -6856,7 +6954,7 @@ class BaseExchange {
     public function market_id(?string $symbol) {
         $market = $this->market($symbol);
         if ($market !== null) {
-            return $market['id'];
+            return $this->safe_string($market, 'id');
         }
         return $symbol;
     }
@@ -6871,37 +6969,55 @@ class BaseExchange {
 
     public function handle_param_string(array $params, string $paramName, ?string $defaultValue = null) {
         $value = $this->safe_string($params, $paramName, $defaultValue);
-        $paramsOmitted = ($value !== null) ? $this->omit($params, $paramName) : $params;
+        $paramsOmitted = $params;
+        if ($value !== null) {
+            $paramsOmitted = $this->omit($params, $paramName);
+        }
         return array( $value, $paramsOmitted );
     }
 
     public function handle_param_string_2(array $params, string $paramName1, string $paramName2, ?string $defaultValue = null) {
         $value = $this->safe_string_2($params, $paramName1, $paramName2, $defaultValue);
-        $paramsOmitted = ($value !== null) ? $this->omit($params, array( $paramName1, $paramName2 )) : $params;
+        $paramsOmitted = $params;
+        if ($value !== null) {
+            $paramsOmitted = $this->omit($params, array( $paramName1, $paramName2 ));
+        }
         return array( $value, $paramsOmitted );
     }
 
     public function handle_param_integer(array $params, string $paramName, ?int $defaultValue = null) {
         $value = $this->safe_integer($params, $paramName, $defaultValue);
-        $paramsOmitted = ($value !== null) ? $this->omit($params, $paramName) : $params;
+        $paramsOmitted = $params;
+        if ($value !== null) {
+            $paramsOmitted = $this->omit($params, $paramName);
+        }
         return array( $value, $paramsOmitted );
     }
 
     public function handle_param_integer_2(array $params, string $paramName1, string $paramName2, ?int $defaultValue = null) {
         $value = $this->safe_integer_2($params, $paramName1, $paramName2, $defaultValue);
-        $paramsOmitted = ($value !== null) ? $this->omit($params, array( $paramName1, $paramName2 )) : $params;
+        $paramsOmitted = $params;
+        if ($value !== null) {
+            $paramsOmitted = $this->omit($params, array( $paramName1, $paramName2 ));
+        }
         return array( $value, $paramsOmitted );
     }
 
     public function handle_param_bool(array $params, string $paramName, ?bool $defaultValue = null) {
         $value = $this->safe_bool($params, $paramName, $defaultValue);
-        $paramsOmitted = ($value !== null) ? $this->omit($params, $paramName) : $params;
+        $paramsOmitted = $params;
+        if ($value !== null) {
+            $paramsOmitted = $this->omit($params, $paramName);
+        }
         return array( $value, $paramsOmitted );
     }
 
     public function handle_param_bool_2(array $params, string $paramName1, string $paramName2, ?bool $defaultValue = null) {
         $value = $this->safe_bool_2($params, $paramName1, $paramName2, $defaultValue);
-        $paramsOmitted = ($value !== null) ? $this->omit($params, array( $paramName1, $paramName2 )) : $params;
+        $paramsOmitted = $params;
+        if ($value !== null) {
+            $paramsOmitted = $this->omit($params, array( $paramName1, $paramName2 ));
+        }
         return array( $value, $paramsOmitted );
     }
 
@@ -6912,11 +7028,8 @@ class BaseExchange {
         );
     }
 
-    public function get_list_from_object_values(mixed $objects, int|string $key) {
-        $newArray = $objects;
-        if ((gettype($objects) !== 'array' || array_keys($objects) !== array_keys(array_keys($objects)))) {
-            $newArray = $this->to_array($objects);
-        }
+    public function get_list_from_object_values(mixed $objects, string $key) {
+        $newArray = $this->to_array($objects);
         $results = array();
         for ($i = 0; $i < count($newArray); $i++) {
             $results[] = $newArray[$i][$key];
@@ -6924,8 +7037,17 @@ class BaseExchange {
         return $results;
     }
 
+    public function get_list_from_array_index(array $rows, int $index) {
+        $newArray = $this->to_array($rows);
+        $results = array();
+        for ($i = 0; $i < count($newArray); $i++) {
+            $results[] = $this->safe_string($newArray[$i], $index, '');
+        }
+        return $results;
+    }
+
     public function get_symbols_for_market_type(?string $marketType = null, ?string $subType = null, bool $symbolWithActiveStatus = true, bool $symbolWithUnknownStatus = true) {
-        $filteredMarkets = $this->markets;
+        $filteredMarkets = $this->to_array($this->markets);
         if ($marketType !== null) {
             $filteredMarkets = $this->filter_by($filteredMarkets, 'type', $marketType);
         }
@@ -6933,21 +7055,24 @@ class BaseExchange {
             $this->check_required_argument('getSymbolsForMarketType', $subType, 'subType', array( 'linear', 'inverse', 'quanto' ));
             $filteredMarkets = $this->filter_by($filteredMarkets, 'subType', $subType);
         }
-        $activeStatuses = array();
-        if ($symbolWithActiveStatus) {
-            $activeStatuses[] = true;
+        $results = array();
+        for ($i = 0; $i < count($filteredMarkets); $i++) {
+            $market = $this->safe_dict($filteredMarkets, $i, array());
+            $active = $this->safe_bool($market, 'active');
+            if (($symbolWithActiveStatus && ($active === true)) || ($symbolWithUnknownStatus && ($active === null))) {
+                $symbol = $this->safe_string($market, 'symbol');
+                if ($symbol !== null) {
+                    $results[] = $symbol;
+                }
+            }
         }
-        if ($symbolWithUnknownStatus) {
-            $activeStatuses[] = null;
-        }
-        $filteredMarkets = $this->filter_by_array($filteredMarkets, 'active', $activeStatuses, false);
-        return $this->get_list_from_object_values($filteredMarkets, 'symbol');
+        return $results;
     }
 
-    public function filter_by_array(mixed $objects, int|string $key, mixed $values = null, $indexed = true) {
+    public function filter_by_array(mixed $objects, string $key, mixed $values = null, $indexed = true) {
         $objectsValue = $this->to_array($objects);
         // return all of them if no values were passed
-        if (($values === null) || ($values === null) || ($values === false) || ($values === 0) || ($values === '')) {
+        if (($values === null) || ($values === null) || ($values === false) || ($values === '')) {
             // return indexed ? this.indexBy (objects, key) : objects;
             if ($indexed) {
                 return $this->index_by($objectsValue, $key);
@@ -6968,10 +7093,10 @@ class BaseExchange {
         return $results;
     }
 
-    public function filter_out_by_array(mixed $objects, int|string $key, mixed $values = null, $indexed = true) {
+    public function filter_out_by_array(mixed $objects, string $key, mixed $values = null, $indexed = true) {
         $objectsValue = $this->to_array($objects);
         // return all of them if no values were passed
-        if (($values === null) || ($values === null) || ($values === false) || ($values === 0) || ($values === '')) {
+        if (($values === null) || ($values === null) || ($values === false) || ($values === '')) {
             // return indexed ? this.indexBy (objects, key) : objects;
             if ($indexed) {
                 return $this->index_by($objectsValue, $key);
@@ -7004,7 +7129,7 @@ class BaseExchange {
         $retryDelay = 0;
         list($retryDelayMaxRetriesOnFailureDelay, $paramsMaxRetriesOnFailureDelay) = $this->handle_option_integer_and_params($paramsMaxRetriesOnFailure, $path, 'maxRetriesOnFailureDelay', $retryDelay);
         $fetchDataCacheEnabled = $this->fetchHistoryCacheSize > 0;
-        for ($i = 0; $i < $retriesMaxRetriesOnFailure + 1; $i++) {
+        for ($i = 0; $i <= $retriesMaxRetriesOnFailure; $i++) {
             $fetchData = null;
             if ($fetchDataCacheEnabled) {
                 $fetchData = array( 'request' => null, 'response' => array( 'body' => null ), 'error' => null );
@@ -7018,7 +7143,8 @@ class BaseExchange {
                 $this->set_last_request($request);
                 $response = $this->fetch($request['url'], $request['method'], $request['headers'], $request['body']);
                 if ($fetchData !== null) {
-                    $fetchData['response']['body'] = $response;
+                    $responseData = array( 'body' => $response );
+                    $fetchData['response'] = $responseData;
                     $this->add_fetch_cache($fetchData);
                 }
                 return $response;
@@ -7082,9 +7208,9 @@ class BaseExchange {
         $options = $this->safe_dict($this->options, 'buildOHLCVC', array());
         $skipZeroPrices = $this->safe_bool($options, 'skipZeroPrices', true);
         for ($i = 0; $i < $oldest; $i++) {
-            $trade = $trades[$i];
+            $trade = $this->safe_dict($trades, $i, array());
             $ts = $this->safe_integer($trade, 'timestamp');
-            $price = $trade['price'];
+            $price = $this->safe_number($trade, 'price');
             if (($ts === null) || ($price === null)) {
                 continue;
             }
@@ -7108,7 +7234,8 @@ class BaseExchange {
             }
             $isNewCandle = $candle === -1;
             if (!$isNewCandle) {
-                $candleTimestamp = $ohlcvs[$candle][$i_timestamp];
+                $candleRow = $this->safe_list($ohlcvs, $candle);
+                $candleTimestamp = $this->safe_integer($candleRow, $i_timestamp);
                 if ($candleTimestamp === null) {
                     throw new ExchangeError($this->id . ' buildOHLCVC() missing candle timestamp');
                 }
@@ -7127,15 +7254,14 @@ class BaseExchange {
                 );
             } else {
                 // still processing the same timeframe -> update opening trade
-                $prevHigh = $ohlcvs[$candle][$i_high];
-                $prevLow = $ohlcvs[$candle][$i_low];
-                $prevHighValue = ($prevHigh === null) ? $price : $prevHigh;
-                $prevLowValue = ($prevLow === null) ? $price : $prevLow;
-                $ohlcvs[$candle][$i_high] = max($prevHighValue, $price);
-                $ohlcvs[$candle][$i_low] = min($prevLowValue, $price);
+                $prevCandle = $this->safe_list($ohlcvs, $candle);
+                $prevHigh = $this->safe_number($prevCandle, 2);
+                $prevLow = $this->safe_number($prevCandle, 3);
+                $ohlcvs[$candle][$i_high] = max(($prevHigh === null) ? $price : $prevHigh, $price);
+                $ohlcvs[$candle][$i_low] = min(($prevLow === null) ? $price : $prevLow, $price);
                 $ohlcvs[$candle][$i_close] = $price;
-                $ohlcvs[$candle][$i_volume] = $this->sum($ohlcvs[$candle][$i_volume], $trade['amount']);
-                $ohlcvs[$candle][$i_count] = $this->sum($ohlcvs[$candle][$i_count], 1);
+                $ohlcvs[$candle][$i_volume] = $this->sum($this->safe_value($prevCandle, $i_volume), $trade['amount']);
+                $ohlcvs[$candle][$i_count] = $this->sum($this->safe_value($prevCandle, $i_count), 1);
             }
         }
         return $ohlcvs;
@@ -7180,16 +7306,19 @@ class BaseExchange {
         return $bidAsk;
     }
 
-    public function safe_currency(?string $currencyId, ?array $currency = null) {
+    public function safe_currency(?string $currencyId = null, ?array $currency = null) {
         if (($currencyId === null) && ($currency !== null)) {
             return $currency;
         }
-        if (($currencyId !== null) && ($this->currencies_by_id !== null) && (is_array($this->currencies_by_id) && array_key_exists($currencyId ?? '', $this->currencies_by_id)) && ($this->currencies_by_id[$currencyId] !== null)) {
-            return $this->currencies_by_id[$currencyId];
+        if (($currencyId !== null) && ($this->currencies_by_id !== null) && (is_array($this->currencies_by_id) && array_key_exists($currencyId ?? '', $this->currencies_by_id))) {
+            if ($this->currencies_by_id[$currencyId] !== null) {
+                return $this->currencies_by_id[$currencyId];
+            }
         }
         $code = $currencyId;
         if ($currencyId !== null) {
-            $code = $this->common_currency_code(strtoupper($currencyId));
+            $upperId = strtoupper($currencyId);
+            $code = $this->common_currency_code($upperId);
         }
         return $this->safe_currency_structure(array(
             'id' => $currencyId,
@@ -7201,7 +7330,7 @@ class BaseExchange {
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null) {
         if ($marketId !== null) {
             if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
-                $markets = $this->markets_by_id[$marketId];
+                $markets = $this->safe_list($this->markets_by_id, $marketId, array());
                 $numMarkets = count($markets);
                 if ($numMarkets === 1) {
                     return $markets[0];
@@ -7212,7 +7341,7 @@ class BaseExchange {
                     $marketTypeResolved = ($marketType === null) ? $this->safe_string($market, 'type', '') : $marketType;
                     for ($i = 0; $i < count($markets); $i++) {
                         $currentMarket = $markets[$i];
-                        if ($currentMarket[$marketTypeResolved] === true) {
+                        if ($this->safe_bool($currentMarket, $marketTypeResolved, false)) {
                             return $currentMarket;
                         }
                     }
@@ -7302,7 +7431,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' fetchBalanceWs() is not supported yet');
     }
 
-    public function parse_balance(mixed $response) {
+    public function parse_balance(array $response) {
         throw new NotSupported($this->id . ' parseBalance() is not supported yet');
     }
 
@@ -7310,7 +7439,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' watchBalance() is not supported yet');
     }
 
-    public function fetch_partial_balance(mixed $part, $params = array()) {
+    public function fetch_partial_balance(string $part, $params = array()) {
         $balance = $this->fetch_balance($params);
         return $balance[$part];
     }
@@ -7359,7 +7488,7 @@ class BaseExchange {
             throw new ArgumentsRequired($this->id . ' getSupportedMapping() requires a key argument');
         }
         if (is_array($mapping) && array_key_exists($key ?? '', $mapping)) {
-            return $mapping[$key];
+            return $this->safe_string($mapping, $key, $key);
         } else {
             $keys = is_array($mapping) ? array_keys($mapping) : array();
             // "mapping" must stay literal-final and the list must not be introduced with ": ":
@@ -7425,7 +7554,9 @@ class BaseExchange {
                 $value = $this->safe_value_2($this->options, $optionName, $defaultOptionName);
             }
             // if it's still undefined, use the default value
-            $value = ($value !== null) ? $value : $defaultValue;
+            if ($value === null) {
+                $value = $defaultValue;
+            }
             return array( $value, $paramsCallerMethodName );
         }
     }
@@ -7533,9 +7664,9 @@ class BaseExchange {
         } else {
             // at first, check from market object
             if ($market !== null) {
-                if ($market['linear'] === true) {
+                if ($this->safe_bool($market, 'linear', false)) {
                     $subType = 'linear';
-                } elseif ($market['inverse'] === true) {
+                } elseif ($this->safe_bool($market, 'inverse', false)) {
                     $subType = 'inverse';
                 }
             }
@@ -7557,7 +7688,7 @@ class BaseExchange {
         return $this->handle_option_string_and_params($params, $methodName, 'marginMode', $defaultValue);
     }
 
-    public function throw_exactly_matched_exception(mixed $exact, mixed $string, mixed $message) {
+    public function throw_exactly_matched_exception(array $exact, ?string $string, ?string $message) {
         if ($string === null) {
             return;
         }
@@ -7566,20 +7697,21 @@ class BaseExchange {
         }
     }
 
-    public function throw_broadly_matched_exception(mixed $broad, mixed $string, mixed $message) {
+    public function throw_broadly_matched_exception(array $broad, ?string $string, ?string $message) {
         $broadKey = $this->find_broadly_matched_key($broad, $string);
         if ($broadKey !== null) {
             throw new $broad[$broadKey]($message);
         }
     }
 
-    public function find_broadly_matched_key(mixed $broad, ?string $string) {
+    public function find_broadly_matched_key(array $broad, ?string $errorString) {
         // a helper for matching error strings exactly vs broadly
-        $keys = is_array($broad) ? array_keys($broad) : array();
+        $broadDict = $this->extend(array(), $broad);
+        $keys = is_array($broadDict) ? array_keys($broadDict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($string !== null) { // #issues/12698
-                if (mb_strpos($string, $key) !== false) {
+            if ($errorString !== null) { // #issues/12698
+                if (mb_strpos($errorString, $key) !== false) {
                     return $key;
                 }
             }
@@ -7587,13 +7719,13 @@ class BaseExchange {
         return null;
     }
 
-    public function handle_errors(int $statusCode, string $statusText, string $url, string $method, array $responseHeaders, string $responseBody, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
         // it is a stub method that must be overrided in the derived exchange classes
         // throw new NotSupported (this.id + ' handleErrors() not implemented yet');
         return null;
     }
 
-    public function calculate_rate_limiter_cost(array $api, mixed $method, mixed $path, mixed $params, array $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, mixed $params, array $config = array()) {
         return $this->safe_value($config, 'cost', 1);
     }
 
@@ -7666,16 +7798,6 @@ class BaseExchange {
         if (($takeProfit === null) && ($stopLoss === null)) {
             throw new ArgumentsRequired($this->id . ' createOrderWithTakeProfitAndStopLoss() requires either a takeProfit or stopLoss argument');
         }
-        if ($takeProfit !== null) {
-            $params['takeProfit'] = array(
-                'triggerPrice' => $takeProfit,
-            );
-        }
-        if ($stopLoss !== null) {
-            $params['stopLoss'] = array(
-                'triggerPrice' => $stopLoss,
-            );
-        }
         $takeProfitType = $this->safe_string($params, 'takeProfitType');
         $takeProfitPriceType = $this->safe_string($params, 'takeProfitPriceType');
         $takeProfitLimitPrice = $this->safe_string($params, 'takeProfitLimitPrice');
@@ -7684,29 +7806,41 @@ class BaseExchange {
         $stopLossPriceType = $this->safe_string($params, 'stopLossPriceType');
         $stopLossLimitPrice = $this->safe_string($params, 'stopLossLimitPrice');
         $stopLossAmount = $this->safe_string($params, 'stopLossAmount');
-        if ($takeProfitType !== null) {
-            $params['takeProfit']['type'] = $takeProfitType;
+        if ($takeProfit !== null) {
+            $takeProfitRequest = array(
+                'triggerPrice' => $takeProfit,
+            );
+            if ($takeProfitType !== null) {
+                $takeProfitRequest['type'] = $takeProfitType;
+            }
+            if ($takeProfitPriceType !== null) {
+                $takeProfitRequest['priceType'] = $takeProfitPriceType;
+            }
+            if ($takeProfitLimitPrice !== null) {
+                $takeProfitRequest['price'] = $this->parse_to_numeric($takeProfitLimitPrice);
+            }
+            if ($takeProfitAmount !== null) {
+                $takeProfitRequest['amount'] = $this->parse_to_numeric($takeProfitAmount);
+            }
+            $params['takeProfit'] = $takeProfitRequest;
         }
-        if ($takeProfitPriceType !== null) {
-            $params['takeProfit']['priceType'] = $takeProfitPriceType;
-        }
-        if ($takeProfitLimitPrice !== null) {
-            $params['takeProfit']['price'] = $this->parse_to_numeric($takeProfitLimitPrice);
-        }
-        if ($takeProfitAmount !== null) {
-            $params['takeProfit']['amount'] = $this->parse_to_numeric($takeProfitAmount);
-        }
-        if ($stopLossType !== null) {
-            $params['stopLoss']['type'] = $stopLossType;
-        }
-        if ($stopLossPriceType !== null) {
-            $params['stopLoss']['priceType'] = $stopLossPriceType;
-        }
-        if ($stopLossLimitPrice !== null) {
-            $params['stopLoss']['price'] = $this->parse_to_numeric($stopLossLimitPrice);
-        }
-        if ($stopLossAmount !== null) {
-            $params['stopLoss']['amount'] = $this->parse_to_numeric($stopLossAmount);
+        if ($stopLoss !== null) {
+            $stopLossRequest = array(
+                'triggerPrice' => $stopLoss,
+            );
+            if ($stopLossType !== null) {
+                $stopLossRequest['type'] = $stopLossType;
+            }
+            if ($stopLossPriceType !== null) {
+                $stopLossRequest['priceType'] = $stopLossPriceType;
+            }
+            if ($stopLossLimitPrice !== null) {
+                $stopLossRequest['price'] = $this->parse_to_numeric($stopLossLimitPrice);
+            }
+            if ($stopLossAmount !== null) {
+                $stopLossRequest['amount'] = $this->parse_to_numeric($stopLossAmount);
+            }
+            $params['stopLoss'] = $stopLossRequest;
         }
         $paramsOmitted = $this->omit($params, array( 'takeProfitType', 'takeProfitPriceType', 'takeProfitLimitPrice', 'takeProfitAmount', 'stopLossType', 'stopLossPriceType', 'stopLossLimitPrice', 'stopLossAmount' ));
         return $paramsOmitted;
@@ -7855,23 +7989,26 @@ class BaseExchange {
          * @param {array} $result the $code-keyed balance dict being built
          * @param {string} $code unified currency $code
          * @param {array} $account a balance $account with string free/used/total/debt
-         * @return {array} $result — callers MUST reassign (`$result = $this->merge_balance_account($result, ...)`) => PHP arrays are passed by value, so the mutation is not visible through the argument
+         * @return {array} $result — callers MUST reassign the return value to their own $result => PHP arrays are passed by value, so the mutation is not visible through the argument
          */
         if (!(is_array($result) && array_key_exists($code ?? '', $result))) {
             $result[$code] = $account;
             return $result;
         }
         $fields = array( 'free', 'used', 'total', 'debt' );
+        $merged = array();
         for ($i = 0; $i < count($fields); $i++) {
             $field = $fields[$i];
             $current = $this->safe_string($result[$code], $field);
             $incoming = $this->safe_string($account, $field);
             if ($current === null) {
-                $result[$code][$field] = $incoming;
+                $merged[$field] = $incoming;
             } elseif ($incoming !== null) {
-                $result[$code][$field] = Precise::string_add($current, $incoming);
+                $merged[$field] = Precise::string_add($current, $incoming);
             }
         }
+        $mergedAccount = $this->extend($result[$code], $merged);
+        $result[$code] = $mergedAccount;
         return $result;
     }
 
@@ -7891,14 +8028,12 @@ class BaseExchange {
         if ($numCurrencies === 0) {
             throw new ExchangeError($this->id . ' currencies not loaded');
         }
-        if (gettype($code) === 'string') {
-            $currencies = $this->currencies;
-            $currenciesById = $this->currencies_by_id;
-            if (is_array($currencies) && array_key_exists($code ?? '', $currencies)) {
-                return $currencies[$code];
-            } elseif (($currenciesById !== null) && (is_array($currenciesById) && array_key_exists($code ?? '', $currenciesById))) {
-                return $currenciesById[$code];
-            }
+        $currencies = $this->currencies;
+        $currenciesById = $this->currencies_by_id;
+        if (is_array($currencies) && array_key_exists($code ?? '', $currencies)) {
+            return $currencies[$code];
+        } elseif (($currenciesById !== null) && (is_array($currenciesById) && array_key_exists($code ?? '', $currenciesById))) {
+            return $currenciesById[$code];
         }
         throw new ExchangeError($this->id . ' does not have currency code ' . $code);
     }
@@ -7919,7 +8054,7 @@ class BaseExchange {
             $defaultType = $this->safe_string_2($this->options, 'defaultType', 'defaultSubType', 'spot');
             for ($i = 0; $i < count($marketsList); $i++) {
                 $market = $marketsList[$i];
-                if ($market[$defaultType] === true) {
+                if ($this->safe_bool($market, $defaultType, false)) {
                     return $market;
                 }
             }
@@ -7934,7 +8069,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' createExpiredOptionMarket () is not supported yet');
     }
 
-    public function is_leveraged_currency(mixed $currencyCode, ?bool $checkBaseCoin = false, ?array $existingCurrencies = null) {
+    public function is_leveraged_currency(string $currencyCode, ?bool $checkBaseCoin = false, ?array $existingCurrencies = null) {
         $leverageSuffixes = array(
             '2L', '2S', '3L', '3S', '4L', '4S', '5L', '5S', // Leveraged Tokens (LT)
             'UP', 'DOWN', // exchange-specific (e.g. BLVT)
@@ -7971,13 +8106,15 @@ class BaseExchange {
             return null;
         }
         $market = $this->market($symbol);
-        $result = $this->decimal_to_precision($price, ROUND, $market['precision']['price'], $this->precisionMode, $this->paddingMode);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $precision = $this->safe_dict($market, 'precision', array());
+        $result = $this->decimal_to_precision($price, ROUND, $precision['price'], $this->precisionMode, $this->paddingMode);
         if ($result === '0') {
-            $pricePrecision = $this->number_to_string($market['precision']['price']);
+            $pricePrecision = $this->number_to_string($precision['price']);
             if ($pricePrecision === null) {
-                throw new BadSymbol($this->id . ' priceToPrecision() market ' . $market['symbol'] . ' has no price precision');
+                throw new BadSymbol($this->id . ' priceToPrecision() market ' . $marketSymbol . ' has no price precision');
             }
-            throw new InvalidOrder($this->id . ' price of ' . $market['symbol'] . ' must be greater than minimum price precision of ' . $pricePrecision);
+            throw new InvalidOrder($this->id . ' price of ' . $marketSymbol . ' must be greater than minimum price precision of ' . $pricePrecision);
         }
         return $result;
     }
@@ -7987,13 +8124,15 @@ class BaseExchange {
             return null;
         }
         $market = $this->market($symbol);
-        $result = $this->decimal_to_precision($amount, TRUNCATE, $market['precision']['amount'], $this->precisionMode, $this->paddingMode);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $precision = $this->safe_dict($market, 'precision', array());
+        $result = $this->decimal_to_precision($amount, TRUNCATE, $precision['amount'], $this->precisionMode, $this->paddingMode);
         if ($result === '0') {
-            $amountPrecision = $this->number_to_string($market['precision']['amount']);
+            $amountPrecision = $this->number_to_string($precision['amount']);
             if ($amountPrecision === null) {
-                throw new BadSymbol($this->id . ' amountToPrecision() market ' . $market['symbol'] . ' has no amount precision');
+                throw new BadSymbol($this->id . ' amountToPrecision() market ' . $marketSymbol . ' has no amount precision');
             }
-            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $amountPrecision);
+            throw new InvalidOrder($this->id . ' amount of ' . $marketSymbol . ' must be greater than minimum amount precision of ' . $amountPrecision);
         }
         return $result;
     }
@@ -8003,7 +8142,8 @@ class BaseExchange {
             return null;
         }
         $market = $this->market($symbol);
-        return $this->decimal_to_precision($fee, ROUND, $market['precision']['price'], $this->precisionMode, $this->paddingMode);
+        $precision = $this->safe_dict($market, 'precision', array());
+        return $this->decimal_to_precision($fee, ROUND, $precision['price'], $this->precisionMode, $this->paddingMode);
     }
 
     public function currency_to_precision(?string $code, mixed $fee, ?string $networkCode = null) {
@@ -8060,6 +8200,9 @@ class BaseExchange {
             return null;
         }
         $precisionNumber = intval($precision);
+        if ($precisionNumber === null) {
+            return null;
+        }
         if ($precisionNumber === 0) {
             return '1';
         }
@@ -8096,6 +8239,9 @@ class BaseExchange {
                 return null;
             }
             $positivePrecision = intval($positivePrecisionString);
+            if ($positivePrecision === null) {
+                return null;
+            }
             $parsedPrecision = '1';
             for ($i = 0; $i < $positivePrecision - 1; $i++) {
                 $parsedPrecision = $parsedPrecision . '0';
@@ -8121,7 +8267,7 @@ class BaseExchange {
     public function fetch_market_leverage_tiers(string $symbol, $params = array()) {
         if ($this->has['fetchLeverageTiers'] !== null && $this->has['fetchLeverageTiers'] !== false) {
             $market = $this->market($symbol);
-            if ($market['contract'] !== true) {
+            if (!$this->safe_bool($market, 'contract', false)) {
                 throw new BadSymbol($this->id . ' fetchMarketLeverageTiers() supports contract markets only');
             }
             $tiers = $this->fetch_leverage_tiers(array( $symbol ));
@@ -8138,7 +8284,7 @@ class BaseExchange {
 
     public function safe_currency_code(?string $currencyId, ?array $currency = null) {
         $currencyResolved = $this->safe_currency($currencyId, $currency);
-        return $currencyResolved['code'];
+        return $this->safe_string($currencyResolved, 'code');
     }
 
     public function filter_by_symbol_since_limit(mixed $array, ?string $symbol = null, ?int $since = null, ?int $limit = null, $tail = false) {
@@ -8174,23 +8320,30 @@ class BaseExchange {
         //         ...
         //     ]
         //
-        $results = array();
         if ((gettype($pricesData) === 'array' && array_keys($pricesData) === array_keys(array_keys($pricesData)))) {
-            for ($i = 0; $i < count($pricesData); $i++) {
-                $priceData = $this->extend($this->parse_last_price($pricesData[$i]), $params);
-                $results[] = $priceData;
-            }
-        } else {
-            $marketIds = is_array($pricesData) ? array_keys($pricesData) : array();
-            for ($i = 0; $i < count($marketIds); $i++) {
-                $marketId = $marketIds[$i];
-                $market = $this->safe_market($marketId);
-                $priceData = $this->extend($this->parse_last_price($pricesData[$marketId], $market), $params);
-                $results[] = $priceData;
-            }
+            return $this->parse_last_prices_list($pricesData, $symbols, $params);
         }
-        $symbolsNormalized = $this->market_symbols($symbols);
-        return $this->index_by($this->filter_by_array($results, 'symbol', $symbolsNormalized, false), 'symbol');
+        return $this->parse_last_prices_dict($pricesData, $symbols, $params);
+    }
+
+    public function parse_last_prices_list(array $pricesData, ?array $symbols = null, $params = array()) {
+        $results = array();
+        for ($i = 0; $i < count($pricesData); $i++) {
+            $results[] = $this->extend($this->parse_last_price($this->extend(array(), $pricesData[$i])), $params);
+        }
+        return $this->index_by($this->filter_by_array($results, 'symbol', $this->market_symbols($symbols), false), 'symbol');
+    }
+
+    public function parse_last_prices_dict(array $pricesData, ?array $symbols = null, $params = array()) {
+        $results = array();
+        $pricesDict = $this->extend(array(), $pricesData);
+        $marketIds = is_array($pricesDict) ? array_keys($pricesDict) : array();
+        for ($i = 0; $i < count($marketIds); $i++) {
+            $marketId = $marketIds[$i];
+            $market = $this->safe_market($marketId);
+            $results[] = $this->extend($this->parse_last_price($this->extend(array(), $pricesDict[$marketId]), $market), $params);
+        }
+        return $this->index_by($this->filter_by_array($results, 'symbol', $this->market_symbols($symbols), false), 'symbol');
     }
 
     public function parse_tickers(mixed $tickers, ?array $symbols = null, $params = array()) {
@@ -8216,35 +8369,43 @@ class BaseExchange {
         //         ...
         //     ]
         //
-        $results = array();
         if ((gettype($tickers) === 'array' && array_keys($tickers) === array_keys(array_keys($tickers)))) {
-            for ($i = 0; $i < count($tickers); $i++) {
-                $parsedTicker = $this->parse_ticker($tickers[$i]);
-                $ticker = $this->extend($parsedTicker, $params);
-                $results[] = $ticker;
-            }
-        } else {
-            $marketIds = is_array($tickers) ? array_keys($tickers) : array();
-            for ($i = 0; $i < count($marketIds); $i++) {
-                $marketId = $marketIds[$i];
-                $market = $this->safe_market($marketId);
-                $parsed = $this->parse_ticker($tickers[$marketId], $market);
-                $ticker = $this->extend($parsed, $params);
-                $results[] = $ticker;
-            }
+            return $this->parse_tickers_list($tickers, $symbols, $params);
         }
-        $symbolsNormalized = $this->market_symbols($symbols);
-        return $this->filter_by_array_tickers($results, 'symbol', $symbolsNormalized);
+        return $this->parse_tickers_dict($tickers, $symbols, $params);
     }
 
-    public function parse_deposit_addresses(mixed $addresses, ?array $codes = null, $indexed = true, $params = array()) {
+    public function parse_tickers_list(array $tickers, ?array $symbols = null, $params = array()) {
+        $results = array();
+        $tickersArray = $this->to_array($tickers);
+        for ($i = 0; $i < count($tickersArray); $i++) {
+            $ticker = $this->extend($this->parse_ticker($this->safe_dict($tickersArray, $i, array())), $params);
+            $results[] = $ticker;
+        }
+        return $this->filter_by_array_tickers($results, 'symbol', $this->market_symbols($symbols));
+    }
+
+    public function parse_tickers_dict(array $tickers, ?array $symbols = null, $params = array()) {
+        $results = array();
+        $tickersDict = $this->extend(array(), $tickers);
+        $marketIds = is_array($tickersDict) ? array_keys($tickersDict) : array();
+        for ($i = 0; $i < count($marketIds); $i++) {
+            $marketId = $marketIds[$i];
+            $market = $this->safe_market($marketId);
+            $rawTicker = $this->safe_dict($tickersDict, $marketId, array());
+            $ticker = $this->extend($this->parse_ticker($rawTicker, $market), $params);
+            $results[] = $ticker;
+        }
+        return $this->filter_by_array_tickers($results, 'symbol', $this->market_symbols($symbols));
+    }
+
+    public function parse_deposit_addresses(array $addresses, ?array $codes = null, $indexed = true, $params = array()) {
         $result = array();
         for ($i = 0; $i < count($addresses); $i++) {
-            $address = $this->extend($this->parse_deposit_address($addresses[$i]), $params);
-            $result[] = $address;
-        }
-        if ($codes !== null) {
-            $result = $this->to_array($this->filter_by_array($result, 'currency', $codes, false));
+            $address = $this->extend($this->parse_deposit_address($this->safe_dict($addresses, $i, array())), $params);
+            if (($codes === null) || ($this->in_array($this->safe_string($address, 'currency'), $codes))) {
+                $result[] = $address;
+            }
         }
         if ($indexed) {
             $result = $this->to_array($this->filter_by_array($result, 'currency', null, $indexed));
@@ -8252,10 +8413,10 @@ class BaseExchange {
         return $result;
     }
 
-    public function parse_borrow_interests(mixed $response, ?array $market = null) {
+    public function parse_borrow_interests(array $response, ?array $market = null) {
         $interests = array();
         for ($i = 0; $i < count($response); $i++) {
-            $row = $response[$i];
+            $row = $this->safe_dict($response, $i, array());
             $interests[] = $this->parse_borrow_interest($row, $market);
         }
         return $interests;
@@ -8268,18 +8429,16 @@ class BaseExchange {
     public function parse_borrow_rate_history(mixed $response, ?string $code, ?int $since, ?int $limit) {
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $item = $response[$i];
-            $borrowRate = $this->parse_borrow_rate($item);
-            $result[] = $borrowRate;
+            $result[] = $this->parse_borrow_rate($this->safe_dict($response, $i));
         }
         $sorted = $this->sort_by($result, 'timestamp');
         return $this->filter_by_currency_since_limit($sorted, $code, $since, $limit);
     }
 
-    public function parse_isolated_borrow_rates(mixed $info) {
+    public function parse_isolated_borrow_rates(array $info) {
         $result = array();
         for ($i = 0; $i < count($info); $i++) {
-            $item = $info[$i];
+            $item = $this->safe_dict($info, $i, array());
             $borrowRate = $this->parse_isolated_borrow_rate($item);
             $symbol = $this->safe_string($borrowRate, 'symbol');
             $result[$symbol] = $borrowRate;
@@ -8287,14 +8446,13 @@ class BaseExchange {
         return $result;
     }
 
-    public function parse_funding_rate_histories(mixed $response, ?array $market = null, ?int $since = null, ?int $limit = null) {
+    public function parse_funding_rate_histories(array $response, ?array $market = null, ?int $since = null, ?int $limit = null) {
         $rates = array();
         for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
-            $rates[] = $this->parse_funding_rate_history($entry, $market);
+            $rates[] = $this->parse_funding_rate_history($response[$i], $market);
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        $symbol = ($market === null) ? null : $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol');
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
     }
 
@@ -8303,17 +8461,17 @@ class BaseExchange {
         return $marketResolved['symbol'];
     }
 
-    public function parse_funding_rate(string $contract, ?array $market = null) {
+    public function parse_funding_rate(?array $contract, ?array $market = null) {
         throw new NotSupported($this->id . ' parseFundingRate() is not supported yet');
     }
 
-    public function parse_funding_rates(mixed $response, ?array $symbols = null) {
+    public function parse_funding_rates(array $response, ?array $symbols = null) {
         $fundingRates = array();
         for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
-            $parsed = $this->parse_funding_rate($entry);
-            if ($parsed['symbol'] !== null) {
-                $fundingRates[$parsed['symbol']] = $parsed;
+            $parsed = $this->parse_funding_rate($this->safe_dict($response, $i, array()));
+            $symbol = $this->safe_string($parsed, 'symbol');
+            if ($symbol !== null) {
+                $fundingRates[$symbol] = $parsed;
             }
         }
         return $this->index_by($this->filter_by_array($fundingRates, 'symbol', $symbols, false), 'symbol');
@@ -8323,24 +8481,23 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseLongShortRatio() is not supported yet');
     }
 
-    public function parse_long_short_ratio_history(mixed $response, ?array $market = null, ?int $since = null, ?int $limit = null) {
+    public function parse_long_short_ratio_history(array $response, ?array $market = null, ?int $since = null, ?int $limit = null) {
         $rates = array();
         for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
-            $rates[] = $this->parse_long_short_ratio($entry, $market);
+            $rates[] = $this->parse_long_short_ratio($this->extend(array(), $response[$i]), $market);
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        $symbol = ($market === null) ? null : $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol');
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
     }
 
-    public function handle_trigger_prices_and_params(mixed $symbol, mixed $params, $omitParams = true) {
+    public function handle_trigger_prices_and_params(mixed $symbol, array $params, $omitParams = true) {
         //
-        $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
+        $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
         $triggerPriceStr = null;
-        $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
+        $stopLossPrice = $this->safe_number($params, 'stopLossPrice');
         $stopLossPriceStr = null;
-        $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
+        $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
         $takeProfitPriceStr = null;
         //
         $keysToOmit = array();
@@ -8349,26 +8506,26 @@ class BaseExchange {
                 $keysToOmit[] = 'triggerPrice';
                 $keysToOmit[] = 'stopPrice';
             }
-            $triggerPriceStr = $this->price_to_precision($symbol, floatval($triggerPrice));
+            $triggerPriceStr = $this->price_to_precision($symbol, $triggerPrice);
         }
         if ($stopLossPrice !== null) {
             if ($omitParams) {
                 $keysToOmit[] = 'stopLossPrice';
             }
-            $stopLossPriceStr = $this->price_to_precision($symbol, floatval($stopLossPrice));
+            $stopLossPriceStr = $this->price_to_precision($symbol, $stopLossPrice);
         }
         if ($takeProfitPrice !== null) {
             if ($omitParams) {
                 $keysToOmit[] = 'takeProfitPrice';
             }
-            $takeProfitPriceStr = $this->price_to_precision($symbol, floatval($takeProfitPrice));
+            $takeProfitPriceStr = $this->price_to_precision($symbol, $takeProfitPrice);
         }
         $keysToOmitLength = count($keysToOmit);
         $paramsOmitted = ($keysToOmitLength > 0) ? $this->omit($params, $keysToOmit) : $params;
         return array( $triggerPriceStr, $stopLossPriceStr, $takeProfitPriceStr, $paramsOmitted );
     }
 
-    public function handle_trigger_direction_and_params(mixed $params, ?string $exchangeSpecificKey = null, ?bool $allowEmpty = false) {
+    public function handle_trigger_direction_and_params(array $params, ?string $exchangeSpecificKey = null, ?bool $allowEmpty = false) {
         /**
          * @ignore
          * @return array([string, object]) the trigger-direction value and omited $params
@@ -8391,18 +8548,18 @@ class BaseExchange {
         return array( $triggerDirection, $paramsOmitted );
     }
 
-    public function handle_trigger_and_params(mixed $params) {
+    public function handle_trigger_and_params(array $params) {
         $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop');
         $paramsOmitted = ($isTrigger === true) ? $this->omit($params, array( 'trigger', 'stop' )) : $params;
         return array( $isTrigger, $paramsOmitted );
     }
 
-    public function is_trigger_order(mixed $params) {
+    public function is_trigger_order(array $params) {
         // for backwards compatibility
         return $this->handle_trigger_and_params($params);
     }
 
-    public function is_post_only(bool $isMarketOrder, mixed $exchangeSpecificParam, $params = array()) {
+    public function is_post_only(bool $isMarketOrder, bool $exchangeSpecificParam, $params = array()) {
         /**
          * @ignore
          * @param {string} type Order type
@@ -8448,7 +8605,7 @@ class BaseExchange {
             } elseif ($isMarketOrder) {
                 throw new InvalidOrder($this->id . ' market orders cannot be postOnly');
             } else {
-                $keysToOmit = null;
+                $keysToOmit = array();
                 if ($po) {
                     $keysToOmit = array( 'timeInForce', 'postOnly' );
                 } else {
@@ -8481,13 +8638,13 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseOpenInterest () is not supported yet');
     }
 
-    public function parse_open_interests(mixed $response, ?array $symbols = null) {
+    public function parse_open_interests(array $response, ?array $symbols = null) {
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
-            $parsed = $this->parse_open_interest($entry);
-            if ($parsed['symbol'] !== null) {
-                $result[$parsed['symbol']] = $parsed;
+            $parsed = $this->parse_open_interest($response[$i]);
+            $symbol = $this->safe_string($parsed, 'symbol');
+            if ($symbol !== null) {
+                $result[$symbol] = $parsed;
             }
         }
         return $this->index_by($this->filter_by_array($result, 'symbol', $symbols, false), 'symbol');
@@ -8496,9 +8653,7 @@ class BaseExchange {
     public function parse_open_interests_history(mixed $response, ?array $market = null, ?int $since = null, ?int $limit = null) {
         $interests = array();
         for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
-            $interest = $this->parse_open_interest($entry, $market);
-            $interests[] = $interest;
+            $interests[] = $this->parse_open_interest($response[$i], $market);
         }
         $sorted = $this->sort_by($interests, 'timestamp');
         $symbol = $this->safe_string($market, 'symbol');
@@ -8510,7 +8665,7 @@ class BaseExchange {
             $this->load_markets();
             $market = $this->market($symbol);
             $symbolResolved = $market['symbol'];
-            if ($market['contract'] !== true) {
+            if (!$this->safe_bool($market, 'contract', false)) {
                 throw new BadSymbol($this->id . ' fetchFundingRate() supports contract markets only');
             }
             $rates = $this->fetch_funding_rates(array( $symbolResolved ), $params);
@@ -8530,7 +8685,7 @@ class BaseExchange {
             $this->load_markets();
             $market = $this->market($symbol);
             $symbolResolved = $market['symbol'];
-            if ($market['contract'] !== true) {
+            if (!$this->safe_bool($market, 'contract', false)) {
                 throw new BadSymbol($this->id . ' fetchFundingInterval() supports contract markets only');
             }
             $rates = $this->fetch_funding_intervals(array( $symbolResolved ), $params);
@@ -8622,7 +8777,7 @@ class BaseExchange {
         return null;
     }
 
-    public function convert_type_to_account(mixed $account) {
+    public function convert_type_to_account(string $account) {
         /**
          * @ignore
          * Must add $accountsByType to $this->options to use this method
@@ -8632,13 +8787,13 @@ class BaseExchange {
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
         $lowercaseAccount = strtolower($account);
         if (is_array($accountsByType) && array_key_exists($lowercaseAccount ?? '', $accountsByType)) {
-            return $accountsByType[$lowercaseAccount];
+            return $this->safe_string($accountsByType, $lowercaseAccount, $account);
         }
         $markets = $this->markets;
         $marketsById = $this->markets_by_id;
         if ((($markets !== null) && (is_array($markets) && array_key_exists($account ?? '', $markets))) || (($marketsById !== null) && (is_array($marketsById) && array_key_exists($account ?? '', $marketsById)))) {
             $market = $this->market($account);
-            return $market['id'];
+            return $this->safe_string($market, 'id', $account);
         } else {
             return $account;
         }
@@ -8687,22 +8842,29 @@ class BaseExchange {
          * @return {array} objects with withdraw and deposit fees, indexed by $currency $codes
          */
         $depositWithdrawFees = array();
-        $isArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-        $responseKeys = $response;
-        if (!$isArray) {
-            $responseKeys = is_array($response) ? array_keys($response) : array();
-        }
-        for ($i = 0; $i < count($responseKeys); $i++) {
-            $entry = $responseKeys[$i];
-            $dictionary = $isArray ? $entry : $response[$entry];
-            $currencyId = $entry;
-            if ($isArray) {
-                $currencyId = ($currencyIdKey === null) ? null : $this->safe_string($dictionary, $currencyIdKey);
+        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
+            for ($i = 0; $i < count($response); $i++) {
+                $dictionary = $response[$i];
+                $currencyId = null;
+                if ($currencyIdKey !== null) {
+                    $currencyId = $this->safe_string($dictionary, $currencyIdKey);
+                }
+                $currency = $this->safe_currency($currencyId);
+                $code = $this->safe_string($currency, 'code');
+                if (($codes === null) || ($this->in_array($code, $codes))) {
+                    $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($dictionary, $currency);
+                }
             }
+            return $depositWithdrawFees;
+        }
+        $dictResponse = $this->extend(array(), $response);
+        $keys = is_array($dictResponse) ? array_keys($dictResponse) : array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
             $currency = $this->safe_currency($currencyId);
             $code = $this->safe_string($currency, 'code');
             if (($codes === null) || ($this->in_array($code, $codes))) {
-                $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($dictionary, $currency);
+                $depositWithdrawFees[$code] = $this->parse_deposit_withdraw_fee($dictResponse[$currencyId], $currency);
             }
         }
         return $depositWithdrawFees;
@@ -8712,7 +8874,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseDepositWithdrawFee() is not supported yet');
     }
 
-    public function deposit_withdraw_fee(mixed $info) {
+    public function deposit_withdraw_fee(?array $info) {
         return array(
             'info' => $info,
             'withdraw' => array(
@@ -8727,7 +8889,7 @@ class BaseExchange {
         );
     }
 
-    public function assign_default_deposit_withdraw_fees(mixed $fee, ?array $currency = null) {
+    public function assign_default_deposit_withdraw_fees(array $fee, ?array $currency = null) {
         /**
          * @ignore
          * Takes a depositWithdrawFee structure and assigns the default values for withdraw and deposit
@@ -8735,19 +8897,17 @@ class BaseExchange {
          * @param {array} $currency A $currency structure, the response from $this->currency()
          * @return {array} A deposit withdraw $fee structure
          */
-        $networkKeys = is_array($fee['networks']) ? array_keys($fee['networks']) : array();
+        $feeDict = $this->extend(array(), $fee);
+        $feeNetworks = $this->extend(array(), $feeDict['networks']);
+        $networkKeys = is_array($feeNetworks) ? array_keys($feeNetworks) : array();
         $numNetworks = count($networkKeys);
-        if ($numNetworks === 1) {
-            $fee['withdraw'] = $fee['networks'][$networkKeys[0]]['withdraw'];
-            $fee['deposit'] = $fee['networks'][$networkKeys[0]]['deposit'];
-            return $fee;
-        }
         $currencyCode = $this->safe_string($currency, 'code');
         for ($i = 0; $i < $numNetworks; $i++) {
             $network = $networkKeys[$i];
-            if ($network === $currencyCode) {
-                $fee['withdraw'] = $fee['networks'][$networkKeys[$i]]['withdraw'];
-                $fee['deposit'] = $fee['networks'][$networkKeys[$i]]['deposit'];
+            if (($numNetworks === 1) || ($network === $currencyCode)) {
+                $networkFee = $this->safe_dict($feeNetworks, $network, array());
+                $fee['withdraw'] = $networkFee['withdraw'];
+                $fee['deposit'] = $networkFee['deposit'];
             }
         }
         return $fee;
@@ -8757,7 +8917,7 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseIncome () is not supported yet');
     }
 
-    public function parse_incomes(mixed $incomes, ?array $market = null, ?int $since = null, ?int $limit = null) {
+    public function parse_incomes(array $incomes, ?array $market = null, ?int $since = null, ?int $limit = null) {
         /**
          * @ignore
          * parses funding fee info from exchange response
@@ -8769,9 +8929,7 @@ class BaseExchange {
          */
         $result = array();
         for ($i = 0; $i < count($incomes); $i++) {
-            $entry = $incomes[$i];
-            $parsed = $this->parse_income($entry, $market);
-            $result[] = $parsed;
+            $result[] = $this->parse_income($this->extend(array(), $incomes[$i]), $market);
         }
         $sorted = $this->sort_by($result, 'timestamp');
         $symbol = $this->safe_string($market, 'symbol');
@@ -8797,10 +8955,10 @@ class BaseExchange {
         return $market;
     }
 
-    public function parse_ws_ohlcvs(mixed $ohlcvs, mixed $market = null, string $timeframe = '1m', ?int $since = null, ?int $limit = null) {
+    public function parse_ws_ohlcvs(mixed $ohlcvs, ?array $market = null, string $timeframe = '1m', ?int $since = null, ?int $limit = null) {
         $results = array();
         for ($i = 0; $i < count($ohlcvs); $i++) {
-            $results[] = $this->parse_ws_ohlcv($ohlcvs[$i], $market);
+            $results[] = $this->parse_ws_ohlcv($this->safe_value($ohlcvs, $i), $market);
         }
         return $results;
     }
@@ -8822,7 +8980,7 @@ class BaseExchange {
         }
     }
 
-    public function filter_by_array_positions(mixed $objects, int|string $key, mixed $values = null) {
+    public function filter_by_array_positions(mixed $objects, string $key, mixed $values = null) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a list of positions
@@ -8830,7 +8988,7 @@ class BaseExchange {
         return $this->to_array($this->filter_by_array($objects, $key, $values, false));
     }
 
-    public function filter_by_array_tickers(mixed $objects, int|string $key, mixed $values = null) {
+    public function filter_by_array_tickers(mixed $objects, string $key, mixed $values = null) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a dictionary of tickers
@@ -8838,41 +8996,39 @@ class BaseExchange {
         return $this->index_by($this->filter_by_array($objects, $key, $values, false), $key);
     }
 
-    public function filter_by_array_adl_ranks(mixed $objects, int|string $key, mixed $values = null, $indexed = true) {
+    public function filter_by_array_adl_ranks(mixed $objects, string $key, mixed $values = null) {
         /**
          * @ignore
          * Typed wrapper for filterByArray that returns a list of ADL Ranks
          */
-        return $this->to_array($this->filter_by_array($objects, $key, $values, $indexed));
+        return $this->to_array($this->filter_by_array($objects, $key, $values, false));
     }
 
-    public function create_ohlcv_object(string $symbol, string $timeframe, mixed $data) {
+    public function create_ohlcv_object(string $symbol, string $timeframe, array $data) {
         $res = array();
-        $res[$symbol] = array();
-        $res[$symbol][$timeframe] = $data;
+        $inner = array();
+        $inner[$timeframe] = $data;
+        $res[$symbol] = $inner;
         return $res;
     }
 
     public function handle_max_entries_per_request_and_params(string $method, ?int $maxEntriesPerRequest = null, $params = array()) {
-        list($newMaxEntriesPerRequest, $paramsMaxEntriesPerRequest) = $this->handle_option_integer_and_params($params, $method, 'maxEntriesPerRequest');
-        $maxEntriesPerRequestOption = ($newMaxEntriesPerRequest !== null) ? $newMaxEntriesPerRequest : $maxEntriesPerRequest;
-        $maxEntriesPerRequestResolved = ($maxEntriesPerRequestOption === null) ? 1000 : $maxEntriesPerRequestOption; // default to 1000
+        // the option wins, then the argument, then 1000; the default goes through the integer reader so every port gets an integer
+        $maxEntriesPerRequestDefault = ($maxEntriesPerRequest === null) ? 1000 : $maxEntriesPerRequest;
+        list($maxEntriesPerRequestResolved, $paramsMaxEntriesPerRequest) = $this->handle_option_integer_and_params($params, $method, 'maxEntriesPerRequest', $maxEntriesPerRequestDefault);
         return array( $maxEntriesPerRequestResolved, $paramsMaxEntriesPerRequest );
     }
 
     public function fetch_paginated_call_dynamic(string $method, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array(), ?int $maxEntriesPerRequest = null, $removeRepeated = true) {
-        $maxCalls = 10;
-        list($maxCallsPaginationCalls, $paramsPaginationCalls) = $this->handle_option_integer_and_params($params, $method, 'paginationCalls', $maxCalls);
-        $maxRetries = 3;
-        list($maxRetriesOption, $paramsMaxRetries) = $this->handle_option_integer_and_params($paramsPaginationCalls, $method, 'maxRetries', $maxRetries);
-        list($paginationDirection, $paramsPaginationDirection) = $this->handle_option_and_params($paramsMaxRetries, $method, 'paginationDirection', 'backward');
+        list($maxCallsPaginationCalls, $paramsPaginationCalls) = $this->handle_option_integer_and_params($params, $method, 'paginationCalls', 10);
+        list($maxRetriesOption, $paramsMaxRetries) = $this->handle_option_integer_and_params($paramsPaginationCalls, $method, 'maxRetries', 3);
+        list($removeRepeatedOption, $paramsRemoveRepeated) = $this->handle_option_bool_and_params($paramsMaxRetries, $method, 'removeRepeated', $removeRepeated);
+        list($paginationDirection, $paramsPaginationDirection) = $this->handle_option_string_and_params($paramsRemoveRepeated, $method, 'paginationDirection', 'backward');
         $paginationTimestamp = null;
-        list($removeRepeatedOption, $paramsRemoveRepeated) = $this->handle_option_and_params($paramsPaginationDirection, $method, 'removeRepeated', $removeRepeated);
-        $calls = 0;
         $result = array();
         $errors = 0;
-        $until = $this->safe_integer_n($paramsRemoveRepeated, array( 'until', 'untill', 'till' )); // do not omit it from params here
-        list($maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest) = $this->handle_max_entries_per_request_and_params($method, $maxEntriesPerRequest, $paramsRemoveRepeated);
+        $until = $this->safe_integer_n($paramsPaginationDirection, array( 'until', 'untill', 'till' )); // do not omit it from params here
+        list($maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest) = $this->handle_max_entries_per_request_and_params($method, $maxEntriesPerRequest, $paramsPaginationDirection);
         if (($paginationDirection === 'forward')) {
             if ($since === null) {
                 throw new ArgumentsRequired($this->id . ' pagination requires a since argument when paginationDirection set to forward');
@@ -8880,8 +9036,7 @@ class BaseExchange {
             $paginationTimestamp = $since;
         }
         $shouldBreak = false;
-        while (($calls < $maxCallsPaginationCalls)) {
-            $calls += 1;
+        for ($i = 0; $i < $maxCallsPaginationCalls; $i++) {
             try {
                 if ($paginationDirection === 'backward') {
                     // do it backwards, starting from the last
@@ -8892,7 +9047,7 @@ class BaseExchange {
                     $response = $this->$method($symbol, null, $maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest);
                     $responseLength = count($response);
                     if ($this->verbose) {
-                        $backwardMessage = 'Dynamic pagination call ' . $this->number_to_string($calls) . ' method ' . $method . ' response length ' . $this->number_to_string($responseLength);
+                        $backwardMessage = 'Dynamic pagination call ' . ($i . (string) 1) . ' method ' . $method . ' response length ' . (string) $responseLength;
                         if ($paginationTimestamp !== null) {
                             $backwardMessage .= ' timestamp ' . $this->number_to_string($paginationTimestamp);
                         }
@@ -8904,7 +9059,7 @@ class BaseExchange {
                     }
                     $errors = 0;
                     $result = $this->array_concat($result, $response);
-                    $firstElement = $this->safe_value($response, 0);
+                    $firstElement = $this->safe_dict($response, 0);
                     $paginationTimestamp = $this->safe_integer_2($firstElement, 'timestamp', 0);
                     if ($paginationTimestamp === null) {
                         $shouldBreak = true;
@@ -8916,10 +9071,10 @@ class BaseExchange {
                     }
                 } else {
                     // do it forwards, starting from the since
-                    $response = $this->$method($symbol, $paginationTimestamp, $maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest);
-                    $responseLength = count($response);
+                    $forwardResponse = $this->$method($symbol, $paginationTimestamp, $maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest);
+                    $responseLength = count($forwardResponse);
                     if ($this->verbose) {
-                        $forwardMessage = 'Dynamic pagination call ' . $this->number_to_string($calls) . ' method ' . $method . ' response length ' . $this->number_to_string($responseLength);
+                        $forwardMessage = 'Dynamic pagination call ' . ($i . (string) 1) . ' method ' . $method . ' response length ' . (string) $responseLength;
                         if ($paginationTimestamp !== null) {
                             $forwardMessage .= ' timestamp ' . $this->number_to_string($paginationTimestamp);
                         }
@@ -8930,8 +9085,8 @@ class BaseExchange {
                         break;
                     }
                     $errors = 0;
-                    $result = $this->array_concat($result, $response);
-                    $last = $this->safe_value($response, $responseLength - 1);
+                    $result = $this->array_concat($result, $forwardResponse);
+                    $last = $this->safe_dict($forwardResponse, $responseLength - 1);
                     $lastTimestamp = $this->safe_integer($last, 'timestamp', 0);
                     if ($lastTimestamp === null) {
                         $shouldBreak = true;
@@ -8990,6 +9145,7 @@ class BaseExchange {
     public function fetch_paginated_call_deterministic(string $method, ?string $symbol = null, ?int $since = null, ?int $limit = null, ?string $timeframe = null, $params = array(), ?int $maxEntriesPerRequest = null) {
         $maxCalls = 10;
         list($maxCallsPaginationCalls, $paramsPaginationCalls) = $this->handle_option_integer_and_params($params, $method, 'paginationCalls', $maxCalls);
+        $maxCallsLimit = $this->parse_to_int($maxCallsPaginationCalls);
         list($maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest) = $this->handle_max_entries_per_request_and_params($method, $maxEntriesPerRequest, $paramsPaginationCalls);
         // paginationDirection is only relevant to fetchPaginatedCallDynamic/Cursor; deterministic
         // pagination always walks forward internally, so strip it here to avoid leaking an
@@ -9001,7 +9157,7 @@ class BaseExchange {
         $maxEntriesPerRequestValue = $this->require_value($maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required');
         $step = $time * $this->parse_to_int($maxEntriesPerRequestValue);
         $until = $this->safe_integer_2($paramsOmitted, 'until', 'till'); // do not omit it here
-        $currentSince = $current - ($maxCallsPaginationCalls * $step) - 1;
+        $currentSince = $current - ($maxCallsLimit * $step) - 1;
         if ($since !== null) {
             if ($until !== null) {
                 // the recent-window floor below would jump past a fully-historical [ since, until ]
@@ -9019,12 +9175,12 @@ class BaseExchange {
             if ($since === null) {
                 throw new ArgumentsRequired($this->id . ' fetchPaginatedCallDeterministic() requires a since argument when until is set');
             }
-            $requiredCalls = (int) ceil(($until - $since) / $step);
-            if ($requiredCalls > $maxCallsPaginationCalls) {
-                throw new BadRequest($this->id . ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' . (string) $maxCallsPaginationCalls . ' required calls is ' . (string) $requiredCalls);
+            $requiredCalls = $this->parse_to_int((int) ceil(($until - $since) / $step));
+            if ($requiredCalls > $maxCallsLimit) {
+                throw new BadRequest($this->id . ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' . (string) $maxCallsLimit . ' required calls is ' . (string) $requiredCalls);
             }
         }
-        for ($i = 0; $i < $maxCallsPaginationCalls; $i++) {
+        for ($i = 0; $i < $maxCallsLimit; $i++) {
             if (($until !== null) && ($currentSince >= $until)) {
                 break;
             }
@@ -9052,13 +9208,12 @@ class BaseExchange {
         list($maxRetriesOption, $paramsMaxRetries) = $this->handle_option_integer_and_params($paramsPaginationCalls, $method, 'maxRetries', $maxRetries);
         list($maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest) = $this->handle_max_entries_per_request_and_params($method, $maxEntriesPerRequest, $paramsMaxRetries);
         $cursorValue = null;
-        $i = 0;
         $errors = 0;
         $result = array();
         $timeframe = $this->safe_string($paramsMaxEntriesPerRequest, 'timeframe');
         $paramsOmitted = $this->omit($paramsMaxEntriesPerRequest, 'timeframe'); // reading the timeframe from the method arguments to avoid changing the signature
         $shouldBreak = false;
-        while ($i < $maxCallsPaginationCalls) {
+        for ($i = 0; $i < $maxCallsPaginationCalls; $i++) {
             try {
                 if ($cursorValue !== null) {
                     if ($cursorIncrement !== null) {
@@ -9068,7 +9223,7 @@ class BaseExchange {
                 }
                 $response = null;
                 if ($method === 'fetchAccounts') {
-                    $response = $this->$method($paramsOmitted);
+                    $response = $this->fetch_accounts($paramsOmitted);
                 } elseif ($method === 'getLeverageTiersPaginated' || $method === 'fetchPositions') {
                     $response = $this->$method($symbol, $paramsOmitted);
                 } elseif ($method === 'fetchOpenInterestHistory') {
@@ -9089,18 +9244,15 @@ class BaseExchange {
                 }
                 $responseLength = count($response);
                 if ($this->verbose) {
-                    $cursorString = ($cursorValue === null) ? '' : $cursorValue;
-                    $iteration = ($i + 1);
-                    $cursorMessage = 'Cursor pagination call ' . (string) $iteration . ' method ' . $method . ' response length ' . (string) $responseLength . ' cursor ' . $cursorString;
+                    $cursorString = $this->safe_string($paramsOmitted, $cursorSent, '');
+                    $cursorMessage = 'Cursor pagination call ' . ($i . (string) 1) . ' method ' . $method . ' response length ' . (string) $responseLength . ' cursor ' . $cursorString;
                     $this->log($cursorMessage);
                 }
                 if ($responseLength === 0) {
                     $shouldBreak = true;
                     break;
                 }
-                if ($response !== null) {
-                    $result = $this->array_concat($result, $response);
-                }
+                $result = $this->array_concat($result, $response);
                 $last = $this->safe_dict($response, $responseLength - 1);
                 // cursorValue = this.safeValue (last['info'], cursorReceived);
                 $cursorValue = null; // search for the cursor
@@ -9110,7 +9262,9 @@ class BaseExchange {
                         $index = $responseLength - $j - 1;
                         $entry = $this->safe_dict($response, $index);
                         $info = $this->safe_dict($entry, 'info');
-                        $cursorValue = ($cursorReceived === null) ? null : $this->safe_value($info, $cursorReceived);
+                        if ($cursorReceived !== null) {
+                            $cursorValue = $this->safe_value($info, $cursorReceived);
+                        }
                     }
                 }
                 if ($cursorValue === null) {
@@ -9134,7 +9288,6 @@ class BaseExchange {
             if ($shouldBreak) {
                 break; // go turns a break inside try into a panic that only ends the iteration
             }
-            $i += 1;
         }
         $sorted = $this->sort_cursor_paginated_result($result);
         $key = ($method === 'fetchOHLCV') ? 0 : 'timestamp';
@@ -9144,22 +9297,21 @@ class BaseExchange {
     public function fetch_paginated_call_incremental(string $method, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array(), ?string $pageKey = null, ?int $maxEntriesPerRequest = null) {
         $maxCalls = 10;
         list($maxCallsPaginationCalls, $paramsPaginationCalls) = $this->handle_option_integer_and_params($params, $method, 'paginationCalls', $maxCalls);
+        $maxCallsLimit = $this->parse_to_int($maxCallsPaginationCalls);
         $maxRetries = 3;
         list($maxRetriesOption, $paramsMaxRetries) = $this->handle_option_integer_and_params($paramsPaginationCalls, $method, 'maxRetries', $maxRetries);
         list($maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest) = $this->handle_max_entries_per_request_and_params($method, $maxEntriesPerRequest, $paramsMaxRetries);
-        $i = 0;
         $errors = 0;
         $result = array();
         $shouldBreak = false;
-        while ($i < $maxCallsPaginationCalls) {
+        for ($i = 0; $i < $maxCallsLimit; $i++) {
             try {
                 $paramsMaxEntriesPerRequest[$pageKey] = $i + 1;
                 $response = $this->$method($symbol, $since, $maxEntriesPerRequestOption, $paramsMaxEntriesPerRequest);
                 $errors = 0;
                 $responseLength = count($response);
                 if ($this->verbose) {
-                    $iteration = ($i + 1);
-                    $incrementalMessage = 'Incremental pagination call ' . (string) $iteration . ' method ' . $method . ' response length ' . (string) $responseLength;
+                    $incrementalMessage = 'Incremental pagination call ' . ($i . (string) 1) . ' method ' . $method . ' response length ' . (string) $responseLength;
                     $this->log($incrementalMessage);
                 }
                 if ($responseLength === 0) {
@@ -9176,14 +9328,11 @@ class BaseExchange {
             if ($shouldBreak) {
                 break; // go turns a break inside try into a panic that only ends the iteration
             }
-            $i += 1;
         }
-        $sorted = $this->sort_cursor_paginated_result($result);
-        $key = ($method === 'fetchOHLCV') ? 0 : 'timestamp';
-        return $this->filter_by_since_limit($sorted, $since, $limit, $key);
+        return $this->filter_by_since_limit($this->sort_cursor_paginated_result($result), $since, $limit, ($method === 'fetchOHLCV') ? 0 : 'timestamp');
     }
 
-    public function sort_cursor_paginated_result(mixed $result) {
+    public function sort_cursor_paginated_result(array $result) {
         $first = $this->safe_dict($result, 0);
         if ($first !== null) {
             if (is_array($first) && array_key_exists('timestamp' ?? '', $first)) {
@@ -9196,12 +9345,15 @@ class BaseExchange {
         return $result;
     }
 
-    public function remove_repeated_elements_from_array(mixed $input, bool $fallbackToTimestamp = true) {
+    public function remove_repeated_elements_from_array(array $input, bool $fallbackToTimestamp = true) {
         $uniqueDic = array();
         $uniqueResult = array();
         for ($i = 0; $i < count($input); $i++) {
             $entry = $input[$i];
-            $uniqValue = $fallbackToTimestamp ? $this->safe_string_n($entry, array( 'id', 'timestamp', 0 )) : $this->safe_string($entry, 'id');
+            $uniqValue = $this->safe_string($entry, 'id');
+            if ($fallbackToTimestamp) {
+                $uniqValue = $this->safe_string_n($entry, array( 'id', 'timestamp', 0 ));
+            }
             if ($uniqValue !== null && !(is_array($uniqueDic) && array_key_exists($uniqValue ?? '', $uniqueDic))) {
                 $uniqueDic[$uniqValue] = 1;
                 $uniqueResult[] = $entry;
@@ -9214,35 +9366,26 @@ class BaseExchange {
         return $input;
     }
 
-    public function remove_repeated_trades_from_array(mixed $input) {
+    public function remove_repeated_trades_from_array(array $input) {
         $uniqueResult = array();
         for ($i = 0; $i < count($input); $i++) {
             $entry = $input[$i];
-            $id = $this->safe_string($entry, 'id');
-            if ($id === null) {
-                $price = $this->safe_string($entry, 'price');
-                $amount = $this->safe_string($entry, 'amount');
+            // safeString treats an empty id as missing, so '' marks an absent id
+            $id = $this->safe_string($entry, 'id', '');
+            if ($id === '') {
+                $price = $this->safe_string($entry, 'price', '');
+                $amount = $this->safe_string($entry, 'amount', '');
                 $timestamp = $this->safe_string($entry, 'timestamp');
-                $side = $this->safe_string($entry, 'side');
+                $side = $this->safe_string($entry, 'side', '');
                 // unique trade identifier
                 if ($timestamp === null) {
                     throw new ExchangeError($this->id . ' removeRepeatedTradesFromArray() missing timestamp');
                 }
-                // optional parts are appended only when present, separators keep positions distinct
-                $id = 't_' . (string) $timestamp . '_';
-                if ($side !== null) {
-                    $id = $id . $side;
-                }
-                $id = $id . '_';
-                if ($price !== null) {
-                    $id = $id . $price;
-                }
-                $id = $id . '_';
-                if ($amount !== null) {
-                    $id = $id . $amount;
-                }
+                // optional parts are empty when absent, separators keep positions distinct
+                $id = 't_' . (string) $timestamp . '_' . $side . '_';
+                $id = $id . ($price . '_' . $amount);
             }
-            if ($id !== null && !(is_array($uniqueResult) && array_key_exists($id ?? '', $uniqueResult))) {
+            if (!(is_array($uniqueResult) && array_key_exists($id ?? '', $uniqueResult))) {
                 $uniqueResult[$id] = $entry;
             }
         }
@@ -9304,8 +9447,7 @@ class BaseExchange {
          */
         $result = array();
         for ($i = 0; $i < count($liquidations); $i++) {
-            $entry = $liquidations[$i];
-            $parsed = $this->parse_liquidation($entry, $market);
+            $parsed = $this->parse_liquidation($liquidations[$i], $market);
             $result[] = $parsed;
         }
         $sorted = $this->sort_by($result, 'timestamp');
@@ -9321,40 +9463,46 @@ class BaseExchange {
         //
         // the value of greeks is either a dict or a list
         //
-        $results = array();
         if ((gettype($greeks) === 'array' && array_keys($greeks) === array_keys(array_keys($greeks)))) {
-            for ($i = 0; $i < count($greeks); $i++) {
-                $parsedTicker = $this->parse_greeks($greeks[$i]);
-                $greek = $this->extend($parsedTicker, $params);
-                $results[] = $greek;
-            }
-        } else {
-            $marketIds = is_array($greeks) ? array_keys($greeks) : array();
-            for ($i = 0; $i < count($marketIds); $i++) {
-                $marketId = $marketIds[$i];
-                $market = $this->safe_market($marketId);
-                $parsed = $this->parse_greeks($greeks[$marketId], $market);
-                $greek = $this->extend($parsed, $params);
-                $results[] = $greek;
-            }
+            return $this->parse_all_greeks_list($greeks, $symbols, $params);
         }
-        $symbolsNormalized = $this->market_symbols($symbols);
-        return $this->index_by($this->filter_by_array($results, 'symbol', $symbolsNormalized, false), 'symbol');
+        return $this->parse_all_greeks_dict($greeks, $symbols, $params);
+    }
+
+    public function parse_all_greeks_list(array $greeks, ?array $symbols = null, $params = array()) {
+        $results = array();
+        $greeksArray = $this->to_array($greeks);
+        for ($i = 0; $i < count($greeksArray); $i++) {
+            $results[] = $this->extend($this->parse_greeks($this->safe_dict($greeksArray, $i, array())), $params);
+        }
+        return $this->index_by($this->filter_by_array($results, 'symbol', $this->market_symbols($symbols), false), 'symbol');
+    }
+
+    public function parse_all_greeks_dict(array $greeks, ?array $symbols = null, $params = array()) {
+        $results = array();
+        $greeksDict = $this->extend(array(), $greeks);
+        $marketIds = is_array($greeksDict) ? array_keys($greeksDict) : array();
+        for ($i = 0; $i < count($marketIds); $i++) {
+            $marketId = $marketIds[$i];
+            $market = $this->safe_market($marketId);
+            $results[] = $this->extend($this->parse_greeks($this->safe_dict($greeksDict, $marketId, array()), $market), $params);
+        }
+        return $this->index_by($this->filter_by_array($results, 'symbol', $this->market_symbols($symbols), false), 'symbol');
     }
 
     public function parse_option(array $chain, ?array $currency = null, ?array $market = null) {
         throw new NotSupported($this->id . ' parseOption () is not supported yet');
     }
 
-    public function parse_option_chain(mixed $response, ?string $currencyKey = null, ?string $symbolKey = null) {
+    public function parse_option_chain(array $response, ?string $currencyKey = null, ?string $symbolKey = null) {
         $optionStructures = array();
         for ($i = 0; $i < count($response); $i++) {
-            $info = $response[$i];
-            $currencyId = ($currencyKey === null) ? null : $this->safe_string($info, $currencyKey);
+            $currencyId = ($currencyKey === null) ? null : $this->safe_string($response[$i], $currencyKey);
             $currency = $this->safe_currency($currencyId);
-            $marketId = ($symbolKey === null) ? null : $this->safe_string($info, $symbolKey);
+            $marketId = ($symbolKey === null) ? null : $this->safe_string($response[$i], $symbolKey);
             $market = $this->safe_market($marketId, null, null, 'option');
-            $optionStructures[$market['symbol']] = $this->parse_option($info, $currency, $market);
+            $optionSymbol = $this->safe_string($market, 'symbol', '');
+            $optionStructures[$optionSymbol] = $this->parse_option($this->safe_dict($response, $i, array()), $currency, $market);
         }
         return $optionStructures;
     }
@@ -9367,7 +9515,8 @@ class BaseExchange {
             $marketId = ($symbolKey === null) ? null : $this->safe_string($info, $symbolKey);
             $market = $this->safe_market($marketId, null, null, $marketTypeResolved);
             if (($symbols === null) || $this->in_array($market['symbol'], $symbols)) {
-                $marginModeStructures[$market['symbol']] = $this->parse_margin_mode($info, $market);
+                $marginModeSymbol = $this->safe_string($market, 'symbol', '');
+                $marginModeStructures[$marginModeSymbol] = $this->parse_margin_mode($this->safe_dict($response, $i, array()), $market);
             }
         }
         return $marginModeStructures;
@@ -9385,7 +9534,8 @@ class BaseExchange {
             $marketId = ($symbolKey === null) ? null : $this->safe_string($info, $symbolKey);
             $market = $this->safe_market($marketId, null, null, $marketTypeResolved);
             if (($symbols === null) || $this->in_array($market['symbol'], $symbols)) {
-                $leverageStructures[$market['symbol']] = $this->parse_leverage($info, $market);
+                $leverageSymbol = $this->safe_string($market, 'symbol', '');
+                $leverageStructures[$leverageSymbol] = $this->parse_leverage($this->extend(array(), $info), $market);
             }
         }
         return $leverageStructures;
@@ -9421,7 +9571,7 @@ class BaseExchange {
         if ($currency === null) {
             throw new ExchangeError($this->id . ' parseConversions() could not resolve currency');
         }
-        $currencyCode = $currency['code'];
+        $currencyCode = $this->safe_string($currency, 'code');
         $fromConversion = $this->filter_by($sorted, 'fromCurrency', $currencyCode);
         $toConversion = $this->filter_by($sorted, 'toCurrency', $currencyCode);
         $both = $this->array_concat($fromConversion, $toConversion);
@@ -9429,9 +9579,6 @@ class BaseExchange {
     }
 
     public function parse_conversion(array $conversion, ?array $fromCurrency = null, ?array $toCurrency = null) {
-        if ($conversion === null) {
-            throw new NotSupported($this->id . ' parseConversion () is not supported yet');
-        }
         throw new NotSupported($this->id . ' parseConversion () is not supported yet');
     }
 
@@ -9536,17 +9683,16 @@ class BaseExchange {
         throw new NotSupported($this->id . ' parseMarginModification() is not supported yet');
     }
 
-    public function parse_margin_modifications(mixed $response, ?array $symbols = null, ?string $symbolKey = null, ?string $marketType = null) {
+    public function parse_margin_modifications(array $response, ?array $symbols = null, ?string $symbolKey = null, ?string $marketType = null) {
         $marginModifications = array();
         if ($response === null) {
             return $marginModifications;
         }
         for ($i = 0; $i < count($response); $i++) {
-            $info = $response[$i];
-            $marketId = ($symbolKey === null) ? null : $this->safe_string($info, $symbolKey);
+            $marketId = ($symbolKey === null) ? null : $this->safe_string($response[$i], $symbolKey);
             $market = $this->safe_market($marketId, null, null, $marketType);
             if (($symbols === null) || $this->in_array($market['symbol'], $symbols)) {
-                $marginModifications[] = $this->parse_margin_modification($info, $market);
+                $marginModifications[] = $this->parse_margin_modification($this->safe_dict($response, $i, array()), $market);
             }
         }
         return $marginModifications;
@@ -9634,28 +9780,30 @@ class BaseExchange {
         if (($unsubHash !== null) && (is_array($client->subscriptions) && array_key_exists($unsubHash ?? '', $client->subscriptions))) {
             unset($client->subscriptions[$unsubHash]);
         }
-        if (!$subHashIsPrefix) {
-            if (($subHash !== null) && (is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions))) {
-                unset($client->subscriptions[$subHash]);
-            }
-            if (($subHash !== null) && (is_array($client->futures) && array_key_exists($subHash ?? '', $client->futures))) {
-                $error = new UnsubscribeError($this->id . ' ' . $subHash);
-                $client->reject($error, $subHash);
-            }
-        } else {
-            $clientSubscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
-            for ($i = 0; $i < count($clientSubscriptions); $i++) {
-                $sub = $clientSubscriptions[$i];
-                if (($sub !== null) && ($subHash !== null) && str_starts_with($sub, $subHash)) {
-                    unset($client->subscriptions[$sub]);
+        if ($subHash !== null) {
+            if (!$subHashIsPrefix) {
+                if (is_array($client->subscriptions) && array_key_exists($subHash ?? '', $client->subscriptions)) {
+                    unset($client->subscriptions[$subHash]);
                 }
-            }
-            $clientFutures = is_array($client->futures) ? array_keys($client->futures) : array();
-            for ($i = 0; $i < count($clientFutures); $i++) {
-                $future = $clientFutures[$i];
-                if (($future !== null) && ($subHash !== null) && str_starts_with($future, $subHash)) {
-                    $error = new UnsubscribeError($this->id . ' ' . $future);
-                    $client->reject($error, $future);
+                if (is_array($client->futures) && array_key_exists($subHash ?? '', $client->futures)) {
+                    $error = new UnsubscribeError($this->id . ' ' . $subHash);
+                    $client->reject($error, $subHash);
+                }
+            } else {
+                $clientSubscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
+                for ($i = 0; $i < count($clientSubscriptions); $i++) {
+                    $sub = $clientSubscriptions[$i];
+                    if (str_starts_with($sub, $subHash)) {
+                        unset($client->subscriptions[$sub]);
+                    }
+                }
+                $clientFutures = is_array($client->futures) ? array_keys($client->futures) : array();
+                for ($i = 0; $i < count($clientFutures); $i++) {
+                    $future = $clientFutures[$i];
+                    if (str_starts_with($future, $subHash)) {
+                        $error = new UnsubscribeError($this->id . ' ' . $future);
+                        $client->reject($error, $future);
+                    }
                 }
             }
         }
@@ -9678,7 +9826,7 @@ class BaseExchange {
                 if ($timeframe === null) {
                     throw new ArgumentsRequired($this->id . ' cleanCache() requires a timeframe argument');
                 }
-                if (($this->ohlcvs !== null) && (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
+                if (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) {
                     if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
                         unset($this->ohlcvs[$symbol][$timeframe]);
                     }
@@ -9686,7 +9834,7 @@ class BaseExchange {
             }
         } elseif ($symbolsLength > 0) {
             for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+                $symbol = $this->safe_string($symbols, $i, '');
                 if ($topic === 'trades') {
                     if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
                         unset($this->trades[$symbol]);
@@ -9706,18 +9854,17 @@ class BaseExchange {
                 }
             }
         } else {
-            if ($topic === 'myTrades' && ($this->myTrades !== null)) {
+            if ($topic === 'myTrades') {
                 $this->myTrades = null;
-            } elseif ($topic === 'orders' && ($this->orders !== null)) {
+            } elseif ($topic === 'orders') {
                 $this->orders = null;
             } elseif ($topic === 'positions' && ($this->positions !== null)) {
                 $this->positions = null;
                 $clients = is_array($this->clients) ? array_values($this->clients) : array();
                 for ($i = 0; $i < count($clients); $i++) {
                     $client = $clients[$i];
-                    $futures = $client->futures;
-                    if (($futures !== null) && (is_array($futures) && array_key_exists('fetchPositionsSnapshot' ?? '', $futures))) {
-                        unset($futures['fetchPositionsSnapshot']);
+                    if (is_array($client->futures) && array_key_exists('fetchPositionsSnapshot' ?? '', $client->futures)) {
+                        unset($client->futures['fetchPositionsSnapshot']);
                     }
                 }
             } elseif (($topic === 'ticker' || $topic === 'markPrice') && ($this->tickers !== null)) {
@@ -10171,6 +10318,9 @@ class Exchange extends BaseExchange {
     }
 
     public function edit_order_ws(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
+        if ($amount === null) {
+            throw new ArgumentsRequired($this->id . ' editOrderWs() requires an amount argument');
+        }
         $this->cancelOrderWs($id, $symbol);
         return $this->createOrderWs($symbol, $type, $side, $amount, $price, $params);
     }
@@ -10252,11 +10402,11 @@ class Exchange extends BaseExchange {
         throw new NotSupported($this->id . ' fetchOrderBook() is not supported yet');
     }
 
-    public function fetch_rest_order_book_safe(mixed $symbol, ?int $limit = null, $params = array()) {
-        $fetchSnapshotMaxRetries = $this->handle_option('watchOrderBook', 'maxRetries', 3);
+    public function fetch_rest_order_book_safe(string $symbol, ?int $limit = null, $params = array()) {
+        list($fetchSnapshotMaxRetries, $fetchParams) = $this->handle_option_integer_and_params($params, 'watchOrderBook', 'maxRetries', 3);
         for ($i = 0; $i < $fetchSnapshotMaxRetries; $i++) {
             try {
-                $orderBook = $this->fetch_order_book($symbol, $limit, $params);
+                $orderBook = $this->fetch_order_book($symbol, $limit, $fetchParams);
                 return $orderBook;
             } catch (Exception $e) {
                 if (($i + 1) === $fetchSnapshotMaxRetries) {
@@ -10302,6 +10452,9 @@ class Exchange extends BaseExchange {
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
+        if ($amount === null) {
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
+        }
         $this->cancel_order($id, $symbol);
         return $this->create_order($symbol, $type, $side, $amount, $price, $params);
     }
@@ -10379,8 +10532,8 @@ class Exchange extends BaseExchange {
         return $this->safe_string($order, 'status');
     }
 
-    public function fetch_unified_order(mixed $order, $params = array()) {
-        return $this->fetchOrder($this->safe_string($order, 'id'), $this->safe_string($order, 'symbol'), $params);
+    public function fetch_unified_order(array $order, $params = array()) {
+        return $this->fetchOrder($this->safe_string($order, 'id', ''), $this->safe_string($order, 'symbol'), $params);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
@@ -10462,7 +10615,7 @@ class Exchange extends BaseExchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
-        if (($this->options['createMarketBuyOrderRequiresPrice'] === true) || ($this->has['createMarketBuyOrderWithCost'] !== null && $this->has['createMarketBuyOrderWithCost'] !== false)) {
+        if ($this->safe_bool($this->options, 'createMarketBuyOrderRequiresPrice', false) || ($this->has['createMarketBuyOrderWithCost'] !== null && $this->has['createMarketBuyOrderWithCost'] !== false)) {
             return $this->create_order($symbol, 'market', 'buy', $cost, 1, $params);
         }
         throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() is not supported yet');
@@ -10476,7 +10629,7 @@ class Exchange extends BaseExchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
-        if (($this->options['createMarketSellOrderRequiresPrice'] === true) || ($this->has['createMarketSellOrderWithCost'] !== null && $this->has['createMarketSellOrderWithCost'] !== false)) {
+        if ($this->safe_bool($this->options, 'createMarketSellOrderRequiresPrice', false) || ($this->has['createMarketSellOrderWithCost'] !== null && $this->has['createMarketSellOrderWithCost'] !== false)) {
             return $this->create_order($symbol, 'market', 'sell', $cost, 1, $params);
         }
         throw new NotSupported($this->id . ' createMarketSellOrderWithCost() is not supported yet');
@@ -10617,7 +10770,7 @@ class Exchange extends BaseExchange {
     }
 
     public function cancel_unified_order(array $order, $params = array()) {
-        return $this->cancel_order($this->safe_string($order, 'id'), $this->safe_string($order, 'symbol'), $params);
+        return $this->cancel_order($this->safe_string($order, 'id', ''), $this->safe_string($order, 'symbol'), $params);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {

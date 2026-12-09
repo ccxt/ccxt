@@ -5,11 +5,11 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BequantApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
 
 public class Bequant extends BequantApi
 {
@@ -21,7 +21,7 @@ public class Bequant extends BequantApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "bequant" );

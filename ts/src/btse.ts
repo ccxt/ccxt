@@ -6,7 +6,7 @@ import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, Exchange
 import { sha384 } from '@noble/hashes/sha2.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { NullableDict, Balances, Dict, Endpoint, Fee, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest } from './base/types.js';
+import type { NullableDict, Balances, Dict, Endpoint, Fee, FundingRate, FundingRateHistory, FundingRates, int, Int, Leverage, LeverageTier, LeverageTiers, List, MarginMode, Market, Num, OHLCV, OpenInterests, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, Trade, TradingFees, TradingFeeInterface, Transaction, Currency, LedgerEntry, OpenInterest, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { NullableDict, Balances, Dict, Endpoint, Fee, FundingRate, FundingR
  * @augments Exchange
  */
 export default class btse extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'btse',
             'name': 'BTSE',
@@ -336,7 +336,7 @@ export default class btse extends Exchange {
                     },
                     'delete': {
                         'spot/api/v3.3/order': 1, // done
-                        'futures/api/v2.3/order': 1, // done
+                        'futures/api/v2.3/order': { 'cost': 1 } as Endpoint<List>, // done
                         'spot/api/v3.3/user/wallet/address': 15,
                         'spot/api/v4/trade/orders': { 'cost': 1 } as Endpoint<List>, // done
                         'spot/api/v4/trade/orders/all': { 'cost': 1 } as Endpoint<List>, // done
@@ -770,8 +770,8 @@ export default class btse extends Exchange {
             'contract': isSwap || isFuture,
             'linear': isSpot ? undefined : true,
             'inverse': isSpot ? undefined : false,
-            'taker': fees['taker'],
-            'maker': fees['maker'],
+            'taker': this.safeNumber (fees, 'taker'),
+            'maker': this.safeNumber (fees, 'maker'),
             'contractSize': this.parseNumber (contractSize),
             'expiry': expiry,
             'expiryDatetime': this.iso8601 (expiry),
@@ -960,11 +960,11 @@ export default class btse extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool (market, 'contract', false)) {
             throw new BadRequest (this.id + ' fetchFundingRateHistory() supports contract markets only');
         }
-        let period = undefined;
-        let paramsPeriod = undefined;
+        let period: Str = undefined;
+        let paramsPeriod: NullableDict = undefined;
         [ period, paramsPeriod ] = this.handleOptionStringAndParams (params, 'fetchFundingRateHistory', 'period');
         if (period === undefined) {
             period = '7D';
@@ -1015,7 +1015,7 @@ export default class btse extends Exchange {
         return result;
     }
 
-    override parseFundingRateHistory (contract: any, market: Market = undefined): FundingRateHistory {
+    override parseFundingRateHistory (contract: Dict, market: Market = undefined): FundingRateHistory {
         //
         //     {
         //         "timestamp": 1786003200911,
@@ -1046,7 +1046,7 @@ export default class btse extends Exchange {
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params, 'spot');
-        let response = undefined;
+        let response: List = [];
         if (marketType === 'spot') {
             const walletResponse = await this.privateGetPublicApiWalletV1UserAssets (paramsMarketType);
             //
@@ -1092,10 +1092,10 @@ export default class btse extends Exchange {
             //     ]
             //
         }
-        return this.parseBalance (response);
+        return this.parseBalanceList (response);
     }
 
-    override parseBalance (response: any): Balances {
+    parseBalanceList (response: Dict[]): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -1197,7 +1197,7 @@ export default class btse extends Exchange {
             const entry = this.safeDict (data, i);
             const marketId = this.safeString (entry, 'symbol');
             const market = this.safeMarket (marketId);
-            const symbol = market['symbol'];
+            const symbol: string = this.safeString (market, 'symbol', '');
             if (symbolsNormalized === undefined || this.inArray (symbol, symbolsNormalized)) {
                 const levels: Dict[] = this.safeList (entry, 'riskLimits', []);
                 const tiers: Dict[] = [];
@@ -1238,7 +1238,7 @@ export default class btse extends Exchange {
     override async fetchMarketLeverageTiers (symbol: string, params: Dict = {}): Promise<LeverageTier[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool (market, 'contract', false)) {
             throw new BadRequest (this.id + ' fetchMarketLeverageTiers() supports contract markets only');
         }
         const result = await this.fetchLeverageTiers ([ symbol ], params);
@@ -1328,7 +1328,7 @@ export default class btse extends Exchange {
         const marketResolved: Market = this.safeMarket (marketId, market);
         const last = this.safeString (ticker, 'lastPrice');
         let baseVolume = this.safeString (ticker, 'amount');
-        if ((baseVolume !== undefined) && (marketResolved !== undefined) && (marketResolved['contract'] === true)) {
+        if ((baseVolume !== undefined) && (marketResolved !== undefined) && (this.safeBool (marketResolved, 'contract', false))) {
             // for contract markets the amount field is denominated in contracts, verified live -
             // scaling by contractSize converts it into base currency units
             const contractSizeString = this.numberToString (marketResolved['contractSize']);
@@ -1377,7 +1377,7 @@ export default class btse extends Exchange {
     override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             throw new BadRequest (this.id + ' fetchOpenInterest() symbol does not support market ' + symbol);
         }
         const request: Dict = {
@@ -1443,7 +1443,7 @@ export default class btse extends Exchange {
     override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             throw new BadRequest (this.id + ' fetchFundingRate() symbol does not support spot markets');
         }
         const request: Dict = {
@@ -1480,7 +1480,7 @@ export default class btse extends Exchange {
         return this.parseFundingRates (rows, symbolsNormalized);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         // ticker/24hr contract rows
         //     {
@@ -1625,7 +1625,7 @@ export default class btse extends Exchange {
         let request: Dict = {};
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString (market, 'id');
         }
         if (since !== undefined) {
             request['startTime'] = since;
@@ -1633,7 +1633,7 @@ export default class btse extends Exchange {
         if (limit !== undefined) {
             request['count'] = limit;
         }
-        let paramsUntil = undefined;
+        let paramsUntil: NullableDict = undefined;
         [ request, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, paramsUntil, 'spot');
         let response = undefined;
@@ -1674,8 +1674,8 @@ export default class btse extends Exchange {
         } else {
             // the futures endpoint does not support a count parameter, the limit is applied client-side
             request = this.omit (request, 'count');
-            if (market !== undefined) {
-                request['symbol'] = this.futuresRequestId (market);
+            if (symbol !== undefined) {
+                request['symbol'] = this.futuresRequestId (this.market (symbol));
             }
             //
             //     {
@@ -1885,7 +1885,7 @@ export default class btse extends Exchange {
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             return await this.createSpotOrder (symbol, type, side, amount, price, params);
         } else {
             return await this.createContractOrder (symbol, type, side, amount, price, params);
@@ -1937,7 +1937,7 @@ export default class btse extends Exchange {
         const isLimitOrder = (typeValue === 'LIMIT');
         let postOnly = false;
         // exchange-specific postOnly is the same as the unified one
-        [ postOnly, query ] = this.handlePostOnly (isMarketOrder, postOnly, query); // this will remove PO from params.timeInForce if present
+        [ postOnly, query ] = this.handlePostOnly (isMarketOrder, false, query); // this will remove PO from params.timeInForce if present
         if (postOnly) {
             request['postOnly'] = true;
         }
@@ -2027,16 +2027,21 @@ export default class btse extends Exchange {
                 let triggerPriceToSend: Str = undefined;
                 if (isStopLossOrder) {
                     triggerOrderType = 'STOP_LOSS';
+                    if (isLimitOrder) {
+                        triggerOrderType = 'STOP_LOSS_LIMIT';
+                    }
                     triggerPriceToSend = stopLossPrice;
                 } else {
                     triggerOrderType = 'TAKE_PROFIT';
+                    if (isLimitOrder) {
+                        triggerOrderType = 'TAKE_PROFIT_LIMIT';
+                    }
                     triggerPriceToSend = triggerPrice;
                     if (triggerPriceToSend === undefined) {
                         triggerPriceToSend = takeProfitPrice;
                     }
                 }
                 if (isLimitOrder) {
-                    triggerOrderType = triggerOrderType + '_LIMIT';
                     request['orderPrice'] = this.priceToPrecision (symbol, price);
                 }
                 request['triggerOrderType'] = triggerOrderType;
@@ -2158,7 +2163,7 @@ export default class btse extends Exchange {
         const isLimitOrder = (typeValue === 'LIMIT');
         let postOnly = false;
         // exchange-specific postOnly is the same as the unified one
-        [ postOnly, query ] = this.handlePostOnly (isMarketOrder, postOnly, query); // this will remove PO from params.timeInForce if present
+        [ postOnly, query ] = this.handlePostOnly (isMarketOrder, false, query); // this will remove PO from params.timeInForce if present
         if (postOnly) {
             request['postOnly'] = true;
         }
@@ -2291,13 +2296,7 @@ export default class btse extends Exchange {
             }
             response = await this.privatePostFuturesApiV3TradeOrdersAlgo (this.extend (request, query));
         }
-        // the normal futures endpoint responds with a single order dict, keep a
-        // one element array guard in case a gateway wraps it
-        let order = response;
-        if (Array.isArray (response)) {
-            order = this.safeDict (response, 0, {});
-        }
-        return this.parseOrder (order, market);
+        return this.parseOrder (response, market);
     }
 
     encodeTriggerPriceType (priceType: Str): Str {
@@ -2356,7 +2355,7 @@ export default class btse extends Exchange {
         if (Array.isArray (order)) {
             order = this.safeDict (order, 0, {});
         }
-        return this.parseOrder (order as any, market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
     /**
@@ -2407,7 +2406,7 @@ export default class btse extends Exchange {
             throw new ArgumentsRequired (this.id + ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter');
         }
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             request['symbol'] = market['id'];
             response = await this.privatePutSpotApiV4TradeOrders (this.extend (request, query));
         } else {
@@ -2461,7 +2460,7 @@ export default class btse extends Exchange {
         }
         const paramsOmitted = (clientOrderId !== undefined) ? this.omit (params, 'clientOrderId') : params;
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             request['symbol'] = market['id'];
             response = await this.privateDeleteSpotApiV4TradeOrders (this.extend (request, paramsOmitted));
         } else {
@@ -2511,16 +2510,19 @@ export default class btse extends Exchange {
         let response = undefined;
         if (marketTypeOption === 'spot') {
             // the literal ALL value cancels every open order across all pairs
-            request['symbol'] = (market !== undefined) ? market['id'] : 'ALL';
+            request['symbol'] = 'ALL';
+            if (symbol !== undefined) {
+                request['symbol'] = this.safeString (market, 'id');
+            }
             response = await this.privateDeleteSpotApiV4TradeOrdersAll (this.extend (request, paramsMarketType));
         } else {
-            if (market === undefined) {
+            if (symbol === undefined) {
                 throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument for contract markets');
             }
             // the unified futures api has no cancel all endpoint, the legacy
             // endpoint cancels every order for the symbol when no order id is
             // sent, and it identifies contracts by the short symbol form
-            request['symbol'] = this.futuresRequestId (market);
+            request['symbol'] = this.futuresRequestId (this.market (symbol));
             response = await this.privateDeleteFuturesApiV23Order (this.extend (request, paramsMarketType));
         }
         return this.parseOrders (response, market);
@@ -2578,13 +2580,13 @@ export default class btse extends Exchange {
         const [ marketTypeOption, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params, marketType);
         let response = undefined;
         if (marketTypeOption === 'spot') {
-            if (market !== undefined) {
-                request['symbol'] = market['id'];
+            if (symbol !== undefined) {
+                request['symbol'] = this.safeString (market, 'id');
             }
             response = await this.privateGetSpotApiV4TradeOrders (this.extend (request, paramsMarketType));
         } else {
-            if (market !== undefined) {
-                request['symbol'] = this.futuresRequestId (market);
+            if (symbol !== undefined) {
+                request['symbol'] = this.futuresRequestId (this.market (symbol));
             }
             response = await this.privateGetFuturesApiV3TradeOrders (this.extend (request, paramsMarketType));
         }
@@ -2791,7 +2793,7 @@ export default class btse extends Exchange {
         const responseList = this.arrayConcat ([], rows);
         const result: Dict = {};
         for (let i = 0; i < responseList.length; i++) {
-            const feeInfo = responseList[i];
+            const feeInfo = this.safeDict (responseList, i, {});
             const marketId = this.safeString (feeInfo, 'symbol');
             const market = this.safeMarket (marketId);
             const symbol = market['symbol'];
@@ -2809,7 +2811,7 @@ export default class btse extends Exchange {
         return result;
     }
 
-    async requestWalletHistoryRows (methodName: string, historyTypes: string[], code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    async requestWalletHistoryRows (methodName: string, historyTypes: string[], code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         // the helper always receives a non empty history type list, the list is
         // rebuilt through safeList so the transpilers treat it as an array in
         // every runtime
@@ -2826,7 +2828,7 @@ export default class btse extends Exchange {
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
-            request['asset'] = currency['id'];
+            request['asset'] = this.safeString (currency, 'id');
         } else if (walletType === 'SPOT') {
             // the exchange rejects spot wallet history queries without an asset,
             // verified live, and omitting walletType still defaults to spot
@@ -2875,19 +2877,20 @@ export default class btse extends Exchange {
         // filter and returned the whole mixed ledger
         const allowed: Dict = {};
         for (let i = 0; i < typesList.length; i++) {
-            const historyType = typesList[i];
+            const historyType = this.safeString (typesList, i, '');
             allowed[historyType] = true;
-            allowed[this.capitalize (historyType.toLowerCase ())] = true;
+            const capitalizedType: string = this.capitalize (historyType.toLowerCase ());
+            allowed[capitalizedType] = true;
         }
         const rows: Dict[] = [];
         for (let i = 0; i < rawRows.length; i++) {
-            const entry = rawRows[i];
+            const entry = this.safeDict (rawRows, i, {});
             const type = this.safeString (entry, 'type', '');
             if (type in allowed) {
                 rows.push (entry);
             }
         }
-        return [ rows, currency ] as any;
+        return this.parseTransactions (rows, currency, since, limit);
     }
 
     /**
@@ -2904,8 +2907,7 @@ export default class btse extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
     override async fetchDepositsWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
-        const [ rows, currency ] = await this.requestWalletHistoryRows ('fetchDepositsWithdrawals', [ 'DEPOSIT', 'WITHDRAW' ], code, since, limit, params);
-        return this.parseTransactions (rows, currency, since, limit);
+        return await this.requestWalletHistoryRows ('fetchDepositsWithdrawals', [ 'DEPOSIT', 'WITHDRAW' ], code, since, limit, params);
     }
 
     /**
@@ -2922,8 +2924,7 @@ export default class btse extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
     override async fetchDeposits (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
-        const [ rows, currency ] = await this.requestWalletHistoryRows ('fetchDeposits', [ 'DEPOSIT' ], code, since, limit, params);
-        return this.parseTransactions (rows, currency, since, limit);
+        return await this.requestWalletHistoryRows ('fetchDeposits', [ 'DEPOSIT' ], code, since, limit, params);
     }
 
     /**
@@ -2940,8 +2941,7 @@ export default class btse extends Exchange {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
      */
     override async fetchWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
-        const [ rows, currency ] = await this.requestWalletHistoryRows ('fetchWithdrawals', [ 'WITHDRAW' ], code, since, limit, params);
-        return this.parseTransactions (rows, currency, since, limit);
+        return await this.requestWalletHistoryRows ('fetchWithdrawals', [ 'WITHDRAW' ], code, since, limit, params);
     }
 
     override parseTransaction (transaction: Dict, currency: Currency = undefined): Transaction {
@@ -3043,7 +3043,7 @@ export default class btse extends Exchange {
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
-            request['asset'] = currency['id'];
+            request['asset'] = this.safeString (currency, 'id');
         } else if (walletType === 'SPOT') {
             // the exchange rejects spot wallet history queries without an asset,
             // verified live, and omitting walletType still defaults to spot
@@ -3193,7 +3193,7 @@ export default class btse extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             response = await this.privateGetSpotApiV4TradeFees (this.extend (request, params));
         } else {
             // the futures fees stay on the legacy endpoint, the unified futures
@@ -3407,7 +3407,7 @@ export default class btse extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         // NB!!! This method also sets margin mode to cross on btse
         // btse do not have specific endpoint for marginMode
         // both marginMode and positionMode are set and get with the same endpoints
@@ -3500,14 +3500,14 @@ export default class btse extends Exchange {
         if ((marginModeValue !== 'cross') && (marginModeValue !== 'isolated')) {
             throw new BadRequest (this.id + ' setMarginMode() marginMode argument should be either cross or isolated');
         }
-        const hedged = this.safeBool (params, 'hedged');
+        const hedged = this.safeBool (params, 'hedged', false);
         if (marginModeValue === 'cross') {
             if (!('hedged' in params)) {
                 throw new ArgumentsRequired (this.id + ' setMarginMode() requires a hedged parameter for cross margin mode');
-            } else if (hedged === true) {
+            } else if (hedged) {
                 positionMode = 'HEDGE';
             }
-        } else if (('hedged' in params) && (hedged !== true)) {
+        } else if (('hedged' in params) && !hedged) {
             throw new BadRequest (this.id + ' setMarginMode() hedged parameter cannot be false for isolated margin mode');
         } else {
             positionMode = 'ISOLATED';
@@ -3557,7 +3557,7 @@ export default class btse extends Exchange {
         const paramsOmitted = (typeUpper === 'LIMIT') ? this.omit (paramsOrderType, 'price') : paramsOrderType;
         const response = await this.privateDeleteFuturesApiV3TradePositions (this.extend (request, paramsOmitted));
         const order = this.safeDict (response, 0, response);
-        return this.parseOrder (order, market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
     /**
@@ -3657,7 +3657,7 @@ export default class btse extends Exchange {
         return response;
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -3720,14 +3720,14 @@ export default class btse extends Exchange {
             const row = this.safeDict (rows, i);
             const status = this.safeString (row, 'status');
             if (status !== undefined) {
-                let message = this.safeString (row, 'message');
-                const embedded = this.parseJson (message);
+                let rowMessage = this.safeString (row, 'message');
+                const embedded = this.parseJson (rowMessage);
                 if (embedded !== undefined) {
-                    message = this.safeString (embedded, 'default_msg', message);
+                    rowMessage = this.safeString (embedded, 'default_msg', rowMessage);
                 }
                 const feedback = this.id + ' ' + body;
                 this.throwExactlyMatchedException (this.exceptions['exact'], status, feedback);
-                this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
+                this.throwBroadlyMatchedException (this.exceptions['broad'], rowMessage, feedback);
             }
         }
         return undefined;
@@ -3741,9 +3741,8 @@ export default class btse extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
-        const baseUrl = apiUrl;
-        let url = baseUrl + '/' + this.implodeParams (path, params);
-        const query = this.omit (params, this.extractParams (path));
+        let url = apiUrl + '/' + this.implodeParams (path, params);
+        const query: Dict = this.omit (params, this.extractParams (path));
         // the futures v3 trading api reads DELETE params from a signed json
         // body like its POST and PUT counterparts, while the spot v4 and the
         // legacy apis keep DELETE params in the query string, verified live
@@ -3779,22 +3778,21 @@ export default class btse extends Exchange {
             const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha384);
             requestHeaders = {
                 'request-api': this.apiKey,
-                'request-nonce': nonce.toString (),
+                'request-nonce': this.numberToString (nonce),
                 'request-sign': signature,
                 'Content-Type': 'application/json',
                 'BROKER-ID': 'ccxt',
             };
         }
-        const bodyResolved = requestBody;
-        const headersResolved = requestHeaders;
-        return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    futuresRequestId (market: any) {
+    futuresRequestId (market: Market): Str {
         // the futures v3 trading api identifies contracts by the short trade-currency
         // form, for example RAVE-PERP instead of the RAVE-PERP-USDT market id, read
         // from the raw market info so that cached markets resolve it as well
-        return this.safeString (market['info'], 'tradeCurrency', market['id']);
+        const marketInfo = this.safeDict (market, 'info', {});
+        return this.safeString (marketInfo, 'tradeCurrency', this.safeString (market, 'id'));
     }
 
     cleanPath (path: string): string {
@@ -3804,7 +3802,7 @@ export default class btse extends Exchange {
         return result;
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds () - this.safeInteger (this.options, 'timeDifference', 0);
     }
 }

@@ -1,0 +1,97 @@
+# OpenTelemetry Collector for the docs server -> PostHog. Runbook: README.md.
+#
+#   cd /opt/ccxt-monitoring/infra/monitoring && docker compose up -d --build
+#
+# Secrets live only on the box, in a root-only env file (same convention as /root/ccxt-docs.env and
+# /root/ccxt-playground.env); start from otelcol.env.example.
+
+name: ccxt-otelcol
+
+services:
+  otelcol:
+    build:
+      context: .
+      args:
+        OTELCOL_VERSION: ${OTELCOL_VERSION:-0.150.1}
+    image: ccxt-otelcol:${OTELCOL_VERSION:-0.150.1}
+    container_name: ccxt-otelcol
+    command: ["--config=/etc/otelcol/config.yaml"]
+    depends_on: [docker-socket-proxy]
+    env_file:
+      - path: ${OTELCOL_ENV_FILE:-/root/ccxt-otelcol.env}
+        required: true
+    restart: unless-stopped
+    # Host network: hostmetrics sees the host's interfaces, and loopback-only services
+    # (router-postgres 127.0.0.1:5433, nginx stub_status, the router's /metrics) are reachable.
+    network_mode: host
+    # Root, but with every capability dropped except reading files it does not own
+    # (nginx logs are www-data/adm 0640, user journals belong to their users).
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 512m
+    cpus: 0.5
+    volumes:
+      - ./otelcol/config.yaml:/etc/otelcol/config.yaml:ro
+      - /:/hostfs:ro,rslave
+      - /var/log/nginx:/var/log/nginx:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - otelcol-storage:/var/lib/otelcol
+      # The socket proxy's unix socket (below). Only this container mounts the volume.
+      - docker-proxy-sock:/run/dockerproxy:ro
+    healthcheck:
+      # health_check extension on 127.0.0.1:13133; bash's /dev/tcp avoids shipping curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/13133 && printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'Server available' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      autoheal: "true"
+    # NOT json-file: file_log/docker reads /var/lib/docker/containers/*/*-json.log, and the collector
+    # must not ingest its own output.
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # docker_stats reads containers (list, inspect, stats) and events. Mounting /var/run/docker.sock
+  # into the collector would give it the whole Docker API: :ro on a socket limits nothing, and
+  # with root that is root on the host. This HAProxy filter holds the socket instead and answers
+  # 403 to everything else: POST stays 0, so even the allowed sections are GET/HEAD only, and
+  # images, volumes, networks, exec, build, swarm and the rest stay closed.
+  # It listens on a unix socket in a named volume, not on a TCP port. CONTAINERS=1 opens every GET
+  # under /containers (inspect with Config.Env, logs, archive, export), and a TCP port, even on
+  # loopback, would hand that to every process on the host. The socket file is root:root 0660
+  # inside a volume that only the collector mounts.
+  docker-socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
+    container_name: ccxt-otelcol-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+      # on by default in the image, and docker_stats needs them: EVENTS, PING, VERSION
+      BIND_CONFIG: /run/dockerproxy/docker.sock mode 660
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - docker-proxy-sock:/run/dockerproxy
+    read_only: true
+    tmpfs: [/run, /tmp]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "2"
+
+volumes:
+  otelcol-storage: {}
+  docker-proxy-sock: {}

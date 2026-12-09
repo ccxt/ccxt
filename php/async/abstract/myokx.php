@@ -358,6 +358,12 @@ abstract class myokx extends \ccxt\async\okx {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function public_get_public_corporate_actions($params = array()) {
+        return $this->request('public/corporate-actions', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function public_get_rubik_stat_trading_data_support_coin($params = array()) {
         return $this->request('rubik/stat/trading-data/support-coin', array('public'), 'GET', $params, array("cost" => 4));
     }
@@ -876,6 +882,12 @@ abstract class myokx extends \ccxt\async\okx {
      */
     public function private_get_asset_deposit_withdraw_status($params = array()) {
         return $this->request('asset/deposit-withdraw-status', array('private'), 'GET', $params, array("cost" => 20));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function private_get_asset_travel_rule_get_locked($params = array()) {
+        return $this->request('asset/travel-rule/get-locked', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
@@ -1768,6 +1780,12 @@ abstract class myokx extends \ccxt\async\okx {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function private_get_affiliate_invitee_relation($params = array()) {
+        return $this->request('affiliate/invitee/relation', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function private_get_affiliate_link_list($params = array()) {
         return $this->request('affiliate/link/list', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
     }
@@ -2034,6 +2052,12 @@ abstract class myokx extends \ccxt\async\okx {
      */
     public function private_post_asset_cancel_withdrawal($params = array()) {
         return $this->request('asset/cancel-withdrawal', array('private'), 'POST', $params, array("cost" => 1.6666666666666667));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function private_post_asset_travel_rule_unlock($params = array()) {
+        return $this->request('asset/travel-rule/unlock', array('private'), 'POST', $params, array("cost" => 3.3333333333333335));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
@@ -3178,6 +3202,12 @@ abstract class myokx extends \ccxt\async\okx {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function publicGetPublicCorporateActions($params = array()) {
+        return $this->request('public/corporate-actions', array('public'), 'GET', $params, array("cost" => 1));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function publicGetRubikStatTradingDataSupportCoin($params = array()) {
         return $this->request('rubik/stat/trading-data/support-coin', array('public'), 'GET', $params, array("cost" => 4));
     }
@@ -3696,6 +3726,12 @@ abstract class myokx extends \ccxt\async\okx {
      */
     public function privateGetAssetDepositWithdrawStatus($params = array()) {
         return $this->request('asset/deposit-withdraw-status', array('private'), 'GET', $params, array("cost" => 20));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privateGetAssetTravelRuleGetLocked($params = array()) {
+        return $this->request('asset/travel-rule/get-locked', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
@@ -4588,6 +4624,12 @@ abstract class myokx extends \ccxt\async\okx {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function privateGetAffiliateInviteeRelation($params = array()) {
+        return $this->request('affiliate/invitee/relation', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function privateGetAffiliateLinkList($params = array()) {
         return $this->request('affiliate/link/list', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
     }
@@ -4854,6 +4896,12 @@ abstract class myokx extends \ccxt\async\okx {
      */
     public function privatePostAssetCancelWithdrawal($params = array()) {
         return $this->request('asset/cancel-withdrawal', array('private'), 'POST', $params, array("cost" => 1.6666666666666667));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privatePostAssetTravelRuleUnlock($params = array()) {
+        return $this->request('asset/travel-rule/unlock', array('private'), 'POST', $params, array("cost" => 3.3333333333333335));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>

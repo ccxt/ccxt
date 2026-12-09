@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class Precision extends TypedMap {
     public Double amount;
     public Double price;
@@ -15,11 +13,10 @@ public final class Precision extends TypedMap {
     @SuppressWarnings("unchecked")
     public Precision(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.cost = TypeHelper.safeFloat(data, "cost");
-        this.base = TypeHelper.safeFloat(data, "base");
-        this.quote = TypeHelper.safeFloat(data, "quote");
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.cost = TypeHelper.safeFloat(this.raw, "cost");
+        this.base = TypeHelper.safeFloat(this.raw, "base");
+        this.quote = TypeHelper.safeFloat(this.raw, "quote");
     }
 }

@@ -652,7 +652,7 @@ export default class blockchaincom extends Exchange {
             'orderQty': this.amountToPrecision(symbol, amount),
             'clOrdId': clientOrderId,
         };
-        const triggerPrice = this.safeValueN(paramsOmitted, ['triggerPrice', 'stopPx', 'stopPrice']);
+        const triggerPrice = this.safeStringN(paramsOmitted, ['triggerPrice', 'stopPx', 'stopPrice']);
         const paramsOmitted2 = this.omit(paramsOmitted, ['triggerPrice', 'stopPx', 'stopPrice']);
         if (uppercaseOrderType === 'STOP' || uppercaseOrderType === 'STOPLIMIT') {
             if (triggerPrice === undefined) {
@@ -858,11 +858,11 @@ export default class blockchaincom extends Exchange {
         const timestamp = this.safeInteger(trade, 'timestamp');
         const datetime = this.iso8601(timestamp);
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         let fee = undefined;
         const feeCostString = this.safeString(trade, 'fee');
         if (feeCostString !== undefined) {
-            const feeCurrency = marketResolved['quote'];
+            const feeCurrency = this.safeString(marketResolved, 'quote', '');
             fee = { 'cost': feeCostString, 'currency': feeCurrency };
         }
         return this.safeTrade({
@@ -986,13 +986,15 @@ export default class blockchaincom extends Exchange {
         const currencyId = this.safeString(transaction, 'currency');
         const code = this.safeCurrencyCode(currencyId, currency);
         const state = this.safeString(transaction, 'state');
-        if ('depositId' in transaction) {
+        const depositId = this.safeString(transaction, 'depositId');
+        const withdrawalId = this.safeString(transaction, 'withdrawalId');
+        if (depositId !== undefined) {
             type = 'deposit';
-            id = this.safeString(transaction, 'depositId');
+            id = depositId;
         }
-        else if ('withdrawalId' in transaction) {
+        else if (withdrawalId !== undefined) {
             type = 'withdrawal';
-            id = this.safeString(transaction, 'withdrawalId');
+            id = withdrawalId;
         }
         const feeCost = (type === 'withdrawal') ? this.safeNumber(transaction, 'fee') : undefined;
         let fee = undefined;
@@ -1259,14 +1261,17 @@ export default class blockchaincom extends Exchange {
         let url = apiUrl + requestPath;
         const query = this.omit(params, this.extractParams(path));
         const isPrivate = (apiName === 'private');
+        const isPrivatePost = isPrivate && (method !== 'GET');
         const privateHeaders = {
             'X-API-Token': this.secret,
         };
+        if (isPrivatePost) {
+            privateHeaders['Content-Type'] = 'application/json';
+        }
         let requestHeaders = undefined;
         if (isPrivate) {
             requestHeaders = privateHeaders;
         }
-        const isPrivatePost = isPrivate && (method !== 'GET');
         let requestBody = undefined;
         if (isPrivatePost) {
             requestBody = this.json(query);
@@ -1282,9 +1287,6 @@ export default class blockchaincom extends Exchange {
                 if (Object.keys(query).length > 0) {
                     url += '?' + this.urlencode(query);
                 }
-            }
-            else {
-                privateHeaders['Content-Type'] = 'application/json';
             }
         }
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
@@ -1302,11 +1304,10 @@ export default class blockchaincom extends Exchange {
         }
         const errorCode = this.safeString(response, 'status');
         const errorMessage = this.safeString(response, 'error');
-        if (code !== undefined) {
-            const feedback = this.id + ' ' + this.json(response);
-            this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
-            this.throwBroadlyMatchedException(this.exceptions['broad'], errorMessage, feedback);
-        }
+        // code is an int: it is never undefined, the guard was dead
+        const feedback = this.id + ' ' + this.json(response);
+        this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
+        this.throwBroadlyMatchedException(this.exceptions['broad'], errorMessage, feedback);
         return undefined;
     }
 }

@@ -16,7 +16,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class p2b extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'p2b',
             'name' => 'p2b',
@@ -250,7 +250,7 @@ class p2b extends Exchange {
                     'fetchMyTrades' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
+                        'daysBack' => 90, // 3 months
                         'untilDays' => 1,
                         'symbolRequired' => true,
                     ),
@@ -266,8 +266,8 @@ class p2b extends Exchange {
                     'fetchClosedOrders' => array(
                         'marginMode' => false,
                         'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'daysBackCanceled' => 1 / 12, // todo
+                        'daysBack' => 90, // 3 months
+                        'daysBackCanceled' => null, // the orders history endpoint returns only filled or partially filled orders
                         'untilDays' => 1,
                         'trigger' => false,
                         'trailing' => false,
@@ -395,7 +395,7 @@ class p2b extends Exchange {
         if (($base === null) || ($quote === null)) {
             return null;
         }
-        $limits = $this->safe_dict($market, 'limits');
+        $limits = $this->safe_dict($market, 'limits', array());
         $maxAmount = $this->safe_string($limits, 'max_amount');
         $maxPrice = $this->safe_string($limits, 'max_price');
         return array(
@@ -542,7 +542,7 @@ class p2b extends Exchange {
         return $this->parse_ticker($result, $market);
     }
 
-    public function parse_ticker(mixed $ticker, ?array $market = null) {
+    public function parse_ticker(?array $ticker, ?array $market = null): array {
         //
         // parseTickers
         //
@@ -575,10 +575,7 @@ class p2b extends Exchange {
         //    }
         //
         $timestamp = $this->safe_integer_product($ticker, 'at', 1000);
-        $tickerInner = $ticker;
-        if (is_array($ticker) && array_key_exists('ticker' ?? '', $ticker)) {
-            $tickerInner = $this->safe_dict($ticker, 'ticker');
-        }
+        $tickerInner = $this->safe_dict($ticker, 'ticker', $ticker);
         $last = $this->safe_string($tickerInner, 'last');
         return $this->safe_ticker(array(
             'symbol' => $this->safe_string($market, 'symbol'),
@@ -814,7 +811,7 @@ class p2b extends Exchange {
             'interval' => $timeframe,
         );
         if ($limit !== null) {
-            $request['limit'] = $limit;
+            $request['limit'] = min($limit, 500);
         }
         $response = Async\await($this->publicGetMarketKline($this->extend($request, $params)));
         //
@@ -904,7 +901,7 @@ class p2b extends Exchange {
         return $this->parse_balance($result);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //    {
         //        "USDT": {
@@ -923,7 +920,7 @@ class p2b extends Exchange {
         $keys = is_array($response) ? array_keys($response) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $currencyId = $keys[$i];
-            $balance = $this->safe_dict($response, $currencyId);
+            $balance = $this->safe_dict($response, $currencyId, array());
             $code = $this->safe_currency_code($currencyId);
             $used = $this->safe_string($balance, 'freeze');
             $available = $this->safe_string($balance, 'available');
@@ -991,7 +988,7 @@ class p2b extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1044,7 +1041,7 @@ class p2b extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1196,24 +1193,24 @@ class p2b extends Exchange {
         }
         $untilParam = $this->safe_integer($params, 'until');
         $paramsOmitted = $this->omit($params, 'until');
-        $until = null;
+        $until = 0;
         $sinceResolved = 0;
         if ($untilParam !== null) {
-            $until = $untilParam;
+            $until = $this->parse_to_int($untilParam);
             if ($since !== null) {
                 if (($untilParam - $since) > 86400000) {
                     throw new BadRequest($this->id . ' fetchMyTrades () the time between since and params["until"] cannot be greater than 24 hours');
                 }
-                $sinceResolved = $since;
+                $sinceResolved = $this->parse_to_int($since);
             } else {
                 $sinceResolved = $untilParam - 86400000;
             }
         } elseif ($since !== null) {
-            $until = $since + 86400000;
-            $sinceResolved = $since;
+            $until = $this->parse_to_int($since + 86400000);
+            $sinceResolved = $this->parse_to_int($since);
         } else {
             $now = $this->milliseconds();
-            $until = $now;
+            $until = $this->parse_to_int($now);
             $sinceResolved = $now - 86400000;
         }
         $market = $this->market($symbol);
@@ -1288,24 +1285,24 @@ class p2b extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $until = null;
+        $until = 0;
         $sinceResolved = 0;
         if ($untilParam !== null) {
-            $until = $untilParam;
+            $until = $this->parse_to_int($untilParam);
             if ($since !== null) {
                 if (($untilParam - $since) > 86400000) {
                     throw new BadRequest($this->id . ' fetchClosedOrders () the time between since and params["until"] cannot be greater than 24 hours');
                 }
-                $sinceResolved = $since;
+                $sinceResolved = $this->parse_to_int($since);
             } else {
                 $sinceResolved = $untilParam - 86400000;
             }
         } elseif ($since !== null) {
-            $until = $since + 86400000;
-            $sinceResolved = $since;
+            $until = $this->parse_to_int($since + 86400000);
+            $sinceResolved = $this->parse_to_int($since);
         } else {
             $now = $this->milliseconds();
-            $until = $now;
+            $until = $this->parse_to_int($now);
             $sinceResolved = $now - 86400000;
         }
         $sinceSec = $this->parse_to_int($sinceResolved / 1000);
@@ -1443,10 +1440,12 @@ class p2b extends Exchange {
             }
         }
         if ($apiName === 'private') {
-            $paramsOmitted['request'] = '/api/v2/' . $path;
             // p2b rejects a repeated nonce within 10 seconds (error 1016) — a dedup window, not a server-time check, so the counter drifting ahead of the clock under bursts is harmless
             // the nonce deliberately stays on the second-resolution base nonce: the venue documents second-scale (int32-range) nonce values and millisecond nonces are unverified against the live API
-            $paramsOmitted['nonce'] = (string) $this->incrementing_nonce();
+            $paramsOmitted = $this->extend($paramsOmitted, array(
+                'request' => '/api/v2/' . $path,
+                'nonce' => (string) $this->incrementing_nonce(),
+            ));
             $payload = base64_encode($this->json($paramsOmitted));  // Body json encoded in base64
             $headersSigned = array(
                 'Content-Type' => 'application/json',
@@ -1460,7 +1459,7 @@ class p2b extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

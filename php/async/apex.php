@@ -9,6 +9,7 @@ use Exception; // a common import
 use ccxt\async\abstract\apex as Exchange;
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\BadResponse;
 use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
@@ -17,7 +18,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\TICK_SIZE;
 
 class apex extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'apex',
             'name' => 'Apex',
@@ -76,9 +77,9 @@ class apex extends Exchange {
                 'fetchDepositWithdrawFee' => false,
                 'fetchDepositWithdrawFees' => false,
                 'fetchFundingHistory' => true,
-                'fetchFundingRate' => false,
+                'fetchFundingRate' => true,
                 'fetchFundingRateHistory' => true,
-                'fetchFundingRates' => false,
+                'fetchFundingRates' => true,
                 'fetchGreeks' => false,
                 'fetchIndexOHLCV' => false,
                 'fetchIsolatedBorrowRate' => false,
@@ -337,7 +338,7 @@ class apex extends Exchange {
         return $this->safe_integer($data, 'time');
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         // {
         //     "totalEquityValue": "100.000000",
@@ -536,9 +537,9 @@ class apex extends Exchange {
         $code = $this->safe_currency_code($currencyId);
         $name = $this->safe_string($currency, 'displayName');
         $networks = array();
-        $chains = $this->options['_temp_currencies_chains'];
+        $chains = $this->safe_list($this->options, '_temp_currencies_chains', array());
         for ($j = 0; $j < count($chains); $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $tokens = $this->safe_list($chain, 'tokens', array());
             for ($f = 0; $f < count($tokens); $f++) {
                 $token = $this->safe_dict($tokens, $f);
@@ -936,7 +937,10 @@ class apex extends Exchange {
         $request = array(
             'symbol' => $this->safe_string($market, 'id2'),
         );
-        $request['limit'] = ($limit === null) ? 100 : $limit; // max 100, default 100
+        $request['limit'] = 100; // max 100, default 100
+        if ($limit !== null) {
+            $request['limit'] = $limit;
+        }
         $response = Async\await($this->publicGetV3Depth($this->extend($request, $params)));
         //
         // {
@@ -1121,6 +1125,114 @@ class apex extends Exchange {
         ), $marketResolved);
     }
 
+    public function fetch_funding_rate(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_funding_rate(...))($symbol, $params);
+    }
+
+    private function do_fetch_funding_rate(string $symbol, $params = array()) {
+        /**
+         * fetches the current funding rate for a $market
+         *
+         * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch the funding rate for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'symbol' => $this->safe_string($market, 'id2'),
+        );
+        $response = Async\await($this->publicGetV3Ticker($this->extend($request, $params)));
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "symbol": "BTCUSDT",
+        //                 "oraclePrice": "97359.83490000976",
+        //                 "price": "97358.69511000479",
+        //                 "price24hPcnt": "0.025227663459253",
+        //                 "priceChange": "2386.4656100048",
+        //                 "markPrice": "97348.43100000975",
+        //                 "indexPrice": "97354.92100000469",
+        //                 "fundingRate": "0",
+        //                 "predictedFundingRate": "0",
+        //                 "nextFundingTime": "10:00:00",
+        //                 "turnover24h": "5126062036.262683868",
+        //                 "volume24h": "52429.97800000007",
+        //                 "openInterest": "44708.50649999985",
+        //                 "askPrice": "97346.8",
+        //                 "askSize": "0.05",
+        //                 "askVol": "4871.995",
+        //                 "bidPrice": "97329.9",
+        //                 "bidSize": "0.0397",
+        //                 "bidVol": "3861.227",
+        //                 "lastPrice": "97341.22950000488",
+        //                 "highPrice24h": "97492.40501000491",
+        //                 "lowPrice24h": "93419.04950000459",
+        //                 "change15m": "0.000035268322022",
+        //                 "change1h": "0.001633604768945",
+        //                 "change24h": "0.025227663459253",
+        //                 "volume5m": "163.43330000000053",
+        //                 "volume1h": "5662.860900000013"
+        //             }
+        //         ]
+        //     }
+        //
+        $tickers = $this->safe_list($response, 'data', array());
+        $rawTicker = $this->safe_dict($tickers, 0, array());
+        $numTickers = count($tickers);
+        if ($numTickers === 0) {
+            throw new BadResponse($this->id . ' fetchFundingRate() returned no data for ' . $symbol);
+        }
+        $responseMarketId = $this->safe_string($rawTicker, 'symbol', '');
+        if ($responseMarketId !== $this->safe_string($market, 'id2')) {
+            throw new BadResponse($this->id . ' fetchFundingRate() returned a ticker for ' . $responseMarketId . ' while ' . $symbol . ' was requested');
+        }
+        return $this->parse_funding_rate($rawTicker, $market);
+    }
+
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
+        //
+        //     {
+        //         "symbol": "BTCUSDT",
+        //         "oraclePrice": "97359.83490000976",
+        //         "price": "97358.69511000479",
+        //         "markPrice": "97348.43100000975",
+        //         "indexPrice": "97354.92100000469",
+        //         "fundingRate": "0",
+        //         "predictedFundingRate": "0",
+        //         "nextFundingTime": "10:00:00",
+        //         ...
+        //     }
+        //
+        $marketId = $this->safe_string($contract, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market);
+        return array(
+            'info' => $contract,
+            'symbol' => $this->safe_symbol($marketId, $marketResolved),
+            'markPrice' => $this->safe_number($contract, 'markPrice'),
+            'indexPrice' => $this->safe_number($contract, 'indexPrice'),
+            'interestRate' => null,
+            'estimatedSettlePrice' => null,
+            'timestamp' => null,
+            'datetime' => null,
+            'fundingRate' => $this->safe_number($contract, 'fundingRate'),
+            'fundingTimestamp' => null,
+            'fundingDatetime' => null,
+            'nextFundingRate' => null, // predictedFundingRate stays in info; the docs give no next-period definition
+            'nextFundingTimestamp' => null,
+            'nextFundingDatetime' => null,
+            'previousFundingRate' => null,
+            'previousFundingTimestamp' => null,
+            'previousFundingDatetime' => null,
+            'interval' => '1h',
+        );
+    }
+
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_funding_rate_history(...))($symbol, $since, $limit, $params);
     }
@@ -1196,6 +1308,29 @@ class apex extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
     }
 
+    public function fetch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_funding_rates(...))($symbols, $params);
+    }
+
+    private function do_fetch_funding_rates(?array $symbols = null, $params = array()) {
+        /**
+         * fetches the current funding rates for multiple markets
+         *
+         * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-$data-v3
+         *
+         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the funding rates for, all markets are returned when not assigned
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a dictionary of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~, indexed by market symbol
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $unifiedSymbols = $this->market_symbols($symbols);
+        $response = Async\await($this->publicGetV3DataAllTickerInfo($params));
+        $data = $this->safe_list($response, 'data', array());
+        return $this->parse_funding_rates($data, $unifiedSymbols);
+    }
+
     public function parse_order(array $order, ?array $market = null): array {
         //
         // {
@@ -1256,7 +1391,7 @@ class apex extends Exchange {
         $clientOrderId = $this->safe_string($order, 'clientId');
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string($order, 'price');
         $amount = $this->safe_string($order, 'size');
         $orderType = $this->safe_string($order, 'type');
@@ -1337,19 +1472,19 @@ class apex extends Exchange {
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
         $marketResolved = $market;
         if ($market === null && $marketId !== null) {
-            $marketsById = $this->markets_by_id;
             if (($this->markets !== null) && (is_array($this->markets) && array_key_exists($marketId ?? '', $this->markets))) {
                 $marketResolved = $this->markets[$marketId];
-            } elseif (($marketsById !== null) && (is_array($marketsById) && array_key_exists($marketId ?? '', $marketsById))) {
-                $marketResolved = $marketsById[$marketId];
+            } elseif (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
+                $marketResolved = $this->safe_dict($this->markets_by_id[$marketId], 0);
             } else {
                 $newMarketId = $this->add_hyphen_before_usdt($marketId);
-                if (($marketsById !== null) && (is_array($marketsById) && array_key_exists($newMarketId ?? '', $marketsById))) {
-                    $markets = $marketsById[$newMarketId];
+                if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($newMarketId ?? '', $this->markets_by_id))) {
+                    $markets = $this->markets_by_id[$newMarketId];
                     $numMarkets = count($markets);
-                    if ($numMarkets > 0) {
-                        if ($markets[0]['id2'] === $marketId) {
-                            $marketResolved = $markets[0];
+                    for ($i = 0; $i < $numMarkets; $i++) {
+                        $secondId = $this->safe_string($markets[$i], 'id2');
+                        if (($i === 0) && ($marketId === $secondId)) {
+                            $marketResolved = $markets[$i];
                         }
                     }
                 }
@@ -1359,14 +1494,11 @@ class apex extends Exchange {
     }
 
     public function generate_random_client_id_omni(?string $_accountId): string {
-        $hasAccountId = ($_accountId !== null) && ($_accountId !== '');
-        $accountId = null;
-        if ($hasAccountId) {
-            $accountId = $_accountId;
-        } else {
-            $accountId = (string) $this->rand_number(12);
+        $suffix = '-' . (string) $this->milliseconds() . '-' . (string) $this->rand_number(6);
+        if (($_accountId !== null) && ($_accountId !== '')) {
+            return 'apexomni-' . $_accountId . $suffix;
         }
-        return 'apexomni-' . $accountId . '-' . (string) $this->milliseconds() . '-' . (string) $this->rand_number(6);
+        return 'apexomni-' . (string) $this->rand_number(12) . $suffix;
     }
 
     public function add_hyphen_before_usdt(string $symbol): string {
@@ -1440,7 +1572,8 @@ class apex extends Exchange {
         $fees = $this->safe_dict($this->fees, 'swap', array());
         $taker = $this->safe_string($fees, 'taker', '0.0005');
         $maker = $this->safe_string($fees, 'maker', '0.0002');
-        $limitFee = $this->decimal_to_precision(Precise::string_add(Precise::string_mul(Precise::string_mul($orderPrice, $orderSize), $taker), $this->number_to_string($market['precision']['price'])), TRUNCATE, $market['precision']['price'], $this->precisionMode, $this->paddingMode);
+        $pricePrecision = $this->safe_number($market['precision'], 'price');
+        $limitFee = $this->decimal_to_precision(Precise::string_add(Precise::string_mul(Precise::string_mul($orderPrice, $orderSize), $taker), $this->number_to_string($pricePrecision)), TRUNCATE, $pricePrecision, $this->precisionMode, $this->paddingMode);
         $timeNow = $this->milliseconds();
         $triggerPrice = $this->safe_string($params, 'triggerPrice');
         $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
@@ -1457,7 +1590,7 @@ class apex extends Exchange {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for market orders');
         }
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
-        $postOnly = $this->is_post_only($isMarket, null, $params);
+        $postOnly = $this->is_post_only($isMarket, false, $params);
         if ($timeInForce === null) {
             $timeInForce = 'GOOD_TIL_CANCEL';
         }
@@ -1532,9 +1665,7 @@ class apex extends Exchange {
         $configResponse = Async\await($this->publicGetV3Symbols($params));
         $configData = $this->safe_dict($configResponse, 'data', array());
         $contractConfig = $this->safe_dict($configData, 'contractConfig', array());
-        $contractAssets = $this->safe_list($contractConfig, 'assets', array());
         $spotConfig = $this->safe_dict($configData, 'spotConfig', array());
-        $spotAssets = $this->safe_list($spotConfig, 'assets', array());
         $globalConfig = $this->safe_dict($spotConfig, 'global', array());
         $receiverAddress = $this->safe_string($globalConfig, 'contractAssetPoolEthAddress', '');
         $receiverZkAccountId = $this->safe_string($globalConfig, 'contractAssetPoolZkAccountId', '');
@@ -1547,23 +1678,24 @@ class apex extends Exchange {
         $subAccountId = $this->safe_string($spotAccount, 'defaultSubAccountId', '0');
         $subAccounts = $this->safe_list($spotAccount, 'subAccounts', array());
         $nonce = '0';
-        if (strlen($subAccounts) > 0) {
+        $subAccountsLength = count($subAccounts);
+        if ($subAccountsLength > 0) {
             $nonce = $this->safe_string($subAccounts[0], 'nonce', '0');
         }
         $finalNonce = $nonce; // java req
         $ethAddress = $this->safe_string($accountData, 'ethereumAddress', '');
         $accountId = $this->safe_string($accountData, 'id', '');
         $currency = array();
-        $assets = array();
         $isContract = strtolower($fromAccount) === 'contract';
+        $assets = $this->safe_list($spotConfig, 'assets', array());
         if ($isContract) {
-            $assets = $contractAssets;
-        } else {
-            $assets = $spotAssets;
+            $assets = $this->safe_list($contractConfig, 'assets', array());
         }
-        for ($i = 0; $i < count($assets); $i++) {
-            if ($this->safe_string($assets[$i], 'token', '') === $code) {
-                $currency = $assets[$i];
+        $numAssets = count($assets);
+        for ($i = 0; $i < $numAssets; $i++) {
+            $asset = $this->safe_dict($assets, $i, array());
+            if ($this->safe_string($asset, 'token', '') === $code) {
+                $currency = $asset;
             }
         }
         $tokenId = $this->safe_string($currency, 'tokenId', '');
@@ -1626,10 +1758,9 @@ class apex extends Exchange {
                 'timestampSeconds' => $timestampSeconds,
             );
             $signature = Async\await($this->get_zk_transfer_signature_obj($this->remove0x_prefix($this->get_seeds()), $orderToSign));
-            $amountStr = (string) $amount;
             $ts = $timestampSeconds; // java req
             $request = array(
-                'amount' => $amountStr,
+                'amount' => $this->number_to_string($amount),
                 'timestamp' => $ts,
                 'clientTransferId' => $finalClientOrderId,
                 'signature' => $signature,
@@ -1831,7 +1962,10 @@ class apex extends Exchange {
         if ($endTimeExclusive !== null) {
             $request['endTimeExclusive'] = $endTimeExclusive;
         }
-        $paramsOmitted = ($endTimeExclusive !== null) ? $this->omit($params, array( 'endTime', 'endTimeExclusive', 'until' )) : $params;
+        $paramsOmitted = $this->omit($params, array());
+        if ($endTimeExclusive !== null) {
+            $paramsOmitted = $this->omit($params, array( 'endTime', 'endTimeExclusive', 'until' ));
+        }
         $response = Async\await($this->privateGetV3HistoryOrders($this->extend($request, $paramsOmitted)));
         $data = $this->safe_dict($response, 'data', array());
         $orders = $this->safe_list($data, 'orders', array());
@@ -1911,7 +2045,10 @@ class apex extends Exchange {
         if ($endTimeExclusive !== null) {
             $request['endTimeExclusive'] = $endTimeExclusive;
         }
-        $paramsOmitted = ($endTimeExclusive !== null) ? $this->omit($params, array( 'endTime', 'endTimeExclusive', 'until' )) : $params;
+        $paramsOmitted = $this->omit($params, array());
+        if ($endTimeExclusive !== null) {
+            $paramsOmitted = $this->omit($params, array( 'endTime', 'endTimeExclusive', 'until' ));
+        }
         $response = Async\await($this->privateGetV3Fills($this->extend($request, $paramsOmitted)));
         $data = $this->safe_dict($response, 'data', array());
         $orders = $this->safe_list($data, 'orders', array());
@@ -1956,7 +2093,10 @@ class apex extends Exchange {
         if ($endTimeExclusive !== null) {
             $request['endTimeExclusive'] = $endTimeExclusive;
         }
-        $paramsOmitted = ($endTimeExclusive !== null) ? $this->omit($params, array( 'endTime', 'endTimeExclusive', 'until' )) : $params;
+        $paramsOmitted = $this->omit($params, array());
+        if ($endTimeExclusive !== null) {
+            $paramsOmitted = $this->omit($params, array( 'endTime', 'endTimeExclusive', 'until' ));
+        }
         $response = Async\await($this->privateGetV3Funding($this->extend($request, $paramsOmitted)));
         $data = $this->safe_dict($response, 'data', array());
         $fundingValues = $this->safe_list($data, 'fundingValues', array());
@@ -2068,7 +2208,7 @@ class apex extends Exchange {
         // }
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $side = $this->safe_string_lower($position, 'side');
         $quantity = $this->safe_string($position, 'size');
         $timestamp = $this->safe_integer($position, 'updatedTime');
@@ -2143,7 +2283,7 @@ class apex extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $signBody, 'headers' => $headersValue );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         //
         // {"code":3,"msg":"Order price must be greater than 0. Order price is 0.","key":"ORDER_PRICE_MUST_GREETER_ZERO","detail":{"price":"0"}}
         // {"code":400,"msg":"strconv.ParseInt: parsing \"dsfdfsd\": invalid syntax","timeCost":5320995}

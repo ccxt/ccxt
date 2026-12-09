@@ -14,7 +14,7 @@ from ccxt.base.errors import NotSupported
 
 class polymarket(ccxt.async_support.polymarket):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(polymarket, self).describe(), {
             'has': {
                 'ws': True,
@@ -68,12 +68,12 @@ class polymarket(ccxt.async_support.polymarket):
             },
         })
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         return requestId
 
-    def send_subscription(self, action: str, channels: list[str], messageHashes: list[str], subMessageHashes: list[str], context: dict = {}, params: dict = {}, checkHashes: Strings = None):
+    def send_subscription(self, action: str, channels: list[str], messageHashes: list[str], subMessageHashes: list[str], context: dict = {}, params: dict = {}, checkHashes: list[str] = []) -> dict:
         """
  @ignore
         sends a subscribe or unsubscribe request and records the request id so the ack can be matched back
@@ -85,16 +85,16 @@ class polymarket(ccxt.async_support.polymarket):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: the raw request frame to send
         """
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.client(url)
         # the base watch only sends the request when one of the hashes is not
         # subscribed yet, so a pending entry is registered under the same
         # condition - otherwise no ack would ever arrive to consume it, the
         # private channels register a shared hash next to narrowed ones
-        hashesToCheck = messageHashes if (checkHashes is None) else checkHashes
         willSend = False
-        for i in range(0, len(hashesToCheck)):
-            if not (hashesToCheck[i] in client.subscriptions):
+        for i in range(0, len(checkHashes)):
+            hashToCheck = self.safe_string(checkHashes, i, '')
+            if not (hashToCheck in client.subscriptions):
                 willSend = True
         if not willSend:
             emptyRequest = {}
@@ -114,7 +114,7 @@ class polymarket(ccxt.async_support.polymarket):
         client.subscriptions['req:' + str(id)] = pending
         return self.extend(request, params)
 
-    async def watch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -127,15 +127,14 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         messageHash = 'orderbook:' + symbolResolved
-        channel = 'book::' + market['id']
-        request = self.send_subscription('sub', [channel], [messageHash], [messageHash], {}, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('sub', ['book::' + self.safe_string(market, 'id', '')], [messageHash], [messageHash], {}, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         orderbook = await self.watch(url, messageHash, request, messageHash)
         return orderbook.limit()
 
-    async def un_watch_order_book(self, symbol: str, params={}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -147,16 +146,16 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         subMessageHash = 'orderbook:' + symbolResolved
         messageHash = 'unsubscribe:' + subMessageHash
-        channel = 'book::' + market['id']
+        channel = 'book::' + self.safe_string(market, 'id', '')
         context = {
             'topic': 'orderbook',
             'symbol': symbolResolved,
         }
-        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         return await self.watch(url, messageHash, request, messageHash)
 
     def handle_order_book(self, client: Client, message: dict):
@@ -178,7 +177,7 @@ class polymarket(ccxt.async_support.polymarket):
         parts = ch.split('::')
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         data = self.safe_dict(message, 'data', {})
         timestamp = self.safe_integer(message, 'ts')
         snapshot = self.parse_order_book(data, symbol, timestamp, 'b', 'a')
@@ -191,7 +190,7 @@ class polymarket(ccxt.async_support.polymarket):
         messageHash = 'orderbook:' + symbol
         client.resolve(orderbook, messageHash)
 
-    async def watch_ticker(self, symbol: str, params={}) -> Ticker:
+    async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, which carries the last, mark and index prices, the mid price, the open interest and the funding rate stay available on the raw frame under the info field
 
@@ -203,14 +202,13 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         messageHash = 'ticker:' + symbolResolved
-        channel = 'tickers::' + market['id']
-        request = self.send_subscription('sub', [channel], [messageHash], [messageHash], {}, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('sub', ['tickers::' + self.safe_string(market, 'id', '')], [messageHash], [messageHash], {}, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         return await self.watch(url, messageHash, request, messageHash)
 
-    async def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches the price ticker
 
@@ -222,19 +220,19 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         subMessageHash = 'ticker:' + symbolResolved
         messageHash = 'unsubscribe:' + subMessageHash
-        channel = 'tickers::' + market['id']
+        channel = 'tickers::' + self.safe_string(market, 'id', '')
         context = {
             'topic': 'ticker',
             'symbol': symbolResolved,
         }
-        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         return await self.watch(url, messageHash, request, messageHash)
 
-    async def watch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         watches price tickers for multiple markets, the venue fans the all-instruments channel out into one frame per instrument
 
@@ -246,7 +244,7 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         messageHashes = []
         channels = []
         if symbolsNormalized is None:
@@ -255,13 +253,15 @@ class polymarket(ccxt.async_support.polymarket):
         else:
             for i in range(0, len(symbolsNormalized)):
                 market = self.market(symbolsNormalized[i])
-                messageHashes.append('ticker:' + market['symbol'])
-                channels.append('tickers::' + market['id'])
-        request = self.send_subscription('sub', channels, messageHashes, messageHashes, {}, params)
+                messageHashes.append('ticker:' + self.safe_string(market, 'symbol', ''))
+                channels.append('tickers::' + self.safe_string(market, 'id', ''))
+        request = self.send_subscription('sub', channels, messageHashes, messageHashes, {}, params, messageHashes)
         newTicker = await self.watch_multiple(url, messageHashes, request, messageHashes)
         if self.newUpdates:
             result = {}
-            result[newTicker['symbol']] = newTicker
+            newTickerSymbol = self.safe_string(newTicker, 'symbol')
+            if newTickerSymbol is not None:
+                result[newTickerSymbol] = newTicker
             return result
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
@@ -287,7 +287,7 @@ class polymarket(ccxt.async_support.polymarket):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 'iid')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         timestamp = self.safe_integer(message, 'ts')
         ticker = self.safe_ticker({
             'symbol': symbol,
@@ -303,7 +303,7 @@ class polymarket(ccxt.async_support.polymarket):
         client.resolve(ticker, 'ticker:' + symbol)
         client.resolve(ticker, 'tickers')
 
-    async def watch_bids_asks(self, symbols: Strings = None, params={}) -> Tickers:
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         watches best bids and asks for multiple markets
 
@@ -315,18 +315,20 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, False)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         messageHashes = []
         channels = []
         for i in range(0, len(symbolsNormalized)):
             market = self.market(symbolsNormalized[i])
-            messageHashes.append('bidask:' + market['symbol'])
-            channels.append('bbo::' + market['id'])
-        request = self.send_subscription('sub', channels, messageHashes, messageHashes, {}, params)
+            messageHashes.append('bidask:' + self.safe_string(market, 'symbol', ''))
+            channels.append('bbo::' + self.safe_string(market, 'id', ''))
+        request = self.send_subscription('sub', channels, messageHashes, messageHashes, {}, params, messageHashes)
         ticker = await self.watch_multiple(url, messageHashes, request, messageHashes)
         if self.newUpdates:
             result = {}
-            result[ticker['symbol']] = ticker
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                result[tickerSymbol] = ticker
             return result
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
 
@@ -349,7 +351,7 @@ class polymarket(ccxt.async_support.polymarket):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 'iid')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         timestamp = self.safe_integer(message, 'ts')
         ticker = self.safe_ticker({
             'symbol': symbol,
@@ -364,7 +366,7 @@ class polymarket(ccxt.async_support.polymarket):
         self.bidsasks[symbol] = ticker
         client.resolve(ticker, 'bidask:' + symbol)
 
-    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -378,18 +380,17 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         messageHash = 'trade:' + symbolResolved
-        channel = 'trades::' + market['id']
-        request = self.send_subscription('sub', [channel], [messageHash], [messageHash], {}, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('sub', ['trades::' + self.safe_string(market, 'id', '')], [messageHash], [messageHash], {}, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         trades = await self.watch(url, messageHash, request, messageHash)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolResolved, limitResolved)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches the trades stream
 
@@ -401,16 +402,16 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         subMessageHash = 'trade:' + symbolResolved
         messageHash = 'unsubscribe:' + subMessageHash
-        channel = 'trades::' + market['id']
+        channel = 'trades::' + self.safe_string(market, 'id', '')
         context = {
             'topic': 'trades',
             'symbol': symbolResolved,
         }
-        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         return await self.watch(url, messageHash, request, messageHash)
 
     def handle_trades(self, client: Client, message: dict):
@@ -434,25 +435,25 @@ class polymarket(ccxt.async_support.polymarket):
         # the asyncapi spec describes the data field as an array of trade objects while typing it
         # as a single object, so both shapes are handled here
         #
-        data = self.safe_value(message, 'data')
+        dataList = self.safe_list(message, 'data')
         rows = []
-        if isinstance(data, list):
-            rows = data
+        if dataList is not None:
+            rows = dataList
         else:
-            rows.append(data)
+            rows.append(self.safe_value(message, 'data'))
         rowsLength = len(rows)
         if rowsLength == 0:
             return
         first = self.safe_dict(rows, 0, {})
         marketId = self.safe_string(first, 'iid')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
             self.trades[symbol] = stored
         trades = self.trades[symbol]
-        for i in range(0, len(rows)):
+        for i in range(0, rowsLength):
             row = self.safe_dict(rows, i, {})
             trade = self.parse_ws_trade(row, market)
             trades.append(trade)
@@ -495,7 +496,7 @@ class polymarket(ccxt.async_support.polymarket):
             'fee': None,
         }, marketResolved)
 
-    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params={}) -> list[list]:
+    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         watches historical candlestick data containing the open, high, low, close price, and the volume of a market
 
@@ -510,22 +511,22 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         wsTimeframes = self.safe_dict(self.options, 'wsTimeframes', {})
         interval = self.safe_string(wsTimeframes, timeframe)
         if interval is None:
             raise NotSupported(self.id + ' watchOHLCV() does not support the ' + timeframe + ' timeframe over the websocket')
         messageHash = 'candles:' + timeframe + ':' + symbolResolved
-        channel = 'klines::' + market['id'] + '::' + interval
-        request = self.send_subscription('sub', [channel], [messageHash], [messageHash], {}, params)
-        url = self.urls['api']['ws']
+        channel = 'klines::' + self.safe_string(market, 'id', '') + '::' + interval
+        request = self.send_subscription('sub', [channel], [messageHash], [messageHash], {}, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         ohlcv = await self.watch(url, messageHash, request, messageHash)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = ohlcv.getLimit(symbolResolved, limitResolved)
         return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params={}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         unWatches the candlestick stream
 
@@ -538,19 +539,19 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbolResolved = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol', '')
         wsTimeframes = self.safe_dict(self.options, 'wsTimeframes', {})
         interval = self.safe_string(wsTimeframes, timeframe, timeframe)
         subMessageHash = 'candles:' + timeframe + ':' + symbolResolved
         messageHash = 'unsubscribe:' + subMessageHash
-        channel = 'klines::' + market['id'] + '::' + interval
+        channel = 'klines::' + self.safe_string(market, 'id', '') + '::' + interval
         context = {
             'topic': 'ohlcv',
             'symbol': symbolResolved,
             'timeframe': timeframe,
         }
-        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params)
-        url = self.urls['api']['ws']
+        request = self.send_subscription('unsub', [channel], [messageHash], [subMessageHash], context, params, [messageHash])
+        url = self.safe_string(self.urls['api'], 'ws')
         return await self.watch(url, messageHash, request, messageHash)
 
     def handle_ohlcv(self, client: Client, message: dict):
@@ -572,7 +573,7 @@ class polymarket(ccxt.async_support.polymarket):
         marketId = self.safe_string(parts, 1)
         interval = self.safe_string(parts, 2)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         timeframe = self.find_timeframe(interval)
         if timeframe is None:
             return
@@ -601,7 +602,7 @@ class polymarket(ccxt.async_support.polymarket):
         :returns dict: resolves once the connection is authenticated
         """
         credentials = await self.loadProxyCredentials()
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture(messageHash)
@@ -628,7 +629,7 @@ class polymarket(ccxt.async_support.polymarket):
             self.watch(url, messageHash, self.extend(request, params), messageHash)
         return await future
 
-    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> list[Order]:
+    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         watches information on the orders made by the user
 
@@ -644,13 +645,14 @@ class polymarket(ccxt.async_support.polymarket):
         await self.authenticate()
         messageHash = 'orders'
         symbolResolved = symbol
-        if symbolResolved is not None:
-            market = self.market(symbolResolved)
-            symbolResolved = market['symbol']
-            messageHash = 'orders:' + symbolResolved
+        if symbol is not None:
+            market = self.market(symbol)
+            resolvedSymbol = self.safe_string(market, 'symbol', '')
+            symbolResolved = resolvedSymbol
+            messageHash = 'orders:' + resolvedSymbol
         subscribeHashes = ['orders']
         request = self.send_subscription('sub', ['orders'], [messageHash], subscribeHashes, {}, params, subscribeHashes)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         orders = await self.watch(url, messageHash, request, 'orders')
         limitResolved = limit
         if self.newUpdates:
@@ -680,11 +682,9 @@ class polymarket(ccxt.async_support.polymarket):
         #         }
         #     }
         #
-        data = self.safe_value(message, 'data')
+        data = self.safe_dict(message, 'data')
         rows = []
-        if isinstance(data, list):
-            rows = data
-        else:
+        if data is not None:
             rows.append(data)
         rowsLength = len(rows)
         if rowsLength == 0:
@@ -694,7 +694,7 @@ class polymarket(ccxt.async_support.polymarket):
             self.orders = ArrayCacheBySymbolById(limit)
         stored = self.orders
         symbols = {}
-        for i in range(0, len(rows)):
+        for i in range(0, rowsLength):
             row = self.safe_dict(rows, i, {})
             parsed = self.parse_order(row)
             stored.append(parsed)
@@ -704,10 +704,10 @@ class polymarket(ccxt.async_support.polymarket):
         client.resolve(stored, 'orders')
         symbolKeys = list(symbols.keys())
         for i in range(0, len(symbolKeys)):
-            symbol = symbolKeys[i]
+            symbol = self.safe_string(symbolKeys, i, '')
             client.resolve(stored, 'orders:' + symbol)
 
-    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> list[Trade]:
+    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on the trades made by the user
 
@@ -723,13 +723,14 @@ class polymarket(ccxt.async_support.polymarket):
         await self.authenticate()
         messageHash = 'myTrades'
         symbolResolved = symbol
-        if symbolResolved is not None:
-            market = self.market(symbolResolved)
-            symbolResolved = market['symbol']
-            messageHash = 'myTrades:' + symbolResolved
+        if symbol is not None:
+            market = self.market(symbol)
+            resolvedSymbol = self.safe_string(market, 'symbol', '')
+            symbolResolved = resolvedSymbol
+            messageHash = 'myTrades:' + resolvedSymbol
         subscribeHashes = ['fills']
         request = self.send_subscription('sub', ['fills'], [messageHash], subscribeHashes, {}, params, subscribeHashes)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         trades = await self.watch(url, messageHash, request, 'fills')
         limitResolved = limit
         if self.newUpdates:
@@ -763,12 +764,12 @@ class polymarket(ccxt.async_support.polymarket):
         #         ]
         #     }
         #
-        data = self.safe_value(message, 'data')
+        dataList = self.safe_list(message, 'data')
         rows = []
-        if isinstance(data, list):
-            rows = data
+        if dataList is not None:
+            rows = dataList
         else:
-            rows.append(data)
+            rows.append(self.safe_value(message, 'data'))
         rowsLength = len(rows)
         if rowsLength == 0:
             return
@@ -777,7 +778,7 @@ class polymarket(ccxt.async_support.polymarket):
             self.myTrades = ArrayCacheBySymbolById(limit)
         stored = self.myTrades
         symbols = {}
-        for i in range(0, len(rows)):
+        for i in range(0, rowsLength):
             row = self.safe_dict(rows, i, {})
             parsed = self.parse_trade(row)
             stored.append(parsed)
@@ -787,10 +788,10 @@ class polymarket(ccxt.async_support.polymarket):
         client.resolve(stored, 'myTrades')
         symbolKeys = list(symbols.keys())
         for i in range(0, len(symbolKeys)):
-            symbol = symbolKeys[i]
+            symbol = self.safe_string(symbolKeys, i, '')
             client.resolve(stored, 'myTrades:' + symbol)
 
-    async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params={}) -> list[Position]:
+    async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
         watches information on the open positions of the account, the venue pushes a full portfolio snapshot roughly every five seconds
 
@@ -805,13 +806,12 @@ class polymarket(ccxt.async_support.polymarket):
         await self.load_markets()
         await self.authenticate()
         symbolsNormalized = self.market_symbols(symbols)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.client(url)
         self.set_positions_cache(client, symbolsNormalized)
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
         awaitPositionsSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
-        cache = self.positions
-        if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (cache is None):
+        if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (self.positions is None):
             # the portfolio channel pushes one snapshot at subscribe time and
             # then only on changes, so the first call hydrates over rest
             snapshot = await client.future('fetchPositionsSnapshot')
@@ -847,7 +847,7 @@ class polymarket(ccxt.async_support.polymarket):
             future.resolve(cache)
         client.resolve(cache, 'positions')
 
-    async def watch_balance(self, params={}) -> Balances:
+    async def watch_balance(self, params: dict = {}) -> Balances:
         """
         watches the account margin summary, the venue pushes a full portfolio snapshot roughly every five seconds
 
@@ -858,13 +858,12 @@ class polymarket(ccxt.async_support.polymarket):
         """
         await self.load_markets()
         await self.authenticate()
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.client(url)
         self.set_balance_cache(client)
         fetchBalanceSnapshot = self.handle_option('watchBalance', 'fetchBalanceSnapshot', True)
         awaitBalanceSnapshot = self.handle_option('watchBalance', 'awaitBalanceSnapshot', True)
-        balanceLoaded = ('info' in self.balance)
-        if (fetchBalanceSnapshot is True) and (awaitBalanceSnapshot is True) and (not balanceLoaded):
+        if (fetchBalanceSnapshot is True) and (awaitBalanceSnapshot is True) and not ('info' in self.balance):
             # the portfolio channel pushes one snapshot at subscribe time and
             # then only on changes, so the first call hydrates over rest
             snapshot = await client.future('fetchBalanceSnapshot')
@@ -874,8 +873,7 @@ class polymarket(ccxt.async_support.polymarket):
         return await self.watch(url, 'balance', request, 'portfolio')
 
     def set_balance_cache(self, client: Client):
-        balanceLoaded = ('info' in self.balance)
-        if balanceLoaded:
+        if 'info' in self.balance:
             return
         fetchBalanceSnapshot = self.handle_option('watchBalance', 'fetchBalanceSnapshot', True)
         if fetchBalanceSnapshot is True:
@@ -960,7 +958,7 @@ class polymarket(ccxt.async_support.polymarket):
         self.balance = self.safe_balance(result)
         client.resolve(self.balance, 'balance')
 
-    def handle_ack(self, client: Client, message: object):
+    def handle_ack(self, client: Client, message: dict):
         #
         # subscribe or unsubscribe acknowledgement
         #
@@ -972,8 +970,8 @@ class polymarket(ccxt.async_support.polymarket):
         #     { "id": 99, "ts": 1788546831854, "data": { "status": "ok", "ts": 1788546831854, "sq": 35879934302 } }
         #
         id = self.safe_string(message, 'id')
-        data = self.safe_value(message, 'data')
-        if not isinstance(data, list):
+        if not isinstance(message['data'], list):
+            data = self.safe_dict(message, 'data', {})
             # post replies carry a data object - the auth op is matched back
             # through its pending entry, anything else counts like a pong
             if id is not None:
@@ -1009,20 +1007,22 @@ class polymarket(ccxt.async_support.polymarket):
         subMessageHashes = self.safe_list(pending, 'subMessageHashes', [])
         action = self.safe_string(pending, 'method')
         errorMessage = None
-        for i in range(0, len(data)):
-            entry = self.safe_dict(data, i, {})
+        rows = self.safe_list(message, 'data', [])
+        rowsLength = len(rows)
+        for i in range(0, rowsLength):
+            entry = self.safe_dict(rows, i, {})
             status = self.safe_string(entry, 'status')
             if status == 'err':
                 errorMessage = self.safe_string(entry, 'error')
         if errorMessage is not None:
             error = ExchangeError(self.id + ' ' + errorMessage)
             for i in range(0, len(messageHashes)):
-                client.reject(error, messageHashes[i])
+                messageHash = messageHashes[i]
+                client.reject(error, messageHash)
                 # clearing the awaited hash lets a later call resend, and a
                 # failed subscribe must also clear the shared hash the base
                 # watch registered - a failed unsubscribe keeps the live
                 # subscription untouched instead
-                messageHash = messageHashes[i]
                 if messageHash in client.subscriptions:
                     del client.subscriptions[messageHash]
                 if action == 'sub':
@@ -1049,9 +1049,10 @@ class polymarket(ccxt.async_support.polymarket):
                         if timeframe in self.ohlcvs[symbol]:
                             del self.ohlcvs[symbol][timeframe]
             for i in range(0, len(messageHashes)):
-                self.clean_unsubscription(client, subMessageHashes[i], messageHashes[i])
+                unsubHash = self.safe_string(messageHashes, i)
+                self.clean_unsubscription(client, self.safe_string(subMessageHashes, i), unsubHash)
 
-    def handle_message(self, client: Client, message: object):
+    def handle_message(self, client: Client, message: dict):
         ch = self.safe_string(message, 'ch')
         if ch is None:
             self.handle_ack(client, message)

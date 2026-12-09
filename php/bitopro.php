@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bitopro as Exchange;
 
 class bitopro extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitopro',
             'name' => 'BitoPro',
@@ -690,8 +690,8 @@ class bitopro extends Exchange {
         $type = $this->safe_string_lower($trade, 'type');
         $side = $this->safe_string_lower($trade, 'action');
         if ($side === null) {
-            $isBuyer = $this->safe_bool($trade, 'isBuyer');
-            if ($isBuyer === true) {
+            $isBuyer = $this->safe_bool($trade, 'isBuyer', false);
+            if ($isBuyer) {
                 $side = 'buy';
             } else {
                 $side = 'sell';
@@ -902,15 +902,18 @@ class bitopro extends Exchange {
         );
         // we need to have a limit argument because "to" and "from" are required
         // supports slightly more than 75k candles atm, but limit here to avoid errors
-        $limitResolved = $this->parse_to_int(($limit === null) ? 500 : min($limit, 75000));
+        $limitResolved = 500;
+        if ($limit !== null) {
+            $limitResolved = $this->parse_to_int(min($limit, 75000));
+        }
         $timeframeInSeconds = $this->parse_timeframe($timeframe);
+        $timeframeInMilliseconds = $timeframeInSeconds * 1000;
         $alignedSince = null;
         if ($since === null) {
             $toSeconds = $this->seconds();
             $request['to'] = $toSeconds;
             $request['from'] = $toSeconds - ($limitResolved * $timeframeInSeconds);
         } else {
-            $timeframeInMilliseconds = $timeframeInSeconds * 1000;
             $alignedSince = $this->parse_to_int((int) floor($since / $timeframeInMilliseconds)) * $timeframeInMilliseconds;
             $fromSeconds = (int) floor($since / 1000);
             $request['from'] = $fromSeconds;
@@ -933,7 +936,7 @@ class bitopro extends Exchange {
         //     }
         //
         $sparse = $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitResolved);
-        return $this->insert_missing_candles($sparse, $timeframeInSeconds * 1000, $alignedSince, $limitResolved);
+        return $this->insert_missing_candles($sparse, $timeframeInMilliseconds, $alignedSince, $limitResolved);
     }
 
     public function insert_missing_candles(array $candles, float $distanceInMs, ?int $since, float $limit): array {
@@ -944,39 +947,39 @@ class bitopro extends Exchange {
             return $candles;
         }
         $result = array();
-        $copyFrom = $candles[0];
-        $timestamp = null;
+        $firstCandle = $this->safe_list($candles, 0, array());
+        $copyFrom = $firstCandle;
+        $timestamp = 0;
         if ($since === null) {
-            $timestamp = $copyFrom[0];
+            $firstTimestamp = $this->safe_integer($firstCandle, 0);
+            if ($firstTimestamp === null) {
+                return $candles;
+            }
+            $timestamp = $this->parse_to_int($firstTimestamp);
         } else {
-            $timestamp = $since;
+            $timestamp = $this->parse_to_int($since);
         }
         $i = 0;
         $candleLength = count($candles);
         $resultLength = 0;
         while (($resultLength < $limit) && ($i < $candleLength)) {
-            $candle = $candles[$i];
-            if ($candle[0] === $timestamp) {
-                $result[] = $candle;
-                $i = $this->sum($i, 1);
+            $candleTimestamp = $this->safe_integer($this->safe_list($candles, $i, array()), 0);
+            if ($candleTimestamp === $timestamp) {
+                $result[] = $this->safe_list($candles, $i, array());
+                $i = $i + 1;
             } else {
-                $copy = $this->array_concat(array(), $copyFrom);
-                $copy[0] = $timestamp;
                 // set open, high, low to close
-                $copy[1] = $copy[4];
-                $copy[2] = $copy[4];
-                $copy[3] = $copy[4];
-                $copy[5] = $this->parse_number('0');
-                $result[] = $copy;
+                $closeValue = $this->safe_value($copyFrom, 4);
+                $result[] = array( $timestamp, $closeValue, $closeValue, $closeValue, $closeValue, $this->parse_number('0') );
             }
-            $timestamp = $this->sum($timestamp, $distanceInMs);
+            $timestamp = $this->parse_to_int($this->sum($timestamp, $distanceInMs));
             $resultLength = count($result);
-            $copyFrom = $result[$resultLength - 1];
+            $copyFrom = $this->safe_list($result, $resultLength - 1);
         }
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         //
         //     [{
         //         "currency":"twd",
@@ -989,8 +992,9 @@ class bitopro extends Exchange {
         $result = array(
             'info' => $response,
         );
-        for ($i = 0; $i < count($response); $i++) {
-            $balance = $this->safe_dict($response, $i);
+        $rows = $this->to_array($response);
+        for ($i = 0; $i < count($rows); $i++) {
+            $balance = $this->safe_dict($rows, $i);
             $currencyId = $this->safe_string($balance, 'currency');
             $code = $this->safe_currency_code($currencyId);
             $amount = $this->safe_string($balance, 'amount');
@@ -1033,7 +1037,7 @@ class bitopro extends Exchange {
         //         ]
         //     }
         //
-        return $this->parse_balance($balances);
+        return $this->parse_balance_list($balances);
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -1046,7 +1050,10 @@ class bitopro extends Exchange {
             '4' => 'canceled',
             '6' => 'canceled',
         );
-        return ($status === null) ? null : $this->safe_string($statuses, $status);
+        if ($status === null) {
+            return null;
+        }
+        return $this->safe_string($statuses, $status);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1187,7 +1194,7 @@ class bitopro extends Exchange {
             }
         }
         $paramsOmitted = ($orderType === 'STOP_LIMIT') ? $this->omit($params, array( 'triggerPrice', 'stopPrice' )) : $params;
-        $postOnly = $this->is_post_only($orderType === 'MARKET', null, $paramsOmitted);
+        $postOnly = $this->is_post_only($orderType === 'MARKET', false, $paramsOmitted);
         if ($postOnly) {
             $request['timeInForce'] = 'POST_ONLY';
         }
@@ -1240,12 +1247,12 @@ class bitopro extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function parse_cancel_orders(mixed $data): array {
+    public function parse_cancel_orders(array $data): array {
         $dataKeys = is_array($data) ? array_keys($data) : array();
         $orders = array();
         for ($i = 0; $i < count($dataKeys); $i++) {
             $marketId = $dataKeys[$i];
-            $orderIds = $data[$marketId];
+            $orderIds = $this->safe_list($data, $marketId, array());
             for ($j = 0; $j < count($orderIds); $j++) {
                 $orders[] = $this->safe_order(array(
                     'info' => $orderIds[$j],
@@ -1275,7 +1282,7 @@ class bitopro extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $id = $market['uppercaseId'];
+        $id = $this->safe_string($market, 'uppercaseId');
         $request = array();
         if ($id !== null) {
             $request[$id] = $ids;
@@ -1291,7 +1298,7 @@ class bitopro extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_cancel_orders($data);
     }
 
@@ -1910,6 +1917,9 @@ class bitopro extends Exchange {
         $apiName = $api[0];
         $url = '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
+        // keep `Object.keys (x).length` in one expression: the PHP transpiler rewrites that exact shape into
+        // count(x), while a hoisted key list is printed as an array and `.length` then becomes strlen(array)
+        $queryLength = count($query);
         $requestHeaders = array();
         $isSignedBody = ($apiName === 'private') && (($method === 'POST') || ($method === 'PUT'));
         $signedBody = $this->json($params);
@@ -1927,7 +1937,7 @@ class bitopro extends Exchange {
                 $requestHeaders['X-BITOPRO-PAYLOAD'] = $payload;
                 $requestHeaders['X-BITOPRO-SIGNATURE'] = $signature;
             } elseif ($method === 'GET' || $method === 'DELETE') {
-                if (count($query) > 0) {
+                if ($queryLength > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
                 $nonce = $this->milliseconds();
@@ -1942,7 +1952,7 @@ class bitopro extends Exchange {
                 $requestHeaders['X-BITOPRO-SIGNATURE'] = $signature;
             }
         } elseif ($apiName === 'public' && $method === 'GET') {
-            if (count($query) > 0) {
+            if ($queryLength > 0) {
                 $url .= '?' . $this->urlencode($query);
             }
         }
@@ -1954,7 +1964,7 @@ class bitopro extends Exchange {
         return array( 'url' => $fullUrl, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to the default error handler
         }

@@ -757,6 +757,18 @@ func WithFetchRawEventsBySearchParams(params map[string]any) FetchRawEventsBySea
 	}
 }
 
+type FetchRedeemableConditionsOptionsStruct struct {
+	Outcomes *[]string
+}
+
+type FetchRedeemableConditionsOptions func(opts *FetchRedeemableConditionsOptionsStruct)
+
+func WithFetchRedeemableConditionsOutcomes(outcomes []string) FetchRedeemableConditionsOptions {
+	return func(opts *FetchRedeemableConditionsOptionsStruct) {
+		opts.Outcomes = &outcomes
+	}
+}
+
 type FetchRawTopicsByQueriesOptionsStruct struct {
 	Params *map[string]any
 }
