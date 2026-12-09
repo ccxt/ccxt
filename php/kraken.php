@@ -2515,11 +2515,13 @@ class kraken extends Exchange {
             $batch[] = $tradeId;
             $batchLength = count($batch);
             if ($batchLength >= $batchSize) {
-                $batches[] = implode(',', $batch);
+                $fullBatch = implode(',', $batch);
+                $batches[] = $fullBatch;
                 $batch = array();
             }
         }
-        $batches[] = implode(',', $batch);
+        $lastBatch = implode(',', $batch);
+        $batches[] = $lastBatch;
         $result = array();
         for ($j = 0; $j < count($batches); $j++) {
             $request = array(
