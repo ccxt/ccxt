@@ -5801,7 +5801,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [0,2,3], 'transfer' ],
     [ [0], 'selectNetworkKeyFromNetworks' ],
     [ [1], 'featuresMapper' ],
-    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
+    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency futureSymbolByLegacySymbol padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
     [ [1], 'addKeyInArrayItems' ],
     [ [0], 'fetchPartialBalance' ],
     [ [0,1,2], 'calculateFeeWithRate' ],
@@ -11844,7 +11844,9 @@ ${constStatements.join('\n')}
                 // never nil: a nil key panics first, and the SafeString default is that key
                 'GetSupportedMapping': [ 'return *this.SafeString(mapping, key, key)' ],
                 // never nil: both SafeString defaults are the string account parameter
-                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ] };
+                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ],
+                // never nil: a `var result string` local ('' when no legacy future market matches)
+                'FutureSymbolByLegacySymbol': [ 'return result' ] };
             this.writeGeneratedOnce (BASE_METHODS_FILE, goRetypeStringReturns (this.declareBaseFileStdlibImports (goBaseNativePasses (file), baseFile.stdlibImports), 'BaseExchange', baseStringReturns));
         }
     }
@@ -12593,7 +12595,9 @@ ${caseStatements.join('\n')}
             [ 'BaseExchange', 'ParseOrderBookL3', (expr: string) => expr.indexOf ('map[string]any{') === 0, false ],
             // every return path is already a concrete map[string]any or nil
             [ 'BaseExchange', 'Market',
-              (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || (expr.indexOf ('this.DerivedExchange.CreateExpiredOptionMarket(') === 0),
+              (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || (expr.indexOf ('this.DerivedExchange.CreateExpiredOptionMarket(') === 0)
+                  // the legacy-future fallback re-enters Market with a symbol proven to be a key of this.Markets
+                  || /^this\.DerivedExchange\.Market\(&?futureSymbol\)$/.test (expr),
               false ],
             // TS returns a dictionary on every path (currency panics, the safe forms build a structure)
             [ 'BaseExchange', 'Currency', (expr: string) => (expr === 'currencies[*code]') || (expr === 'currenciesById[*code]'), false ],

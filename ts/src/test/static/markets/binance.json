@@ -5048,10 +5048,10 @@
     "feeSide": "get",
     "stock": false
   },
-  "ETH/USD:ETH-261225": {
+  "ETH/USD:ETH-Q261225": {
     "id": "ETHUSD_261225",
     "lowercaseId": "ethusd_261225",
-    "symbol": "ETH/USD:ETH-261225",
+    "symbol": "ETH/USD:ETH-Q261225",
     "base": "ETH",
     "quote": "USD",
     "settle": "ETH",

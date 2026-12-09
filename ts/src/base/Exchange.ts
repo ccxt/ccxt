@@ -7861,21 +7861,22 @@ export class BaseExchange {
         } else {
             // temporary support for old future formats
             const futureSymbol = this.futureSymbolByLegacySymbol (symbol);
-            if (futureSymbol !== undefined) {
+            if ((futureSymbol !== '') && (futureSymbol in markets)) {
                 return markets[futureSymbol];
             }
         }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
     }
 
-    futureSymbolByLegacySymbol (symbol: string): Str {
+    futureSymbolByLegacySymbol (symbol: string): string {
+        // returns an empty string when no matching market exists
         if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        const decadeNumbers = [ 2, 3 ];
-        for (let i = 0; i < decadeNumbers.length; i++) {
-            const decadeNumber = decadeNumbers[i];
-            const decadeString = decadeNumber.toString ();
+        let result: string = '';
+        const decadeStrings: string[] = [ '2', '3' ];
+        for (let i = 0; i < decadeStrings.length; i++) {
+            const decadeString: string = decadeStrings[i];
             const datePosition = symbol.indexOf ('-' + decadeString);
             if (datePosition >= 0) {
                 // temporary support for old future format (eg. -260101)
@@ -7883,20 +7884,20 @@ export class BaseExchange {
                 const symbolSuffix = symbol.slice (datePosition + 2); // 60101
                 const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
                 for (let j = 0; j < futureTypes.length; j++) {
-                    const typeString = '-' + futureTypes[j] + decadeNumber; // eg. -W20260101
+                    const typeString: string = '-' + futureTypes[j] + decadeString; // eg. -W20260101
                     // only continue if requested symbol does not have that format
                     if (symbol.indexOf (typeString) < 0) {
                         // convert X/Y:Z-2.....  into X/Y:Z-W2.....
                         const symbolToCheck = symbolPrefix + typeString + symbolSuffix;
                         // check if X/Y:Z-W2..... exists
-                        if (symbolToCheck in this.markets) {
-                            return symbolToCheck;
+                        if ((result === '') && (symbolToCheck in this.markets)) {
+                            result = symbolToCheck;
                         }
                     }
                 }
             }
         }
-        return undefined;
+        return result;
     }
 
     createExpiredOptionMarket (symbol: string): MarketInterface {

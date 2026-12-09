@@ -4057,7 +4057,7 @@ export function installH144G06 (goTranspiler: any): void {
 // ---- H145-G04: Go zero-init, ternary, derefPtr & extended nil-init local typing ----
 const H145_G04_STR_FIELDS = new Set ([ 'apiKey', 'secret', 'password', 'uid', 'id', 'hostname' ]);
 const H145_G04_STR_VALUE_METHODS = new Set ([
-    ...H144_G06_STR_VALUE_METHODS, 'customEncode', 'symbol',
+    ...H144_G06_STR_VALUE_METHODS, 'customEncode', 'symbol', 'futureSymbolByLegacySymbol',
 ]);
 const H145_G04_STR_PTR_METHODS = new Set ([
     ...H144_G06_STR_PTR_METHODS, 'networkCodeToId', 'getAmount', 'convertToInstrumentType',
