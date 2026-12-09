@@ -540,7 +540,7 @@ export default class krakenfutures extends Exchange {
                     },
                     'amount': {
                         'min': undefined,
-                        'max': undefined,
+                        'max': this.safeNumber (market, 'maxPositionSize'),
                     },
                     'price': {
                         'min': undefined,
