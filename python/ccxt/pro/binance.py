@@ -218,41 +218,61 @@ class binance(ccxt.async_support.binance):
         }
 
     def request_id(self, url: str) -> int:
-        options = self.safe_dict(self.options, 'requestId', {})
-        previousValue = self.safe_integer(options, url, 0)
+        # called concurrently in the threaded languages: reading the counter and storing its
+        # successor is one step, and the stored dictionary is replaced, never written in place
+        self.lock_id()
+        previousIds = self.safe_dict(self.options, 'requestId', {})
+        previousValue = self.safe_integer(previousIds, url, 0)
         newValue = self.sum(previousValue, 1)
+        options = self.extend(previousIds, {})
         options[url] = newValue
         self.options['requestId'] = options
+        self.unlock_id()
         return newValue
 
     def is_spot_url(self, client: Client) -> bool:
         return(client.url.find('/stream') > -1) or (client.url.find('demo-stream') > -1)
 
     def stream(self, type: Str, subscriptionHash: Str, numSubscriptions: Int = 1) -> str:
-        streamBySubscriptionsHash = self.safe_dict(self.options, 'streamBySubscriptionsHash', {})
-        stream = self.safe_string(streamBySubscriptionsHash, subscriptionHash)
+        # called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        # unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        assignedStreams = self.safe_dict(self.options, 'streamBySubscriptionsHash', {})
+        stream = self.safe_string(assignedStreams, subscriptionHash)
         if stream is None:
+            limitReached = False
+            self.lock_id()
+            # read again: another thread may have assigned it while this one waited for the lock
+            previousStreams = self.safe_dict(self.options, 'streamBySubscriptionsHash', {})
+            existingIndex = self.safe_integer(previousStreams, subscriptionHash, -1)
             previousStreamIndex = self.safe_integer(self.options, 'streamIndex', -1)
             streamLimits = self.safe_dict(self.options, 'streamLimits')
             streamLimit = self.safe_integer(streamLimits, type, 50)
             streamIndex = previousStreamIndex + 1
-            normalizedIndex = streamIndex % streamLimit
-            self.options['streamIndex'] = streamIndex
+            newIndex = streamIndex % streamLimit
+            # the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            reusedIndex = existingIndex % streamLimit
+            normalizedIndex = newIndex if (existingIndex < 0) else reusedIndex
+            if existingIndex < 0:
+                self.options['streamIndex'] = streamIndex
+                newStream = self.number_to_string(normalizedIndex)
+                if subscriptionHash is not None:
+                    streamBySubscriptionsHash = self.extend(previousStreams, {})
+                    streamBySubscriptionsHash[subscriptionHash] = newStream
+                    self.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash
+                previousSubscriptions = self.safe_dict(self.options, 'numSubscriptionsByStream', {})
+                subscriptionsByStream = self.safe_integer(previousSubscriptions, newStream, 0)
+                newNumSubscriptions = subscriptionsByStream + numSubscriptions
+                subscriptionLimitByStream = self.safe_integer(self.options['subscriptionLimitByStream'], type, 200)
+                if newNumSubscriptions > subscriptionLimitByStream:
+                    limitReached = True
+                else:
+                    numSubscriptionsByStream = self.extend(previousSubscriptions, {})
+                    numSubscriptionsByStream[newStream] = newNumSubscriptions
+                    self.options['numSubscriptionsByStream'] = numSubscriptionsByStream
             stream = self.number_to_string(normalizedIndex)
-            if subscriptionHash is not None:
-                streamBySubscriptionsHash[subscriptionHash] = stream
-                self.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash
-            subscriptionsByStreams = self.safe_dict(self.options, 'numSubscriptionsByStream')
-            if subscriptionsByStreams is None:
-                self.options['numSubscriptionsByStream'] = self.create_safe_dictionary()
-            subscriptionsByStream = self.safe_integer(self.options['numSubscriptionsByStream'], stream, 0)
-            newNumSubscriptions = subscriptionsByStream + numSubscriptions
-            subscriptionLimitByStream = self.safe_integer(self.options['subscriptionLimitByStream'], type, 200)
-            if newNumSubscriptions > subscriptionLimitByStream:
+            self.unlock_id()
+            if limitReached:
                 raise BadRequest(self.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.')
-            numSubscriptionsByStream = self.safe_dict(self.options, 'numSubscriptionsByStream', {})
-            numSubscriptionsByStream[stream] = newNumSubscriptions
-            self.options['numSubscriptionsByStream'] = numSubscriptionsByStream
         return stream
 
     def get_ws_url(self, type: str, category: str) -> str:
