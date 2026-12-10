@@ -4640,7 +4640,6 @@ export class BaseExchange {
             'baseId': undefined,
             'quoteId': undefined,
             'settleId': undefined,
-            'period': undefined,
             'type': undefined,
             'spot': false,
             'margin': undefined,

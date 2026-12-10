@@ -10,6 +10,8 @@ import Okx from '../../ts/src/okx.js';
 
 const expiry = 1743148800000;
 const bitget = new Bitget ();
+const marketWithoutPeriod = bitget.safeMarketStructure ({ 'symbol': 'BTC/USDT' });
+assert.equal ('period' in marketWithoutPeriod, false);
 const bitgetMarket = bitget.parseMarket ({
     'symbol': 'BTCUSDH25', 'baseCoin': 'BTC', 'quoteCoin': 'USD', 'supportMarginCoins': [ 'BTC' ],
     'symbolType': 'delivery', 'deliveryTime': expiry, 'deliveryPeriod': 'this_quarter',
