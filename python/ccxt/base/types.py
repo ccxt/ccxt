@@ -485,6 +485,7 @@ class MarketInterface(TypedDict):
     contract: bool
     settle: Str
     settleId: Str
+    period: Str
     contractSize: Num
     linear: Bool
     inverse: Bool

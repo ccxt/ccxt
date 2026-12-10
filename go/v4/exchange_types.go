@@ -153,6 +153,7 @@ type MarketInterface struct {
 	Contract        bool
 	Settle          *string
 	SettleId        *string
+	Period          *string
 	ContractSize    *float64
 	Linear          *bool
 	Inverse         *bool
@@ -239,6 +240,7 @@ func NewMarketInterface(data map[string]any) MarketInterface {
 		Contract:        m["contract"] == true,
 		Settle:          SafeStringTyped(m, "settle"),
 		SettleId:        SafeStringTyped(m, "settleId"),
+		Period:          SafeStringTyped(m, "period"),
 		ContractSize:    SafeFloatTyped(m, "contractSize"),
 		Linear:          SafeBoolTyped(m, "linear"),
 		Inverse:         SafeBoolTyped(m, "inverse"),

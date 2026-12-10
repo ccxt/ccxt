@@ -132,6 +132,8 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
     // validate subTypes
     const validSubTypes = [ 'linear', 'inverse', 'quanto', undefined ];
     testSharedMethods.assertInArray (exchange, skippedProperties, method, market, 'subType', validSubTypes);
+    const validPeriods = [ 'D', 'W', 'BW', 'M', 'Q', 'BQ', 'S', 'Y', undefined ];
+    testSharedMethods.assertInArray (exchange, skippedProperties, method, market, 'period', validPeriods);
 
     // check if 'type' is consistent
     const checkedTypes = [ 'spot', 'swap', 'future', 'option' ];

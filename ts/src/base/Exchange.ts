@@ -4640,6 +4640,7 @@ export class BaseExchange {
             'baseId': undefined,
             'quoteId': undefined,
             'settleId': undefined,
+            'period': undefined,
             'type': undefined,
             'spot': false,
             'margin': undefined,
@@ -7856,8 +7857,50 @@ export class BaseExchange {
                 }
             }
             return marketsList[0];
-        } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
-            return this.createExpiredOptionMarket (symbol);
+        }
+        let aliasSymbol: string = '';
+        const marketParts = symbol.split (':');
+        const marketPartsLength = marketParts.length;
+        if (marketPartsLength === 2) {
+            const contractParts = marketParts[1].split ('-');
+            const contractPartsLength = contractParts.length;
+            if (contractPartsLength > 1) {
+                const date = contractParts[1];
+                const prefix = marketParts[0] + ':' + contractParts[0] + '-' + date;
+                const periods = [ 'D', 'W', 'BW', 'M', 'Q', 'BQ', 'S', 'Y' ];
+                let suffix: string = '';
+                for (let i = 2; i < contractPartsLength; i++) {
+                    const suffixPart = this.safeString (contractParts, i, '');
+                    suffix = suffix + '-' + suffixPart;
+                }
+                for (let i = 0; i < periods.length; i++) {
+                    const period = periods[i];
+                    let candidateSymbol = prefix + '-' + period + suffix;
+                    let candidate = this.safeDict (markets, candidateSymbol);
+                    if ((candidate === undefined) || (this.safeString (candidate, 'period') !== period)) {
+                        candidateSymbol = prefix + suffix + '-' + period;
+                        candidate = this.safeDict (markets, candidateSymbol);
+                    }
+                    if ((candidate !== undefined) && (this.safeString (candidate, 'period') === period)) {
+                        if (aliasSymbol !== '') {
+                            throw new BadSymbol (this.id + ' market symbol ' + symbol + ' is ambiguous; use the period suffix');
+                        }
+                        aliasSymbol = candidateSymbol;
+                    }
+                }
+            }
+        }
+        if (aliasSymbol !== '') {
+            return markets[aliasSymbol];
+        } else {
+            const optionParts = symbol.split ('-');
+            const optionPartsLength = optionParts.length;
+            const optionType = this.safeString (optionParts, optionPartsLength - 2, '');
+            const optionPeriod = this.safeString (optionParts, optionPartsLength - 1, '');
+            const hasTrailingOptionPeriod = this.inArray (optionType, [ 'C', 'P' ]) && this.inArray (optionPeriod, [ 'D', 'W', 'BW', 'M', 'Q', 'BQ', 'S', 'Y' ]);
+            if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-')) || hasTrailingOptionPeriod) {
+                return this.createExpiredOptionMarket (symbol);
+            }
         }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
     }
