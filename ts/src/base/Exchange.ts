@@ -7878,7 +7878,7 @@ export class BaseExchange {
                 if (datePosition >= 0) {
                     const symbolPrefix = symbol.slice (0, datePosition); // X/Y:Z
                     const symbolSuffix = symbol.slice (datePosition + 2); // 60101
-                    const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
+                    const futureTypes = [ 'D', 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
                     for (let j = 0; j < futureTypes.length; j++) {
                         const typeString: string = '-' + futureTypes[j] + decadeString; // eg. -W2
                         // only continue if requested symbol does not have that format
