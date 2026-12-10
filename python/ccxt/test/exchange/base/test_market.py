@@ -185,7 +185,7 @@ def test_market(exchange, skipped_properties, method, market):
         assert (market['settle'] is None) and (market['settleId'] is None), '"settle" must be undefined when "contract" is false' + log_text
     # future, swap and option should be mutually exclusive
     if market['future']:
-        assert (market['swap'] is not True) and (market['option'] is not True) and (is_index is not True), 'market swap and option must be false when "future" is true' + log_text
+        assert (market['swap'] is not True) and (market['option'] is not True) and (not is_index), 'market swap and option must be false when "future" is true' + log_text
     elif market['swap']:
         assert (future is not True) and (option is not True), 'market future and option must be false when "swap" is true' + log_text
     elif market['option']:
@@ -229,12 +229,13 @@ def test_market(exchange, skipped_properties, method, market):
         if not ('precision' in skipped_properties):
             test_shared_methods.check_precision_accuracy(exchange, skipped_properties, method, market['precision'], price_or_amount_key)
     # check limits
-    limits_keys = list(market['limits'].keys())
+    limits = exchange.safe_dict(market, 'limits', {})
+    limits_keys = list(limits.keys())
     limits_keys_length = len(limits_keys)
     assert limits_keys_length >= 3, 'limits should have "amount", "price" and "cost" keys at least' + log_text
     for i in range(0, len(limits_keys)):
         key = limits_keys[i]
-        limit_entry = market['limits'][key]
+        limit_entry = limits[key]
         if is_inactive_market:
             continue  # check limits
         if not ('limits' in skipped_properties):

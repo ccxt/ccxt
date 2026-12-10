@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\aster as Exchange;
 
 class aster extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'aster',
             'name' => 'Aster',
@@ -984,6 +984,7 @@ class aster extends Exchange {
             return null;
         }
         $active = $this->safe_string($market, 'status') === 'TRADING';
+        $tradingFees = $this->safe_dict($this->fees, 'trading', array());
         $spot = null;
         $symbol = null;
         $settle = null;
@@ -999,10 +1000,11 @@ class aster extends Exchange {
             $spot = false;
             $swap = true;
             $settleId = $this->safe_string($market, 'marginAsset');
-            $settle = $this->safe_currency_code($settleId);
-            $symbol = $base . '/' . $quote . ':' . $settle;
-            $linear = $settle === $quote;
-            $inverse = $settle === $base;
+            $settleCode = $this->safe_currency_code($settleId);
+            $settle = $settleCode;
+            $symbol = $base . '/' . $quote . ':' . $settleCode;
+            $linear = $settleCode === $quote;
+            $inverse = $settleCode === $base;
             $contractSize = $this->safe_number_2($market, 'contractSize', 'unit', $this->parse_number('1'));
         } else {
             $spot = true;
@@ -1040,8 +1042,8 @@ class aster extends Exchange {
             'contract' => $isContract,
             'linear' => $linear,
             'inverse' => $inverse,
-            'taker' => $this->fees['trading']['taker'],
-            'maker' => $this->fees['trading']['maker'],
+            'taker' => $tradingFees['taker'],
+            'maker' => $tradingFees['maker'],
             'contractSize' => $contractSize,
             'expiry' => null,
             'expiryDatetime' => null,
@@ -1171,14 +1173,14 @@ class aster extends Exchange {
         $isIndex = ($price === 'index');
         $paramsOmitted = $this->omit($paramsUntil, 'price');
         if ($isMark) {
-            $requestUntil['symbol'] = $market['id'];
+            $requestUntil['symbol'] = $this->safe_string($market, 'id', '');
             $response = $this->fapiPublicGetV3MarkPriceKlines($this->extend($requestUntil, $paramsOmitted));
         } elseif ($isIndex) {
-            $requestUntil['pair'] = $market['id'];
+            $requestUntil['pair'] = $this->safe_string($market, 'id', '');
             $response = $this->fapiPublicGetV3IndexPriceKlines($this->extend($requestUntil, $paramsOmitted));
         } else {
-            $requestUntil['symbol'] = $market['id'];
-            if ($market['linear'] === true) {
+            $requestUntil['symbol'] = $this->safe_string($market, 'id', '');
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiPublicGetV3Klines($this->extend($requestUntil, $paramsOmitted));
             } else {
                 $response = $this->sapiPublicGetV3Klines($this->extend($requestUntil, $paramsOmitted));
@@ -1260,7 +1262,7 @@ class aster extends Exchange {
         $id = $this->safe_string_2($trade, 'id', 'a');
         $marketId = $this->safe_string($trade, 'symbol');
         $marketType = 'spot';
-        if (is_array($trade) && array_key_exists('positionSide' ?? '', $trade)) {
+        if ($this->safe_string($trade, 'positionSide') !== null) {
             $marketType = 'swap';
         }
         $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
@@ -1336,15 +1338,16 @@ class aster extends Exchange {
         if ($sinceDefined) {
             $request['startTime'] = $since;
         }
+        $paramsUntil = $params;
         if ($untilDefined) {
-            $request = $this->handle_until_option('endTime', $request, $params);
+            list($request, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         }
         // use historical endpoint for targeted requests
-        if (is_array($request) && array_key_exists('startTime' ?? '', $request)) {
-            if ($market['swap'] === true) {
-                $response = $this->fapiPublicGetV3AggTrades($this->extend($request, $params));
+        if ($sinceDefined) {
+            if ($this->safe_bool($market, 'swap', false)) {
+                $response = $this->fapiPublicGetV3AggTrades($this->extend($request, $paramsUntil));
             } else {
-                $response = $this->sapiPublicGetV3AggTrades($this->extend($request, $params));
+                $response = $this->sapiPublicGetV3AggTrades($this->extend($request, $paramsUntil));
             }
             //
             // both FAPI and SAPI have same response format
@@ -1362,10 +1365,10 @@ class aster extends Exchange {
             // ]
             //
         } else {
-            if ($market['swap'] === true) {
-                $response = $this->fapiPublicGetV3Trades($this->extend($request, $params));
+            if ($this->safe_bool($market, 'swap', false)) {
+                $response = $this->fapiPublicGetV3Trades($this->extend($request, $paramsUntil));
             } else {
-                $response = $this->sapiPublicGetV3Trades($this->extend($request, $params));
+                $response = $this->sapiPublicGetV3Trades($this->extend($request, $paramsUntil));
             }
             //
             // SAPI & FAPI have only one field difference
@@ -1467,7 +1470,7 @@ class aster extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100, 500, 1000 ), $limit);
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPublicGetV3Depth($this->extend($request, $params));
         } else {
             $response = $this->sapiPublicGetV3Depth($this->extend($request, $params));
@@ -1548,12 +1551,12 @@ class aster extends Exchange {
         $baseVolume = $this->safe_string($ticker, 'volume');
         $high = $this->safe_string($ticker, 'highPrice');
         $low = $this->safe_string($ticker, 'lowPrice');
-        $isTickerResponse = (is_array($ticker) && array_key_exists('priceChange' ?? '', $ticker));
+        $isTickerResponse = ($this->safe_string($ticker, 'priceChange') !== null);
         $marketType = null;
         if ($isTickerResponse) {
-            $marketType = (is_array($ticker) && array_key_exists('baseAsset' ?? '', $ticker)) ? 'spot' : 'swap';
+            $marketType = ($this->safe_string($ticker, 'baseAsset') !== null) ? 'spot' : 'swap';
         } else {
-            $marketType = (is_array($ticker) && array_key_exists('lastUpdateId' ?? '', $ticker)) ? 'swap' : 'spot';
+            $marketType = ($this->safe_integer($ticker, 'lastUpdateId') !== null) ? 'swap' : 'spot';
         }
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
@@ -1601,7 +1604,7 @@ class aster extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPublicGetV3Ticker24hr($this->extend($request, $params));
         } else {
             $response = $this->sapiPublicGetV3Ticker24hr($this->extend($request, $params));
@@ -1634,7 +1637,7 @@ class aster extends Exchange {
         //        "askQty": "0.32399"            // only in SPOT
         //    }
         //
-        return $this->parse_ticker($response, $market);
+        return $this->parse_ticker($this->extend(array(), $response), $market);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
@@ -1737,11 +1740,11 @@ class aster extends Exchange {
         for ($i = 0; $i < count($rows); $i++) {
             $marketId = $this->safe_string($rows[$i], 'symbol');
             $safeMarket = $this->safe_market($marketId, null, null, $marketType);
-            $priceData = $this->extend($this->parse_last_price($rows[$i], $safeMarket), $paramsMarketType);
+            $priceData = $this->extend($this->parse_last_price($this->extend(array(), $rows[$i]), $safeMarket), $paramsMarketType);
             $results[] = $priceData;
         }
         $symbolsNormalized2 = $this->market_symbols($symbolsNormalized);
-        return $this->filter_by_array($results, 'symbol', $symbolsNormalized2);
+        return $this->index_by($this->filter_by_array($results, 'symbol', $symbolsNormalized2, false), 'symbol');
     }
 
     public function parse_last_price(array $entry, ?array $market = null): array {
@@ -1806,7 +1809,7 @@ class aster extends Exchange {
         return $this->parse_tickers($response, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         // fundingRate
         //
@@ -1895,7 +1898,7 @@ class aster extends Exchange {
         //         "time": 1750146970000
         //     }
         //
-        return $this->parse_funding_rate($response, $market);
+        return $this->parse_funding_rate($this->extend(array(), $response), $market);
     }
 
     public function fetch_funding_rates(?array $symbols = null, $params = array()): array {
@@ -1927,7 +1930,7 @@ class aster extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_funding_rates($response, $symbolsNormalized);
+        return $this->parse_funding_rates($this->to_array($response), $symbolsNormalized);
     }
 
     public function fetch_funding_intervals(?array $symbols = null, $params = array()): array {
@@ -2002,7 +2005,7 @@ class aster extends Exchange {
         return $this->parse_funding_rate_histories($response, $market);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "symbol": "BTCUSDT",
@@ -2035,7 +2038,7 @@ class aster extends Exchange {
         $this->load_markets_and_sign_in();
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
         $response = null;
-        $data = null;
+        $data = array();
         if ($marketType === 'swap') {
             $data = $this->fapiPrivateGetV3Balance($paramsMarketType);
             //
@@ -2065,13 +2068,14 @@ class aster extends Exchange {
             //     ]
             //
         }
-        return $this->parse_balance($data);
+        return $this->parse_balance_list($data);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array( 'info' => $response );
-        for ($i = 0; $i < count($response); $i++) {
-            $balance = $this->safe_dict($response, $i);
+        $rows = $this->to_array($response);
+        for ($i = 0; $i < count($rows); $i++) {
+            $balance = $this->safe_dict($rows, $i);
             $currencyId = $this->safe_string($balance, 'asset');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -2139,7 +2143,7 @@ class aster extends Exchange {
         );
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
          * set $hedged to true or false for a market
          *
@@ -2196,7 +2200,7 @@ class aster extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivateGetV3CommissionRate($this->extend($request, $params));
         } else {
             $response = $this->sapiPrivateGetV3CommissionRate($this->extend($request, $params));
@@ -2213,7 +2217,7 @@ class aster extends Exchange {
         return $this->parse_trading_fee($response, $market);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'NEW' => 'open',
             'PARTIALLY_FILLED' => 'open',
@@ -2225,7 +2229,7 @@ class aster extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'LIMIT' => 'limit',
             'MARKET' => 'market',
@@ -2291,7 +2295,6 @@ class aster extends Exchange {
         //            "orderListId": "-1"
         //        }
         //
-        $info = $order;
         $positionSide = $this->safe_string($order, 'positionSide');
         $defaultType = 'spot';
         if ($positionSide !== null) {
@@ -2306,7 +2309,7 @@ class aster extends Exchange {
         $stopPriceString = $this->safe_string($order, 'stopPrice');
         $triggerPrice = $this->parse_number($this->omit_zero($stopPriceString));
         return $this->safe_order(array(
-            'info' => $info,
+            'info' => $order,
             'id' => $this->safe_string($order, 'orderId'),
             'clientOrderId' => $this->safe_string($order, 'clientOrderId'),
             'symbol' => $this->safe_symbol($marketId, $marketResolved),
@@ -2360,7 +2363,7 @@ class aster extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivateGetV3Order($this->extend($request, $paramsOmitted));
         } else {
             $response = $this->sapiPrivateGetV3Order($this->extend($request, $paramsOmitted));
@@ -2424,7 +2427,7 @@ class aster extends Exchange {
         } else {
             $request['orderId'] = $id;
         }
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->sapiPrivateGetV3OpenOrder($this->extend($request, $paramsOmitted));
         } else {
             $response = $this->fapiPrivateGetV3OpenOrder($this->extend($request, $paramsOmitted));
@@ -2490,7 +2493,7 @@ class aster extends Exchange {
             $request['startTime'] = $since;
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivateGetV3AllOrders($this->extend($requestUntil, $paramsUntil));
         } else {
             $response = $this->sapiPrivateGetV3AllOrders($this->extend($requestUntil, $paramsUntil));
@@ -2626,7 +2629,7 @@ class aster extends Exchange {
         $this->load_markets_and_sign_in();
         $market = $this->market($symbol);
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivatePostV3Order($request);
         } else {
             $response = $this->sapiPrivatePostV3Order($request);
@@ -2677,26 +2680,27 @@ class aster extends Exchange {
         $this->load_markets_and_sign_in();
         $ordersRequests = array();
         $orderSymbols = array();
-        if (strlen($orders) > 5) {
+        $ordersLength = count($orders);
+        if ($ordersLength > 5) {
             throw new InvalidOrder($this->id . ' createOrders() order list max 5 orders');
         }
-        for ($i = 0; $i < count($orders); $i++) {
+        for ($i = 0; $i < $ordersLength; $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
             $currentMarket = $this->market($marketId);
             $orderSymbols[] = $currentMarket['symbol'];
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_order_request($marketId, $type, $side, $amount, $price, $orderParams);
             $ordersRequests[] = $orderRequest;
         }
         $orderSymbolsResolved = $this->market_symbols($orderSymbols, null, false, true, true);
         $market = $this->market($orderSymbolsResolved[0]);
-        if ($market['spot'] === true) {
-            throw new NotSupported($this->id . ' createOrders() does not support ' . $market['type'] . ' orders');
+        if ($this->safe_bool($market, 'spot', false)) {
+            throw new NotSupported($this->id . ' createOrders() does not support ' . $this->safe_string($market, 'type', '') . ' orders');
         }
         $request = array(
             'batchOrders' => $ordersRequests,
@@ -2777,7 +2781,7 @@ class aster extends Exchange {
         $uppercaseType = $initialUppercaseType;
         $stopPrice = null;
         if ($isTrailingPercentOrder) {
-            if ($market['swap'] === true) {
+            if ($this->safe_bool($market, 'swap', false)) {
                 $uppercaseType = 'TRAILING_STOP_MARKET';
                 $request['callbackRate'] = $trailingPercent;
                 if ($trailingTriggerPrice !== null) {
@@ -2799,7 +2803,7 @@ class aster extends Exchange {
                 $uppercaseType = 'TAKE_PROFIT';
             }
         }
-        $postOnly = $this->is_post_only($isMarketOrder, null, $params);
+        $postOnly = $this->is_post_only($isMarketOrder, false, $params);
         if ($postOnly) {
             $request['timeInForce'] = 'GTX';
         }
@@ -2815,11 +2819,12 @@ class aster extends Exchange {
         $quantityIsRequired = false;
         $request['type'] = $uppercaseType;
         if ($uppercaseType === 'MARKET') {
-            if ($market['spot'] === true) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 $quoteOrderQty = $this->handle_option('createOrder', 'quoteOrderQty', true);
                 if ($quoteOrderQty === true) {
                     $quoteOrderQtyNew = $this->safe_string_2($params, 'quoteOrderQty', 'cost');
-                    $precision = $market['precision']['price'];
+                    $marketPrecision = $this->safe_dict($market, 'precision', array());
+                    $precision = $marketPrecision['price'];
                     if ($quoteOrderQtyNew !== null) {
                         $request['quoteOrderQty'] = $this->decimal_to_precision($quoteOrderQtyNew, TRUNCATE, $precision, $this->precisionMode);
                     } elseif ($price !== null) {
@@ -2845,7 +2850,7 @@ class aster extends Exchange {
             $priceIsRequired = true;
             $triggerPriceIsRequired = true;
         } elseif (($uppercaseType === 'STOP_MARKET') || ($uppercaseType === 'TAKE_PROFIT_MARKET')) {
-            if ($closePosition !== true) {
+            if (!$closePosition) {
                 $quantityIsRequired = true;
             }
             $triggerPriceIsRequired = true;
@@ -2880,9 +2885,7 @@ class aster extends Exchange {
             if ($stopPrice === null) {
                 throw new InvalidOrder($this->id . ' createOrder() requires a stopPrice extra param for a ' . $type . ' order');
             }
-            if ($stopPrice !== null) {
-                $request['stopPrice'] = $this->price_to_precision($symbol, $stopPrice);
-            }
+            $request['stopPrice'] = $this->price_to_precision($symbol, $stopPrice);
         }
         list($tifOption, $paramsTifOption) = $this->handle_option_string_and_params($params, 'createOrder', 'timeInForce');
         $tifIsMissing = $timeInForceIsRequired && ($this->safe_string($params, 'timeInForce') === null) && ($this->safe_string($request, 'timeInForce') === null);
@@ -2894,7 +2897,7 @@ class aster extends Exchange {
         } else {
             $requestParams = $this->omit($params, $omitKeys);
         }
-        if (($this->safe_bool($this->options, 'builderFee', false)) && ($market['swap'] === true)) {
+        if (($this->safe_bool($this->options, 'builderFee', false)) && ($this->safe_bool($market, 'swap', false))) {
             $request['builder'] = $this->safe_string($this->options, 'builder');
             $request['feeRate'] = $this->safe_string($this->options, 'builderRate');
         }
@@ -2920,7 +2923,7 @@ class aster extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
         } else {
             $response = $this->sapiPrivateDeleteV3AllOpenOrders($this->extend($request, $params));
@@ -2967,7 +2970,7 @@ class aster extends Exchange {
             $request['orderId'] = $id;
         }
         $paramsOmitted = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivateDeleteV3Order($this->extend($request, $paramsOmitted));
         } else {
             $response = $this->sapiPrivateDeleteV3Order($this->extend($request, $paramsOmitted));
@@ -3003,9 +3006,14 @@ class aster extends Exchange {
         if ($clientOrderIdList !== null) {
             $request['origClientOrderIdList'] = $clientOrderIdList;
         } else {
-            $request['orderIdList'] = $ids;
+            // the api takes LONG[] order ids
+            $orderIdList = array();
+            for ($i = 0; $i < count($ids); $i++) {
+                $orderIdList[] = $this->parse_to_numeric($ids[$i]);
+            }
+            $request['orderIdList'] = $orderIdList;
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->fapiPrivateDeleteV3BatchOrders($this->extend($request, $params));
             //
             //    [
@@ -3228,7 +3236,7 @@ class aster extends Exchange {
         );
     }
 
-    public function fetch_margin_adjustment_history(?string $symbol = null, ?string $type = null, ?float $since = null, ?float $limit = null, $params = array()): array {
+    public function fetch_margin_adjustment_history(?string $symbol = null, ?string $type = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetches the history of margin added or reduced from contract isolated positions
          *
@@ -3320,7 +3328,7 @@ class aster extends Exchange {
         );
     }
 
-    public function modify_margin_helper(string $symbol, mixed $amount, float $addOrReduce, $params = array()): array {
+    public function modify_margin_helper(string $symbol, float $amount, float $addOrReduce, $params = array()): array {
         $this->load_markets_and_sign_in();
         $market = $this->market($symbol);
         $amountValue = $this->amount_to_precision($symbol, $amount);
@@ -3329,7 +3337,7 @@ class aster extends Exchange {
             'symbol' => $market['id'],
             'amount' => $amountValue,
         );
-        $code = $market['quote'];
+        $code = $this->safe_string($market, 'quote');
         $response = $this->fapiPrivatePostV3PositionMargin($this->extend($request, $params));
         //
         //     {
@@ -3421,13 +3429,13 @@ class aster extends Exchange {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         if ($since !== null) {
-            $requestUntil['startTime'] = $since;
+            $request['startTime'] = $since;
         }
         if ($limit !== null) {
-            $requestUntil['limit'] = min($limit, 1000); // max 1000
+            $request['limit'] = min($limit, 1000); // max 1000
         }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         $response = $this->fapiPrivateGetV3Income($this->extend($requestUntil, $paramsUntil));
         return $this->parse_incomes($response, $market, $since, $limit);
     }
@@ -3566,11 +3574,10 @@ class aster extends Exchange {
         $notionalStringAbs = Precise::string_abs($notionalString);
         $maintenanceMarginPercentageString = null;
         for ($i = 0; $i < count($leverageBracket); $i++) {
-            $bracket = $leverageBracket[$i];
-            if (Precise::string_lt($notionalStringAbs, $bracket[0])) {
+            if (Precise::string_lt($notionalStringAbs, $this->safe_string($leverageBracket[$i], 0))) {
                 break;
             }
-            $maintenanceMarginPercentageString = $this->safe_string($bracket, 1);
+            $maintenanceMarginPercentageString = $this->safe_string($leverageBracket[$i], 1);
         }
         $notional = $this->parse_number($notionalStringAbs);
         $contractsAbs = Precise::string_abs($this->safe_string($position, 'positionAmt'));
@@ -3595,7 +3602,7 @@ class aster extends Exchange {
         $contractSize = $this->safe_number($marketResolved, 'contractSize');
         $contractSizeString = $this->number_to_string($contractSize);
         // as oppose to notionalValue
-        $linear = (is_array($position) && array_key_exists('notional' ?? '', $position));
+        $linear = ($this->safe_string($position, 'notional') !== null);
         if ($marginMode === 'cross') {
             // calculate collateral
             $precision = $this->safe_dict($marketResolved, 'precision', array());
@@ -3636,7 +3643,9 @@ class aster extends Exchange {
         } else {
             $collateralString = $this->safe_string($position, 'isolatedMargin');
         }
-        $collateralString = ($collateralString === null) ? '0' : $collateralString;
+        if ($collateralString === null) {
+            $collateralString = '0';
+        }
         $collateral = $this->parse_number($collateralString);
         $markPrice = $this->parse_number($this->omit_zero($this->safe_string($position, 'markPrice')));
         $timestamp = $this->safe_integer($position, 'updateTime');
@@ -3654,7 +3663,7 @@ class aster extends Exchange {
         $initialMarginPercentageString = null;
         $leverageString = $this->safe_string($position, 'leverage');
         if ($leverageString !== null) {
-            $leverage = intval($leverageString);
+            $leverage = $this->parse_to_int($leverageString);
             $rational = $this->is_round_number(fmod(1000, $leverage));
             $initialMarginPercentageString = Precise::string_div('1', $leverageString, 8);
             if (!$rational) {
@@ -3675,6 +3684,10 @@ class aster extends Exchange {
         }
         $positionSide = $this->safe_string($position, 'positionSide');
         $hedged = $positionSide !== 'BOTH';
+        $isolatedWalletString = null;
+        if ($marginMode === 'isolated') {
+            $isolatedWalletString = $this->safe_string($position, 'isolatedWallet');
+        }
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
@@ -3684,6 +3697,7 @@ class aster extends Exchange {
             'unrealizedPnl' => $unrealizedPnl,
             'leverage' => $this->parse_number($leverageString),
             'liquidationPrice' => $liquidationPrice,
+            'positionMargin' => $this->parse_number($isolatedWalletString),
             'collateral' => $collateral,
             'notional' => $notional,
             'markPrice' => $markPrice,
@@ -3807,16 +3821,22 @@ class aster extends Exchange {
             $position = $positions[$i];
             $marketId = $this->safe_string($position, 'symbol');
             $market = $this->safe_market($marketId, null, null, 'contract');
-            $code = ($market['linear'] === true) ? $market['quote'] : $market['base'];
+            $code = null;
+            if ($this->safe_bool($market, 'linear', false)) {
+                $code = $this->safe_string($market, 'quote');
+            } else {
+                $code = $this->safe_string($market, 'base');
+            }
             $maintenanceMargin = $this->safe_string($position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             $isPositionOpen = ($maintenanceMargin !== '0') && ($maintenanceMargin !== '0.00000000');
             if (!$filterClosed || $isPositionOpen) {
                 // sometimes not all the codes are correctly returned...
-                if (is_array($balances) && array_key_exists($code ?? '', $balances)) {
+                $balance = $this->safe_dict($balances, $code);
+                if ($balance !== null) {
                     $parsed = $this->parse_account_position($this->extend($position, array(
-                        'crossMargin' => $balances[$code]['crossMargin'],
-                        'crossWalletBalance' => $balances[$code]['crossWalletBalance'],
+                        'crossMargin' => $this->safe_string($balance, 'crossMargin'),
+                        'crossWalletBalance' => $this->safe_string($balance, 'crossWalletBalance'),
                     )), $market);
                     $result[] = $parsed;
                 }
@@ -3830,15 +3850,12 @@ class aster extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market, null, 'contract');
         $symbol = $this->safe_string($marketResolved, 'symbol');
         $leverageString = $this->safe_string($position, 'leverage');
-        $leverage = ($leverageString !== null) ? intval($leverageString) : null;
         $initialMarginString = $this->safe_string($position, 'initialMargin');
         $initialMargin = $this->parse_number($initialMarginString);
         $initialMarginPercentageString = null;
         if ($leverageString !== null) {
             $initialMarginPercentageString = Precise::string_div('1', $leverageString, 8);
-            if ($leverage === null) {
-                throw new ExchangeError($this->id . ' parseAccountPosition() missing leverage');
-            }
+            $leverage = $this->parse_to_int($leverageString);
             $rational = $this->is_round_number(fmod(1000, $leverage));
             if (!$rational) {
                 $initialMarginPercentageString = Precise::string_div(Precise::string_add($initialMarginPercentageString, '1e-8'), '1', 8);
@@ -3866,11 +3883,10 @@ class aster extends Exchange {
         $leverageBracket = $this->safe_list($leverageBrackets, $symbol, array());
         $maintenanceMarginPercentageString = null;
         for ($i = 0; $i < count($leverageBracket); $i++) {
-            $bracket = $leverageBracket[$i];
-            if (Precise::string_lt($notionalStringAbs, $bracket[0])) {
+            if (Precise::string_lt($notionalStringAbs, $this->safe_string($leverageBracket[$i], 0))) {
                 break;
             }
-            $maintenanceMarginPercentageString = $this->safe_string($bracket, 1);
+            $maintenanceMarginPercentageString = $this->safe_string($leverageBracket[$i], 1);
         }
         $maintenanceMarginPercentage = $this->parse_number($maintenanceMarginPercentageString);
         $unrealizedPnlString = $this->safe_string($position, 'unrealizedProfit');
@@ -3879,10 +3895,13 @@ class aster extends Exchange {
         if ($timestamp === 0) {
             $timestamp = null;
         }
-        $isolated = $this->safe_bool($position, 'isolated');
-        if ($isolated === null) {
+        $isolatedRaw = $this->safe_bool($position, 'isolated');
+        $isolated = false;
+        if ($isolatedRaw === null) {
             $isolatedMarginRaw = $this->safe_string($position, 'isolatedMargin');
             $isolated = !Precise::string_eq($isolatedMarginRaw, '0');
+        } else {
+            $isolated = ($isolatedRaw === true);
         }
         $marginMode = null;
         $collateralString = null;
@@ -3949,16 +3968,15 @@ class aster extends Exchange {
             }
             $pricePrecision = $this->precision_from_string($this->safe_string($marketResolved['precision'], 'price'));
             $pricePrecisionPlusOne = $pricePrecision + 1;
-            $pricePrecisionPlusOneString = (string) $pricePrecisionPlusOne;
             // round half up
-            $rounder = new Precise('5e-' . $pricePrecisionPlusOneString);
-            $rounderString = (string) $rounder;
+            $pricePrecisionPlusOneString = $this->number_to_string($pricePrecisionPlusOne);
+            $rounderString = '5e-' . $pricePrecisionPlusOneString;
             $liquidationPriceRoundedString = Precise::string_add($rounderString, $liquidationPriceStringRaw);
             $truncatedLiquidationPrice = Precise::string_div($liquidationPriceRoundedString, '1', $pricePrecision);
             if ($truncatedLiquidationPrice === null) {
                 throw new ExchangeError($this->id . ' method() missing truncatedLiquidationPrice');
             }
-            if ($truncatedLiquidationPrice[0] === '-') {
+            if (str_starts_with($truncatedLiquidationPrice, '-')) {
                 // user cannot be liquidated
                 // since he has more collateral than the size of the position
                 $truncatedLiquidationPrice = null;
@@ -3967,6 +3985,10 @@ class aster extends Exchange {
         }
         $positionSide = $this->safe_string($position, 'positionSide');
         $hedged = $positionSide !== 'BOTH';
+        $isolatedWalletString = null;
+        if ($marginMode === 'isolated') {
+            $isolatedWalletString = $this->safe_string($position, 'isolatedWallet');
+        }
         return array(
             'info' => $position,
             'id' => null,
@@ -3986,6 +4008,7 @@ class aster extends Exchange {
             'marginRatio' => $marginRatio,
             'liquidationPrice' => $liquidationPrice,
             'markPrice' => null,
+            'positionMargin' => $this->parse_number($isolatedWalletString),
             'collateral' => $collateral,
             'marginMode' => $marginMode,
             'side' => $side,
@@ -4063,13 +4086,15 @@ class aster extends Exchange {
                     $maintenanceMarginPercentage = $this->safe_string($bracket, 'maintMarginRatio');
                     $result[] = array( $floorValue, $maintenanceMarginPercentage );
                 }
-                $this->options['leverageBrackets'][$symbol] = $result;
+                $leverageBracketsDict = $this->safe_dict($this->options, 'leverageBrackets', array());
+                $leverageBracketsDict[$symbol] = $result;
+                $this->options['leverageBrackets'] = $leverageBracketsDict;
             }
         }
         return $this->options['leverageBrackets'];
     }
 
-    public function keccak_message(mixed $message) {
+    public function keccak_message(mixed $message): string {
         return '0x' . $this->hash($message, 'keccak', 'hex');
     }
 
@@ -4112,7 +4137,7 @@ class aster extends Exchange {
         return $signature;
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -4123,13 +4148,12 @@ class aster extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        $tagAndParams = $this->handle_withdraw_tag_and_params($tag, $params);
-        $paramsWithdrawTag = $tagAndParams[1];
-        $this->check_address($address);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         $this->load_markets_and_sign_in();
         $currency = $this->currency($code);
         $nonce = $this->milliseconds() * 1000;
@@ -4142,6 +4166,9 @@ class aster extends Exchange {
         // TODO: check how ARBI signature would work
         $networks = $this->safe_dict($this->options, 'networks', array());
         $network = $this->safe_string_upper($paramsWithdrawTag, 'network');
+        if ($network !== null) {
+            $network = $this->safe_string($this->networkAliases, $network, $network); // accepts aliases like ETH for ERC20
+        }
         $network = $this->safe_string($networks, $network, $network);
         if (($chainId === null) && ($network !== null)) {
             $chainIds = $this->safe_dict($this->options, 'networksToChainId', array());
@@ -4255,7 +4282,7 @@ class aster extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function hash_message(mixed $binaryMessage) {
+    public function hash_message(mixed $binaryMessage): string {
         // const binaryMessage = this.encode (message);
         $binaryMessageLength = $this->binary_length($binaryMessage);
         $x19 = $this->base16_to_binary('19');
@@ -4267,23 +4294,24 @@ class aster extends Exchange {
     public function sign_hash(string $hash, string $privateKey): string {
         $this->check_required_credentials();
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
         $v = $this->int_to_base16($this->sum(27, $signature['v']));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . $v;
     }
 
-    public function sign(string $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $baseApiUrl = $this->safe_string($this->urls['api'], $api);
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($baseApiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $url = $baseApiUrl . '/' . $path;
-        if ($api === 'fapiPublic' || $api === 'sapiPublic') {
+        if ($apiName === 'fapiPublic' || $apiName === 'sapiPublic') {
             if (count($params) > 0) {
                 $url .= '?' . $this->rawencode($params);
             }
-        } elseif ($api === 'fapiPrivate' || $api === 'sapiPrivate') {
+        } elseif ($apiName === 'fapiPrivate' || $apiName === 'sapiPrivate') {
             $this->check_required_credentials();
             $nonce = $this->milliseconds() * 1000;
             // Sign using EIP-712 typed data per the AsterSignTransaction spec
@@ -4352,7 +4380,7 @@ class aster extends Exchange {
                 return array( 'url' => $url, 'method' => $method, 'body' => $queryString, 'headers' => $formHeaders );
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
     public function encode_values_with_json(array $values): string {
@@ -4362,7 +4390,13 @@ class aster extends Exchange {
             $key = $keys[$i];
             $value = $values[$key];
             $isObj = (gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value))) || $this->is_dictionary($value);
-            $valueJsonified = $isObj ? $this->json($value) : (string) $value;
+            $isBool = $this->safe_bool($values, $key) !== null;
+            $valueJsonified = '';
+            if ($isObj || $isBool) {
+                $valueJsonified = $this->json($value);
+            } else {
+                $valueJsonified = $this->safe_string($values, $key, '');
+            }
             $encoded = $this->encode_uri_component($valueJsonified);
             $encodedString .= $key . '=' . $encoded . '&';
         }
@@ -4409,11 +4443,11 @@ class aster extends Exchange {
 
     public function initialize_client($params = array()): ?bool {
         $builderFee = $this->safe_bool($params, 'builderFee', $this->safe_bool($this->options, 'builderFee', true)); // we shouldn't omit here
-        if ($builderFee !== true) {
+        if (!$builderFee) {
             return false; // skip if builder fee is not enabled
         }
         $approvedBuilderFee = $this->safe_bool($this->options, 'approvedBuilderFee', false);
-        if ($approvedBuilderFee === true) {
+        if ($approvedBuilderFee) {
             return true; // skip if builder fee is already approved
         }
         $result = $this->fapiPrivateGetV3Builder();
@@ -4427,13 +4461,14 @@ class aster extends Exchange {
         //        }
         //    ]
         //
-        $approvedBuilders = $result;
+        $approvedBuilders = $this->to_array($result);
         $length = count($approvedBuilders);
         $found = false;
+        $builderAddress = $this->safe_string($this->options, 'builder');
         for ($i = 0; $i < $length; $i++) {
             $builderInfo = $this->safe_dict($approvedBuilders, $i, array());
             $builderAccountId = $this->safe_string($builderInfo, 'builderAddress');
-            if ($builderAccountId === $this->safe_string($this->options, 'builder')) {
+            if ($builderAccountId === $builderAddress) {
                 $found = true;
                 break;
             }
@@ -4464,7 +4499,7 @@ class aster extends Exchange {
         return null; // just c#
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -4474,12 +4509,12 @@ class aster extends Exchange {
         //        "msg": "Invalid symbol.",
         //    }
         //
-        $code = $this->safe_string($response, 'code');
+        $codeError = $this->safe_string($response, 'code');
         $message = $this->safe_string($response, 'msg');
-        if ($code !== null && $code !== '200') {
+        if ($codeError !== null && $codeError !== '200') {
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             throw new ExchangeError($feedback); // unknown message
         }

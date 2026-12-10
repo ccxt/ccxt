@@ -24,7 +24,7 @@ const BASE_PKG = './java/lib/src/main/java/io/github/ccxt/';
 
 // Known CCXT types that have Java equivalents in io.github.ccxt.types
 const KNOWN_TYPES = new Set([
-    'Ticker', 'Tickers', 'Trade', 'Order', 'OrderBook', 'OHLCV',
+    'Ticker', 'Tickers', 'Trade', 'Order', 'OrderBook', 'OrderBookL3', 'OHLCV',
     'MarketInterface', 'Currencies', 'CurrencyInterface', 'Account', 'Balance', 'BalanceAccount', 'Balances',
     'ADL',
     'Position', 'FundingRate', 'FundingRates', 'FundingRateHistory',
@@ -38,7 +38,7 @@ const KNOWN_TYPES = new Set([
     'LastPrice', 'LastPrices', 'LongShortRatio',
     'BorrowInterest', 'CrossBorrowRate', 'CrossBorrowRates',
     'IsolatedBorrowRate', 'IsolatedBorrowRates',
-    'FundingHistory', 'DepositWithdrawFee', 'DepositWithdrawFees',
+    'FundingHistory', 'DepositWithdrawFee', 'DepositWithdrawFeeNetworkEntry', 'DepositWithdrawFees',
     'OrderBooks',
     'OrderRequest', 'CancellationRequest', 'WithdrawalResponse',
     // native dedicated prediction-market types (io.github.ccxt.types.Prediction*)
@@ -47,7 +47,7 @@ const KNOWN_TYPES = new Set([
 ]);
 
 // --- Type helpers ---
-function isStringType(t: string) { return t === 'Str' || t === 'string' || t === 'StringLiteral' || t === 'OrderSide' || t === 'OrderType' || t === 'MarketType'; }
+function isStringType(t: string) { return t === 'Str' || t === 'string' || t === 'StringLiteral' || t === 'OrderSide' || t === 'OrderType' || t === 'MarketType' || t === 'SubType' || t === 'DefaultType' || t === 'DefaultSubType'; }
 function isNumberType(t: string) { return t === 'Num' || t === 'number' || t === 'NumericLiteral'; }
 function isIntegerType(t: string) { return t !== undefined && t.toLowerCase() === 'int'; }
 function isBooleanType(t: string) { return t === 'boolean' || t === 'Bool'; }
@@ -55,7 +55,7 @@ function isBooleanType(t: string) { return t === 'boolean' || t === 'Bool'; }
 // shape as `params`, so they get the same Java type in every position. Every branch
 // is anchored at BOTH ends so an array of bags (`Dictionary<any>[]`, `{ ... }[]`)
 // falls through instead of being typed as a single Map.
-function isDictType(t: string) { return t === 'Dict' || t === 'Object' || (t?.startsWith('Dictionary<') && t?.endsWith('>')) || (t?.startsWith('{') && t?.endsWith('}')); }
+function isDictType(t: string) { return t === 'Dict' || t === 'ExchangeOptions' || t === 'Object' || (t?.startsWith('Dictionary<') && t?.endsWith('>')) || (t?.startsWith('{') && t?.endsWith('}')); }
 // Genuinely free-form annotations. NOT dict-shaped: `fetchPartialBalance (part: any)`
 // takes a string key, so narrowing `any` to Map would break real call sites.
 function isFreeFormType(t: string) { return t === 'any' || t === 'unknown'; }
@@ -142,7 +142,7 @@ function tsReturnTypeToJava(methodName: string, tsReturnType: string): { javaTyp
 const ALLOWED_PREFIXES = ['fetch', 'create', 'edit', 'cancel', 'close', 'setP', 'setM', 'setL', 'transfer', 'withdraw', 'watch', 'unWatch', 'addMargin', 'reduceMargin', 'borrow', 'repay', 'loadAccounts'];
 const BLACKLIST = new Set([
     'fetch', 'fetchCurrenciesWs', 'fetchMarketsWs', 'setSandBoxMode', 'loadOrderBook',
-    'loadMarketsHelper', 'createNetworksByIdObject', 'setMarketsFromExchange',
+    'loadMarketsHelper', 'setMarketsFromExchange',
     'setLastRequest', 'setLastRestRequestTimestamp',
     'setProperty', 'setProxyAgents', 'watch', 'watchMultiple', 'watchMultipleSubscription',
     'watchPrivate', 'watchPublic', 'setPositionsCache', 'setPositionCache',
@@ -359,7 +359,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
 
     const lines: string[] = [];
 
-    // Sync methods block with Helpers.joinUnwrapped so ccxt errors surface as their own
+    // Sync methods block with BaseExchange.joinUnwrapped so ccxt errors surface as their own
     // exception type (InsufficientFunds, NetworkError, ...) instead of a CompletionException.
     // The full arity belongs to the typed core (it returns the future): no sync overload there.
     suppressedSyncDefaults.push(m.name);
@@ -376,7 +376,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
             const presentParams = [...required, ...optional.slice(0, k)];
             const presentDecl = presentParams.map(p => `${p.javaType} ${p.name}`).join(', ');
             const allArgs = [...presentParams.map(p => p.name), ...optional.slice(k).map(defaultArg)].join(', ');
-            const call = `Helpers.joinUnwrapped(this.${methodName}(${allArgs}))`;
+            const call = `BaseExchange.joinUnwrapped(this.${methodName}(${allArgs}))`;
             if (typedCore) {
                 lines.push(`    default ${m.javaReturnType} ${methodName}(${presentDecl}) { return ${call}; }`);
             } else {
@@ -419,7 +419,7 @@ function genMethod(m: MethodInfo, coreType: string): string {
                 ? `${p.name} == null ? null : java.util.Arrays.asList(${p.name})`
                 : p.name
         ).join(', ');
-        lines.push(`    default ${m.javaReturnType} ${methodName}(${stringArrDecl}) { return Helpers.joinUnwrapped(${methodName}Async(${delegateArgs})); }`);
+        lines.push(`    default ${m.javaReturnType} ${methodName}(${stringArrDecl}) { return BaseExchange.joinUnwrapped(${methodName}Async(${delegateArgs})); }`);
         lines.push(`    default CompletableFuture<${m.javaReturnType}> ${methodName}Async(${stringArrDecl}) { return ${methodName}Async(${delegateArgs}); }`);
     }
 
@@ -528,7 +528,11 @@ export function generateTypedSurfaceInterface(ifaceName: string, methods: Method
     const table = typedReturnTable(tier);
     coreParamTypes = readCoreParamTypes(coreFiles);
     // one name, one return family on every tier: the surface spells what the core declares
-    methods = methods.map(m => table.get(m.name) ?? m);
+    methods = methods.map(m => {
+        const t = table.get(m.name);
+        // a raw-typed core keeps its structure-typed surface (LOAD_SOURCE_CORES)
+        return t === undefined ? m : (t as { surface?: MethodInfo }).surface ?? t;
+    });
     const lines: string[] = [];
     lines.push(`// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:`);
     lines.push(`// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code`);
@@ -552,17 +556,19 @@ export function generateTypedSurfaceInterface(ifaceName: string, methods: Method
     lines.push(``);
     lines.push(`    // --- loadMarkets (special: first arg is boolean reload) ---`);
     lines.push(`    default Map<String, MarketInterface> loadMarkets(boolean reload) {`);
-    lines.push(`        return Helpers.joinUnwrapped(this.loadMarketsAsync(reload));`);
+    lines.push(`        return BaseExchange.joinUnwrapped(this.loadMarketsAsync(reload));`);
     lines.push(`    }`);
     lines.push(`    @SuppressWarnings("unchecked")`);
     lines.push(`    default CompletableFuture<Map<String, MarketInterface>> loadMarketsAsync(boolean reload) {`);
-    lines.push(`        return this.loadMarkets(reload, new java.util.HashMap<String, Object>()).thenApply(res -> {`);
-    lines.push(`            java.util.LinkedHashMap<String, MarketInterface> result = new java.util.LinkedHashMap<>();`);
-    lines.push(`            for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {`);
-    lines.push(`                result.put(entry.getKey(), new MarketInterface(entry.getValue()));`);
-    lines.push(`            }`);
-    lines.push(`            return result;`);
-    lines.push(`        });`);
+    lines.push(`        return this.loadMarkets(reload, new java.util.HashMap<String, Object>()).thenApply(${ifaceName}::wrapMarkets);`);
+    lines.push(`    }`);
+    lines.push(`    @SuppressWarnings("unchecked")`);
+    lines.push(`    private static Map<String, MarketInterface> wrapMarkets(Object res) {`);
+    lines.push(`        java.util.LinkedHashMap<String, MarketInterface> result = new java.util.LinkedHashMap<>();`);
+    lines.push(`        for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {`);
+    lines.push(`            result.put(entry.getKey(), new MarketInterface(entry.getValue()));`);
+    lines.push(`        }`);
+    lines.push(`        return result;`);
     lines.push(`    }`);
     lines.push(``);
     for (const m of methods) {

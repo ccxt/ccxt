@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\luno as Exchange;
 
 class luno extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'luno',
             'name' => 'Luno',
@@ -473,22 +473,52 @@ class luno extends Exchange {
         //
         $currenciesData = $this->safe_list($response, 'data', array());
         $grouped = $this->group_by($currenciesData, 'native_currency');
-        $values = is_array($grouped) ? array_values($grouped) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $id = $this->safe_string($rawCurrency[0], 'native_currency'); // first item is guaranteed
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($i = 0; $i < count($rawCurrency); $i++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $i);
-            $networkId = $this->safe_string($networkEntry, 'name');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+        $keys = is_array($grouped) ? array_keys($grouped) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $grouped[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0), 'native_currency'); // first item is guaranteed
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'name');
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => null,
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => null,
+                                'max' => null,
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => null,
+                        'withdraw' => null,
+                        'fee' => null,
+                        'precision' => null,
+                        'info' => $networkEntry,
+                    );
+                }
+            }
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'precision' => null,
+                    'type' => null,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
                     'limits' => array(
                         'withdraw' => array(
                             'min' => null,
@@ -499,38 +529,12 @@ class luno extends Exchange {
                             'max' => null,
                         ),
                     ),
-                    'active' => null,
-                    'deposit' => null,
-                    'withdraw' => null,
-                    'fee' => null,
-                    'precision' => null,
-                    'info' => $networkEntry,
-                );
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'precision' => null,
-            'type' => null,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'limits' => array(
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): array {
@@ -683,7 +687,7 @@ class luno extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $wallets = $this->safe_list($response, 'balance', array());
         $result = array(
             'info' => $response,
@@ -700,8 +704,10 @@ class luno extends Exchange {
             $reservedUnconfirmed = Precise::string_add($reserved, $unconfirmed);
             $balanceUnconfirmed = Precise::string_add($balance, $unconfirmed);
             if (($code !== null) && (is_array($result) && array_key_exists($code ?? '', $result))) {
-                $result[$code]['used'] = Precise::string_add($result[$code]['used'], $reservedUnconfirmed);
-                $result[$code]['total'] = Precise::string_add($result[$code]['total'], $balanceUnconfirmed);
+                $result[$code] = $this->extend($result[$code], array(
+                    'used' => Precise::string_add($this->safe_string($result[$code], 'used'), $reservedUnconfirmed),
+                    'total' => Precise::string_add($this->safe_string($result[$code], 'total'), $balanceUnconfirmed),
+                ));
             } elseif ($code !== null) {
                 $account = $this->account();
                 $account['used'] = $reservedUnconfirmed;
@@ -767,7 +773,7 @@ class luno extends Exchange {
         return $this->parse_order_book($response, $market['symbol'], $timestamp, 'bids', 'asks', 'price', 'volume');
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             // todo add other statuses
             'PENDING' => 'open',
@@ -795,7 +801,6 @@ class luno extends Exchange {
         //
         $timestamp = $this->safe_integer($order, 'creation_timestamp');
         $status = $this->parse_order_status($this->safe_string($order, 'state'));
-        $status = ($status === 'open') ? $status : $status;
         $side = null;
         $orderType = $this->safe_string($order, 'type');
         if (($orderType === 'ASK') || ($orderType === 'SELL')) {
@@ -977,9 +982,9 @@ class luno extends Exchange {
          *
          * @see https://www.luno.com/en/developers/api#tag/Market/operation/GetTickers
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market $tickers are returned if not assigned
+         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market $tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=ticker-structure ticker structures~
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -993,9 +998,8 @@ class luno extends Exchange {
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             $market = $this->safe_market($id);
-            $symbol = $market['symbol'];
-            $ticker = $tickers[$id];
-            $result[$symbol] = $this->parse_ticker($ticker, $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $result[$symbol] = $this->parse_ticker($this->safe_dict($tickers, $id, array()), $market);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -1336,6 +1340,7 @@ class luno extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $this->safe_string($market, 'symbol', '');
         $request = array(
             'pair' => $market['id'],
         );
@@ -1345,23 +1350,24 @@ class luno extends Exchange {
             $request['type'] = strtoupper($side);
             // todo add createMarketBuyOrderRequires price logic as it is implemented in the other exchanges
             if ($side === 'buy') {
-                $request['counter_volume'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['counter_volume'] = $this->amount_to_precision($precisionSymbol, $amount);
             } else {
-                $request['base_volume'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['base_volume'] = $this->amount_to_precision($precisionSymbol, $amount);
             }
             $response = $this->privatePostMarketorder($this->extend($request, $params));
         } else {
-            $request['volume'] = $this->amount_to_precision($market['symbol'], $amount);
-            $request['price'] = $this->price_to_precision($market['symbol'], $price);
+            $request['volume'] = $this->amount_to_precision($precisionSymbol, $amount);
+            $request['price'] = $this->price_to_precision($precisionSymbol, $price);
             $request['type'] = ($side === 'buy') ? 'BID' : 'ASK';
             $response = $this->privatePostPostorder($this->extend($request, $params));
         }
         if ($response === null) {
             throw new NullResponse($this->id . ' createOrder() returned empty response');
         }
+        $orderId = $this->safe_string($response, 'order_id');
         return $this->safe_order(array(
             'info' => $response,
-            'id' => $response['order_id'],
+            'id' => $orderId,
         ), $market);
     }
 
@@ -1397,12 +1403,11 @@ class luno extends Exchange {
         // by default without entry number or limit number, return most recent entry
         $entryValue = ($entry === null) ? -1 : $entry;
         $limitValue = ($limit === null) ? 1 : $limit;
-        $since = null;
         $request = array(
             'min_row' => $entryValue,
             'max_row' => $this->sum($entryValue, $limitValue),
         );
-        return $this->fetch_ledger($code, $since, $limitValue, $this->extend($request, $params));
+        return $this->fetch_ledger($code, null, $limitValue, $this->extend($request, $params));
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1423,8 +1428,8 @@ class luno extends Exchange {
         $this->load_accounts();
         $currency = null;
         $id = $this->safe_string($params, 'id'); // account id
-        $min_row = $this->safe_value($params, 'min_row');
-        $max_row = $this->safe_value($params, 'max_row');
+        $minRowParam = $this->safe_integer($params, 'min_row');
+        $maxRowParam = $this->safe_integer($params, 'max_row');
         if ($id === null) {
             if ($code === null) {
                 throw new ArgumentsRequired($this->id . ' fetchLedger() requires a currency code argument if no account id specified in params');
@@ -1437,20 +1442,19 @@ class luno extends Exchange {
             }
             $id = $this->safe_string($account, 'id');
         }
-        if ($min_row === null && $max_row === null) {
-            $max_row = 0; // Default to most recent transactions
-            $min_row = -1000; // Maximum number of records supported
-        } elseif ($min_row === null || $max_row === null) {
+        if (($minRowParam === null || $maxRowParam === null) && ($minRowParam !== null || $maxRowParam !== null)) {
             throw new ExchangeError($this->id . " fetchLedger() require both params 'max_row' and 'min_row' or neither to be defined");
         }
-        if ($limit !== null && $max_row - $min_row > $limit) {
-            if ($max_row <= 0) {
-                $min_row = $max_row - $limit;
-            } elseif ($min_row > 0) {
-                $max_row = $min_row . $limit;
-            }
+        $maxRowBase = $this->safe_integer($params, 'max_row', 0); // Default to most recent transactions
+        $minRowBase = $this->safe_integer($params, 'min_row', -1000); // Maximum number of records supported
+        $limitApplies = ($limit !== null) && ($maxRowBase - $minRowBase > $limit);
+        $min_row = ($limitApplies && ($limit !== null) && $maxRowBase <= 0) ? $maxRowBase - $limit : $minRowBase;
+        $max_row = $maxRowBase;
+        if ($limitApplies && $maxRowBase > 0 && $minRowBase > 0) {
+            $max_row = $minRowBase . $limit;
         }
-        if ($max_row - $min_row > 1000) {
+        $limitAdjusts = $limitApplies && ($maxRowBase <= 0 || $minRowBase > 0); // max_row - min_row becomes limit
+        if (($limitAdjusts && $limit > 1000) || (!$limitAdjusts && $maxRowBase - $minRowBase > 1000)) {
             throw new ExchangeError($this->id . " fetchLedger() requires the params 'max_row' - 'min_row' <= 1000");
         }
         $request = array(
@@ -1463,7 +1467,7 @@ class luno extends Exchange {
         return $this->parse_ledger($entries, $currency, $since, $limit);
     }
 
-    public function parse_ledger_comment(mixed $comment) {
+    public function parse_ledger_comment(string $comment): array {
         $words = explode(' ', $comment);
         $types = array(
             'Withdrawal' => 'fee',
@@ -1506,12 +1510,12 @@ class luno extends Exchange {
         $available_delta = $this->safe_string($entry, 'available_delta');
         $balance_delta = $this->safe_string($entry, 'balance_delta');
         $after = $this->safe_string($entry, 'balance');
-        $comment = $this->safe_string($entry, 'description');
+        $comment = $this->safe_string($entry, 'description', '');
         $before = $after;
         $amount = '0.0';
         $result = $this->parse_ledger_comment($comment);
-        $type = $result['type'];
-        $referenceId = $result['referenceId'];
+        $resultType = $this->safe_string($result, 'type');
+        $resultReferenceId = $this->safe_string($result, 'referenceId');
         $direction = null;
         $status = null;
         if (!Precise::string_equals($balance_delta, '0.0')) {
@@ -1535,9 +1539,9 @@ class luno extends Exchange {
             'id' => $id,
             'direction' => $direction,
             'account' => $account_id,
-            'referenceId' => $referenceId,
+            'referenceId' => $resultReferenceId,
             'referenceAccount' => null,
-            'type' => $type,
+            'type' => $resultType,
             'currency' => $code,
             'amount' => $this->parse_to_numeric($amount),
             'timestamp' => $timestamp,
@@ -1696,13 +1700,16 @@ class luno extends Exchange {
         //     }
         //
         $result = $this->deposit_withdraw_fee($response);
-        $result['withdraw']['fee'] = $this->safe_number($response, 'fee');
-        $result['withdraw']['percentage'] = false;
+        $result['withdraw'] = array(
+            'fee' => $this->safe_number($response, 'fee'),
+            'percentage' => false,
+        );
         return $this->assign_default_deposit_withdraw_fees($result, $currency);
     }
 
-    public function sign(string $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $apiUrl = $this->safe_string($this->urls['api'], $api);
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -1712,22 +1719,22 @@ class luno extends Exchange {
         if (count($query) > 0) {
             $url .= '?' . $this->urlencode($query);
         }
-        if (($api === 'private') || ($api === 'exchangePrivate')) {
+        if (($apiName === 'private') || ($apiName === 'exchangePrivate')) {
             $this->check_required_credentials();
             $auth = base64_encode($this->apiKey . ':' . $this->secret);
             $requestHeaders = array(
                 'Authorization' => 'Basic ' . $auth,
             );
         }
-        $headersResolved = ($requestHeaders === null) ? $headers : $requestHeaders;
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headersResolved );
+        $headersResolved = $requestHeaders;
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
-        $error = $this->safe_value($response, 'error');
+        $error = $this->safe_string($response, 'error');
         if ($error !== null) {
             $feedback = $this->id . ' ' . $this->json($response);
             $errorCode = $this->safe_string($response, 'error_code');

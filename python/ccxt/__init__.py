@@ -22,7 +22,7 @@
 
 # ----------------------------------------------------------------------------
 
-__version__ = '4.5.85'
+__version__ = '4.5.97'
 
 # ----------------------------------------------------------------------------
 
@@ -97,6 +97,7 @@ from ccxt.binanceus import binanceus                                  # noqa: F4
 from ccxt.binanceusdm import binanceusdm                              # noqa: F401
 from ccxt.bingx import bingx                                          # noqa: F401
 from ccxt.bit2c import bit2c                                          # noqa: F401
+from ccxt.bit2me import bit2me                                        # noqa: F401
 from ccxt.bitbank import bitbank                                      # noqa: F401
 from ccxt.bitbns import bitbns                                        # noqa: F401
 from ccxt.bitfinex import bitfinex                                    # noqa: F401
@@ -120,7 +121,6 @@ from ccxt.bullish import bullish                                      # noqa: F4
 from ccxt.bybit import bybit                                          # noqa: F401
 from ccxt.bybiteu import bybiteu                                      # noqa: F401
 from ccxt.bybitid import bybitid                                      # noqa: F401
-from ccxt.bydfi import bydfi                                          # noqa: F401
 from ccxt.cex import cex                                              # noqa: F401
 from ccxt.coinbase import coinbase                                    # noqa: F401
 from ccxt.coinbaseexchange import coinbaseexchange                    # noqa: F401
@@ -153,6 +153,7 @@ from ccxt.htx import htx                                              # noqa: F4
 from ccxt.hyperliquid import hyperliquid                              # noqa: F401
 from ccxt.independentreserve import independentreserve                # noqa: F401
 from ccxt.indodax import indodax                                      # noqa: F401
+from ccxt.interactivebrokers import interactivebrokers                # noqa: F401
 from ccxt.kraken import kraken                                        # noqa: F401
 from ccxt.krakenfutures import krakenfutures                          # noqa: F401
 from ccxt.kucoin import kucoin                                        # noqa: F401
@@ -177,6 +178,7 @@ from ccxt.paradex import paradex                                      # noqa: F4
 from ccxt.paymium import paymium                                      # noqa: F401
 from ccxt.phemex import phemex                                        # noqa: F401
 from ccxt.poloniex import poloniex                                    # noqa: F401
+from ccxt.polymarket import polymarket                                # noqa: F401
 from ccxt.revolutx import revolutx                                    # noqa: F401
 from ccxt.tokocrypto import tokocrypto                                # noqa: F401
 from ccxt.toobit import toobit                                        # noqa: F401
@@ -202,6 +204,7 @@ exchanges = [
     'binanceusdm',
     'bingx',
     'bit2c',
+    'bit2me',
     'bitbank',
     'bitbns',
     'bitfinex',
@@ -225,7 +228,6 @@ exchanges = [
     'bybit',
     'bybiteu',
     'bybitid',
-    'bydfi',
     'cex',
     'coinbase',
     'coinbaseexchange',
@@ -258,6 +260,7 @@ exchanges = [
     'hyperliquid',
     'independentreserve',
     'indodax',
+    'interactivebrokers',
     'kraken',
     'krakenfutures',
     'kucoin',
@@ -282,6 +285,7 @@ exchanges = [
     'paymium',
     'phemex',
     'poloniex',
+    'polymarket',
     'revolutx',
     'tokocrypto',
     'toobit',

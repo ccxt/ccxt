@@ -1,0 +1,2 @@
+# Fixture logs are test inputs (the repo root ignores *.log).
+!*.log

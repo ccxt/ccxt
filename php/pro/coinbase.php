@@ -8,12 +8,14 @@ namespace ccxt\pro;
 use Exception; // a common import
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
+use ccxt\NotSupported;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCacheBySymbolById;
+use ccxt\pro\ArrayCacheByTimestamp;
 
 class coinbase extends \ccxt\async\coinbase {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -28,7 +30,7 @@ class coinbase extends \ccxt\async\coinbase {
                 'fetchTradesWs' => false,
                 'watchBalance' => false,
                 'watchMyTrades' => false,
-                'watchOHLCV' => false,
+                'watchOHLCV' => true,
                 'watchOrderBook' => true,
                 'watchOrderBookForSymbols' => true,
                 'watchOrders' => true,
@@ -59,11 +61,11 @@ class coinbase extends \ccxt\async\coinbase {
         ));
     }
 
-    public function subscribe(string $name, bool $isPrivate, mixed $symbol = null, $params = array()) {
+    public function subscribe(string $name, bool $isPrivate = false, ?string $symbol = null, $params = array()) {
         return Async\async(self::do_subscribe(...))($name, $isPrivate, $symbol, $params);
     }
 
-    private function do_subscribe(string $name, bool $isPrivate, mixed $symbol = null, $params = array()) {
+    private function do_subscribe(string $name, bool $isPrivate = false, ?string $symbol = null, $params = array()) {
         /**
          * @ignore
          * subscribes to a websocket channel
@@ -82,19 +84,13 @@ class coinbase extends \ccxt\async\coinbase {
         $market = null;
         $messageHash = $name;
         $productIds = array();
-        if ((gettype($symbol) === 'array' && array_keys($symbol) === array_keys(array_keys($symbol)))) {
-            $symbols = $this->market_symbols($symbol);
-            $marketIds = $this->market_ids($symbols);
-            if ($marketIds === null) {
-                $productIds = array();
-            } else {
-                $productIds = $marketIds;
-            }
-            $messageHash = $messageHash . '::' . implode(',', $symbols);
-        } elseif ($symbol !== null) {
+        $authIds = array();
+        if ($symbol !== null) {
             $market = $this->market($symbol);
             $messageHash = $name . '::' . $symbol;
-            $productIds = array( $this->safe_string($market, 'id') );
+            $marketId = $this->safe_string($market, 'id', '');
+            $productIds = array( $marketId );
+            $authIds[] = $marketId;
         }
         $url = $this->urls['api']['ws'];
         $subscribe = array(
@@ -106,16 +102,16 @@ class coinbase extends \ccxt\async\coinbase {
             // 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         );
         if ($isPrivate) {
-            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, $productIds));
+            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         return Async\await($this->watch($url, $messageHash, $subscribe, $messageHash));
     }
 
-    public function un_subscribe(string $topic, string $name, bool $isPrivate, mixed $symbol = null) {
+    public function un_subscribe(string $topic, string $name, bool $isPrivate = false, ?string $symbol = null) {
         return Async\async(self::do_un_subscribe(...))($topic, $name, $isPrivate, $symbol);
     }
 
-    private function do_un_subscribe(string $topic, string $name, bool $isPrivate, mixed $symbol = null) {
+    private function do_un_subscribe(string $topic, string $name, bool $isPrivate = false, ?string $symbol = null) {
         /**
          * @ignore
          * unSubscribes to a websocket channel
@@ -139,21 +135,16 @@ class coinbase extends \ccxt\async\coinbase {
         $watchMessageHash = $name;
         $unWatchMessageHash = 'unsubscribe:' . $name;
         $productIds = array();
-        if ((gettype($symbol) === 'array' && array_keys($symbol) === array_keys(array_keys($symbol)))) {
-            $symbols = $this->market_symbols($symbol);
-            $marketIds = $this->market_ids($symbols);
-            if ($marketIds === null) {
-                $productIds = array();
-            } else {
-                $productIds = $marketIds;
-            }
-            $watchMessageHash = $watchMessageHash . '::' . implode(',', $symbols);
-            $unWatchMessageHash = $unWatchMessageHash . '::' . implode(',', $symbols);
-        } elseif ($symbol !== null) {
+        $authIds = array();
+        $subscriptionSymbols = array();
+        if ($symbol !== null) {
             $market = $this->market($symbol);
             $watchMessageHash = $name . '::' . $symbol;
-            $unWatchMessageHash = $unWatchMessageHash . '::' . $symbol;
-            $productIds = array( $this->safe_string($market, 'id') );
+            $unWatchMessageHash = 'unsubscribe:' . $name . '::' . $symbol;
+            $marketId = $this->safe_string($market, 'id', '');
+            $productIds = array( $marketId );
+            $authIds[] = $marketId;
+            $subscriptionSymbols[] = $market['symbol'];
         }
         $url = $this->urls['api']['ws'];
         // '{"type": "unsubscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channel": "ticker"}'
@@ -167,10 +158,10 @@ class coinbase extends \ccxt\async\coinbase {
             'subMessageHashes' => array( $watchMessageHash ),
             'topic' => $topic,
             'unsubscribe' => true,
-            'symbols' => array( $symbol ),
+            'symbols' => $subscriptionSymbols,
         );
         if ($isPrivate) {
-            $message = $this->extend($message, $this->create_ws_auth($name, $productIds));
+            $message = $this->extend($message, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         $this->options['unSubscription'] = $subscription;
         $res = Async\await($this->watch($url, $unWatchMessageHash, $message, $unWatchMessageHash, $subscription));
@@ -179,11 +170,11 @@ class coinbase extends \ccxt\async\coinbase {
         return $res;
     }
 
-    public function subscribe_multiple(string $name, bool $isPrivate, ?array $symbols = null, $params = array()) {
+    public function subscribe_multiple(string $name, bool $isPrivate = false, ?array $symbols = null, $params = array()) {
         return Async\async(self::do_subscribe_multiple(...))($name, $isPrivate, $symbols, $params);
     }
 
-    private function do_subscribe_multiple(string $name, bool $isPrivate, ?array $symbols = null, $params = array()) {
+    private function do_subscribe_multiple(string $name, bool $isPrivate = false, ?array $symbols = null, $params = array()) {
         /**
          * @ignore
          * subscribes to a websocket channel
@@ -200,13 +191,15 @@ class coinbase extends \ccxt\async\coinbase {
             Async\await($this->load_markets());
         }
         $productIds = array();
+        $authIds = array();
         $messageHashes = array();
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $marketId = $market['id'];
+            $marketId = $this->safe_string($market, 'id', '');
             $productIds[] = $marketId;
+            $authIds[] = $marketId;
             $messageHashes[] = $name . '::' . $symbol;
         }
         $url = $this->urls['api']['ws'];
@@ -216,16 +209,16 @@ class coinbase extends \ccxt\async\coinbase {
             'channel' => $name,
         );
         if ($isPrivate) {
-            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, $productIds));
+            $subscribe = $this->extend($subscribe, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         return Async\await($this->watch_multiple($url, $messageHashes, $subscribe, $messageHashes));
     }
 
-    public function un_subscribe_multiple(string $topic, string $name, bool $isPrivate, ?array $symbols = null, $params = array()) {
+    public function un_subscribe_multiple(string $topic, string $name, bool $isPrivate = false, ?array $symbols = null, $params = array()) {
         return Async\async(self::do_un_subscribe_multiple(...))($topic, $name, $isPrivate, $symbols, $params);
     }
 
-    private function do_un_subscribe_multiple(string $topic, string $name, bool $isPrivate, ?array $symbols = null, $params = array()) {
+    private function do_un_subscribe_multiple(string $topic, string $name, bool $isPrivate = false, ?array $symbols = null, $params = array()) {
         /**
          * @ignore
          * unsubscribes to a websocket channel
@@ -247,14 +240,16 @@ class coinbase extends \ccxt\async\coinbase {
             Async\await($this->load_markets());
         }
         $productIds = array();
+        $authIds = array();
         $watchMessageHashes = array();
         $unWatchMessageHashes = array();
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         for ($i = 0; $i < count($symbolsNormalized); $i++) {
             $symbol = $symbolsNormalized[$i];
             $market = $this->market($symbol);
-            $marketId = $market['id'];
+            $marketId = $this->safe_string($market, 'id', '');
             $productIds[] = $marketId;
+            $authIds[] = $marketId;
             $watchMessageHashes[] = $name . '::' . $symbol;
             $unWatchMessageHashes[] = 'unsubscribe:' . $name . '::' . $symbol;
         }
@@ -265,7 +260,7 @@ class coinbase extends \ccxt\async\coinbase {
             'channel' => $name,
         );
         if ($isPrivate) {
-            $message = $this->extend($message, $this->create_ws_auth($name, $productIds));
+            $message = $this->extend($message, $this->create_ws_auth($name, implode(',', $authIds)));
         }
         $subscription = array(
             'messageHashes' => $unWatchMessageHashes,
@@ -281,26 +276,28 @@ class coinbase extends \ccxt\async\coinbase {
         return $res;
     }
 
-    public function create_ws_auth(string $name, array $productIds): array {
+    public function create_ws_auth(string $name, string $productIdsJoined): array {
         $subscribe = array();
         $timestamp = $this->number_to_string($this->seconds());
         $this->check_required_credentials();
         $isCloudAPiKey = (mb_strpos($this->apiKey, 'organizations/') !== false) || (str_starts_with($this->secret, '-----BEGIN'));
-        $auth = $timestamp . $name . implode(',', $productIds);
-        if (!$isCloudAPiKey) {
+        $isV2CloudAPiKey = $this->isEddsaApiKey();
+        $auth = $timestamp . $name . $productIdsJoined;
+        if (!$isCloudAPiKey && !$isV2CloudAPiKey) {
             $subscribe['api_key'] = $this->apiKey;
             $subscribe['timestamp'] = $timestamp;
             $subscribe['signature'] = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
         } else {
-            if (str_starts_with($this->apiKey, '-----BEGIN')) {
+            if ($isCloudAPiKey && str_starts_with($this->apiKey, '-----BEGIN')) {
                 throw new ArgumentsRequired($this->id . ' apiKey should contain the name (eg => organizations/3b910e93....) and not the public key');
             }
             $currentToken = $this->safe_string($this->options, 'wsToken');
-            $tokenTimestamp = $this->safe_integer($this->options, 'wsTokenTimestamp', 0);
+            $tokenTimestamp = $this->parse_to_int($this->safe_integer($this->options, 'wsTokenTimestamp', 0));
             $seconds = $this->seconds();
-            if ($currentToken === null || $tokenTimestamp + 120 < $seconds) {
+            $tokenExpiry = $tokenTimestamp + 90;
+            if ($currentToken === null || $tokenExpiry < $seconds) {
                 // we should generate new token
-                $token = $this->create_auth_token($seconds);
+                $token = $this->create_auth_token($seconds, '', null, $this->isEddsaApiKey());
                 $this->options['wsToken'] = $token;
                 $this->options['wsTokenTimestamp'] = $seconds;
             }
@@ -368,15 +365,15 @@ class coinbase extends \ccxt\async\coinbase {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsResolved = $symbols;
+        $symbolsResolved = $this->market_symbols($symbols);
         if ($symbols === null) {
-            $symbolsResolved = $this->symbols;
+            $symbolsResolved = $this->market_symbols($this->symbols);
         }
         $name = 'ticker_batch';
         $ticker = Async\await($this->subscribe_multiple($name, false, $symbolsResolved, $params));
         if ($this->newUpdates) {
             $tickers = array();
-            $symbol = $ticker['symbol'];
+            $symbol = $this->safe_string($ticker, 'symbol', '');
             $tickers[$symbol] = $ticker;
             return $tickers;
         }
@@ -505,7 +502,7 @@ class coinbase extends \ccxt\async\coinbase {
             $tickersObj = $this->safe_dict($events, $i);
             $tickers = $this->safe_list($tickersObj, 'tickers', array());
             for ($j = 0; $j < count($tickers); $j++) {
-                $ticker = $tickers[$j];
+                $ticker = $this->safe_dict($tickers, $j, array());
                 $wsMarketId = $this->safe_string($ticker, 'product_id');
                 if ($wsMarketId === null) {
                     continue;
@@ -513,7 +510,7 @@ class coinbase extends \ccxt\async\coinbase {
                 $result = $this->parse_ws_ticker($ticker);
                 $result['timestamp'] = $timestamp;
                 $result['datetime'] = $datetime;
-                $symbol = $result['symbol'];
+                $symbol = $this->safe_string($result, 'symbol', '');
                 if ($symbol !== null) {
                     $this->tickers[$symbol] = $result;
                 }
@@ -571,6 +568,96 @@ class coinbase extends \ccxt\async\coinbase {
             'baseVolume' => $this->safe_string($ticker, 'volume_24_h'),
             'quoteVolume' => null,
         ));
+    }
+
+    public function watch_ohlcv(string $symbol, string $timeframe = '5m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
+    }
+
+    private function do_watch_ohlcv(string $symbol, string $timeframe = '5m', ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * watches historical candlestick data containing the open, high, low, close price, and volume of a market
+         *
+         * @see https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/websocket/websocket-channels#candles-channel
+         *
+         * @param {string} $symbol unified $symbol of the market to fetch OHLCV data for
+         * @param {string} $timeframe the length of time each candle represents, only 5m is supported
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+         */
+        if ($timeframe !== '5m') {
+            throw new NotSupported($this->id . ' watchOHLCV() only supports the 5m timeframe');
+        }
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolValue = $this->symbol($symbol);
+        $name = 'candles';
+        $ohlcv = Async\await($this->subscribe($name, false, $symbolValue, $params));
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $ohlcv->getLimit($symbolValue, $limit);
+        }
+        return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
+    }
+
+    public function handle_ohlcv(Client $client, mixed $message) {
+        //
+        //     {
+        //         "channel": "candles",
+        //         "timestamp": "2023-06-09T20:19:35.39625135Z",
+        //         "sequence_num": 0,
+        //         "events": [
+        //             {
+        //                 "type": "snapshot",
+        //                 "candles": [
+        //                     {
+        //                         "start": "1688998200",
+        //                         "high": "1867.72",
+        //                         "low": "1865.63",
+        //                         "open": "1867.38",
+        //                         "close": "1866.81",
+        //                         "volume": "0.20269406",
+        //                         "product_id": "ETH-USD"
+        //                     }
+        //                 ]
+        //             }
+        //         ]
+        //     }
+        //
+        $events = $this->safe_list($message, 'events', array());
+        $timeframe = '5m';
+        for ($i = 0; $i < count($events); $i++) {
+            $event = $events[$i];
+            $candles = $this->safe_list($event, 'candles', array());
+            for ($j = 0; $j < count($candles); $j++) {
+                $candle = $candles[$j];
+                $marketId = $this->safe_string($candle, 'product_id');
+                $market = $this->safe_market($marketId);
+                $symbol = $market['symbol'];
+                $parsed = array(
+                    $this->safe_timestamp($candle, 'start'),
+                    $this->safe_number($candle, 'open'),
+                    $this->safe_number($candle, 'high'),
+                    $this->safe_number($candle, 'low'),
+                    $this->safe_number($candle, 'close'),
+                    $this->safe_number($candle, 'volume'),
+                );
+                $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+                $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe);
+                if ($stored === null) {
+                    $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                    $stored = new ArrayCacheByTimestamp($limit);
+                    $this->ohlcvs[$symbol][$timeframe] = $stored;
+                }
+                $stored->append($parsed);
+                $messageHash = 'candles::' . $symbol;
+                $client->resolve($stored, $messageHash);
+                $this->try_resolve_usdc($client, $messageHash, $stored);
+            }
+        }
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -743,7 +830,7 @@ class coinbase extends \ccxt\async\coinbase {
         }
         $name = 'level2';
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $orderbook = Async\await($this->subscribe($name, false, $symbolValue, $params));
         return $orderbook->limit();
     }
@@ -793,7 +880,7 @@ class coinbase extends \ccxt\async\coinbase {
         return $orderbook->limit();
     }
 
-    public function handle_trade(mixed $client, array $message) {
+    public function handle_trade(Client $client, array $message) {
         //
         //    {
         //        "channel": "market_trades",
@@ -842,15 +929,14 @@ class coinbase extends \ccxt\async\coinbase {
             // coinbase sends trades newest-first, append them in reverse so the cache stays sorted by ascending timestamp
             $tradesLength = count($currentTrades);
             for ($j = 0; $j < $tradesLength; $j++) {
-                $item = $currentTrades[$tradesLength - $j - 1];
-                $tradesArray->append($this->parse_trade($item));
+                $tradesArray->append($this->parse_trade($this->safe_dict($currentTrades, $tradesLength - $j - 1, array())));
             }
         }
         $client->resolve($tradesArray, $messageHash);
         $this->try_resolve_usdc($client, $messageHash, $tradesArray);
     }
 
-    public function handle_order(mixed $client, array $message) {
+    public function handle_order(Client $client, array $message) {
         //
         //    {
         //        "channel": "user",
@@ -884,6 +970,7 @@ class coinbase extends \ccxt\async\coinbase {
             return;
         }
         $marketIds = array();
+        $seenMarketIds = array();
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheBySymbolById($limit);
@@ -900,7 +987,8 @@ class coinbase extends \ccxt\async\coinbase {
                 $cachedOrders = $this->orders;
                 $marketId = $this->safe_string($responseOrder, 'product_id');
                 if ($marketId !== null) {
-                    if (!(is_array($marketIds) && array_key_exists($marketId ?? '', $marketIds))) {
+                    if (!(is_array($seenMarketIds) && array_key_exists($marketId ?? '', $seenMarketIds))) {
+                        $seenMarketIds[$marketId] = true;
                         $marketIds[] = $marketId;
                     }
                 }
@@ -968,7 +1056,7 @@ class coinbase extends \ccxt\async\coinbase {
         ));
     }
 
-    public function handle_order_book_helper(mixed $orderbook, mixed $updates) {
+    public function handle_order_book_helper(mixed $orderbook, array $updates) {
         for ($i = 0; $i < count($updates); $i++) {
             $trade = $this->safe_dict($updates, $i);
             $sideId = $this->safe_string($trade, 'side');
@@ -980,7 +1068,7 @@ class coinbase extends \ccxt\async\coinbase {
         }
     }
 
-    public function handle_order_book(mixed $client, array $message) {
+    public function handle_order_book(Client $client, array $message) {
         //
         //    {
         //        "channel": "l2_data",
@@ -1020,19 +1108,24 @@ class coinbase extends \ccxt\async\coinbase {
             $marketId = $this->safe_string($event, 'product_id');
             // sometimes we subscribe to BTC/USDC and coinbase returns BTC/USD, as they are aliases
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $messageHash = 'level2::' . $symbol;
             $subscription = $this->safe_dict($client->subscriptions, $messageHash, array());
             $limit = $this->safe_integer($subscription, 'limit');
             $type = $this->safe_string($event, 'type');
             if ($type === 'snapshot') {
-                $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
-            }
-            // unknown bug, can't reproduce, but sometimes orderbook is undefined
-            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) && $this->orderbooks[$symbol] === null) {
+                if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                    $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+                }
+            } elseif (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                // an update can arrive after unWatchOrderBook deleted the orderbook (or before any snapshot)
                 continue;
             }
             $orderbook = $this->orderbooks[$symbol];
+            if ($type === 'snapshot') {
+                // reset in place so consumers holding a reference keep receiving updates after a resync
+                $orderbook->reset(array());
+            }
             $this->handle_order_book_helper($orderbook, $updates);
             $orderbook['timestamp'] = $this->parse8601($datetime);
             $orderbook['datetime'] = $datetime;
@@ -1072,16 +1165,18 @@ class coinbase extends \ccxt\async\coinbase {
         $events = $this->safe_list($message, 'events', array());
         $firstEvent = $this->safe_dict($events, 0, array());
         $isUnsub = (is_array($firstEvent) && array_key_exists('subscriptions' ?? '', $firstEvent));
-        $subKeys = is_array($firstEvent['subscriptions']) ? array_keys($firstEvent['subscriptions']) : array();
+        $subKeys = is_array($this->safe_dict($firstEvent, 'subscriptions', array())) ? array_keys($this->safe_dict($firstEvent, 'subscriptions', array())) : array();
         $subKeysLength = count($subKeys);
         if ($isUnsub && $subKeysLength === 0) {
             $unSubObject = $this->safe_dict($this->options, 'unSubscription', array());
-            $messageHashes = $this->safe_list($unSubObject, 'messageHashes', array());
+            $messageHashes = $this->safe_string_list($unSubObject, array( 'messageHashes' ));
             $subMessageHashes = $this->safe_list($unSubObject, 'subMessageHashes', array());
-            for ($i = 0; $i < count($messageHashes); $i++) {
-                $messageHash = $messageHashes[$i];
-                $subHash = $subMessageHashes[$i];
-                $this->clean_unsubscription($client, $subHash, $messageHash);
+            if ($messageHashes !== null) {
+                for ($i = 0; $i < count($messageHashes); $i++) {
+                    $messageHash = $messageHashes[$i];
+                    $subHash = $subMessageHashes[$i];
+                    $this->clean_unsubscription($client, $subHash, $messageHash);
+                }
             }
             $this->clean_cache($unSubObject);
         }
@@ -1114,6 +1209,7 @@ class coinbase extends \ccxt\async\coinbase {
             'subscriptions' => array($this, 'handle_subscription_status'),
             'ticker' => array($this, 'handle_tickers'),
             'ticker_batch' => array($this, 'handle_tickers'),
+            'candles' => array($this, 'handle_ohlcv'),
             'market_trades' => array($this, 'handle_trade'),
             'user' => array($this, 'handle_order'),
             'l2_data' => array($this, 'handle_order_book'),

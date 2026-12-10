@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class pacifica extends \ccxt\async\pacifica {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -84,7 +84,11 @@ class pacifica extends \ccxt\async\pacifica {
                 $headers['PF-API-KEY'] = $this->options['apiKey'];
             }
         }
-        $this->options['ws']['options']['headers'] = $headers;
+        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsSubOptions = $this->safe_dict($wsOptions, 'options', array());
+        $wsSubOptions['headers'] = $headers;
+        $wsOptions['options'] = $wsSubOptions;
+        $this->options['ws'] = $wsOptions;
     }
 
     public function create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -124,7 +128,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -214,7 +220,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -282,7 +290,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -316,7 +326,7 @@ class pacifica extends \ccxt\async\pacifica {
         $results = $this->safe_list($data, 'results', array());
         $ordersToReturn = array();
         for ($i = 0; $i < count($results); $i++) {
-            $order = $this->safe_dict($results, $i);
+            $order = $this->safe_dict($results, $i, array());
             $error = $this->safe_string($order, 'error');
             $success = $this->safe_bool($order, 'success', false);
             $marketId = $this->safe_string($order, 'symbol');
@@ -324,7 +334,7 @@ class pacifica extends \ccxt\async\pacifica {
             $orderId = $this->safe_string($order, 'i');
             $clientOrderId = $this->safe_string($order, 'I');
             $status = null;
-            if (($error !== null) || ($success !== true)) {
+            if (($error !== null) || (!$success)) {
                 $status = 'closed';
             } else {
                 $status = 'canceled';
@@ -367,7 +377,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -432,7 +444,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -484,7 +498,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -528,7 +544,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -581,7 +599,7 @@ class pacifica extends \ccxt\async\pacifica {
         $entry = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($entry, 's');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $levels = $this->safe_list($entry, 'l', array());
         $result = array(
             'bids' => $this->safe_list($levels, 0, array()),
@@ -593,13 +611,13 @@ class pacifica extends \ccxt\async\pacifica {
         if (($nonce !== null) && ($nonce !== 0)) {
             $snapshot['nonce'] = $nonce;
         }
+        $messageHash = 'orderbook:' . $symbol;
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $ob = $this->order_book($snapshot);
             $this->orderbooks[$symbol] = $ob;
         }
         $orderbook = $this->orderbooks[$symbol];
         $orderbook->reset($snapshot);
-        $messageHash = 'orderbook:' . $symbol;
         $client->resolve($orderbook, $messageHash);
     }
 
@@ -646,7 +664,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -688,7 +708,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -726,14 +748,16 @@ class pacifica extends \ccxt\async\pacifica {
         $symbolResolved = null;
         if ($symbol !== null) {
             $symbolResolved = $this->symbol($symbol);
-            $messageHash .= ':' . $symbolResolved;
+            $messageHash = 'myTrades:' . $symbolResolved;
         }
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -781,7 +805,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -820,21 +846,16 @@ class pacifica extends \ccxt\async\pacifica {
         $parsedTickers = array();
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
-            $info = $data[$i];
-            $marketId = $this->safe_string($info, 'symbol');
+            $marketId = $this->safe_string($data[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ws_ticker($info, $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $ticker = $this->parse_ticker($this->safe_dict($data, $i, array()), $market);
             $this->tickers[$symbol] = $ticker;
             $parsedTickers[] = $ticker;
         }
         $tickers = $this->index_by($parsedTickers, 'symbol');
         $client->resolve($tickers, 'tickers');
         return true;
-    }
-
-    public function parse_ws_ticker(array $rawTicker, ?array $market = null): array {
-        return $this->parse_ticker($rawTicker, $market);
     }
 
     public function handle_my_trades(Client $client, array $message) {
@@ -876,7 +897,7 @@ class pacifica extends \ccxt\async\pacifica {
         for ($i = 0; $i < count($data); $i++) {
             $rawTrade = $data[$i];
             $parsed = $this->parse_ws_trade($rawTrade);
-            $symbol = $parsed['symbol'];
+            $symbol = $this->safe_string($parsed, 'symbol');
             if ($symbol !== null) {
                 $symbols[$symbol] = true;
             }
@@ -884,7 +905,7 @@ class pacifica extends \ccxt\async\pacifica {
         }
         $keys = is_array($symbols) ? array_keys($symbols) : array();
         for ($i = 0; $i < count($keys); $i++) {
-            $currentMessageHash = 'myTrades:' . $keys[$i];
+            $currentMessageHash = 'myTrades:' . $this->safe_string($keys, $i, '');
             $client->resolve($trades, $currentMessageHash);
         }
         // non-symbol specific
@@ -912,14 +933,16 @@ class pacifica extends \ccxt\async\pacifica {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade:' . $symbolValue;
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -957,7 +980,7 @@ class pacifica extends \ccxt\async\pacifica {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $subMessageHash = 'trade:' . $symbolValue;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $isTestnet = $this->isSandboxModeEnabled;
@@ -965,7 +988,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -1002,7 +1027,8 @@ class pacifica extends \ccxt\async\pacifica {
         $first = $this->safe_dict($entry, 0, array());
         $marketId = $this->safe_string($first, 's');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trade:' . $symbol;
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
@@ -1014,7 +1040,6 @@ class pacifica extends \ccxt\async\pacifica {
             $trade = $this->parse_ws_trade($data);
             $trades->append($trade);
         }
-        $messageHash = 'trade:' . $symbol;
         $client->resolve($trades, $messageHash);
     }
 
@@ -1058,7 +1083,7 @@ class pacifica extends \ccxt\async\pacifica {
         $amount = $this->safe_string($trade, 'a');
         $marketId = $this->safe_string($trade, 's');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string($trade, 'h');
         $fee = $this->safe_string($trade, 'f');
         $side = $this->safe_string_2($trade, 'ts', 'd');
@@ -1119,14 +1144,16 @@ class pacifica extends \ccxt\async\pacifica {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $isTestnet = $this->isSandboxModeEnabled;
         $parsedTf = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $urlKey = 'api';
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -1167,13 +1194,15 @@ class pacifica extends \ccxt\async\pacifica {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -1217,19 +1246,18 @@ class pacifica extends \ccxt\async\pacifica {
         if ($timeframe === null) {
             return;
         }
+        $messageHash = 'candles:' . $timeframe . ':' . $symbol;
         if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
             $this->ohlcvs[$symbol] = array();
         }
-        $symbolOhlcvs = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $ohlcv = $this->safe_value($symbolOhlcvs, $timeframe);
+        $ohlcv = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
         if ($ohlcv === null) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
             $ohlcv = new ArrayCacheByTimestamp($limit);
-            $symbolOhlcvs[$timeframe] = $ohlcv;
+            $this->ohlcvs[$symbol][$timeframe] = $ohlcv;
         }
         $parsed = $this->parse_ohlcv($data);
         $ohlcv->append($parsed);
-        $messageHash = 'candles:' . $timeframe . ':' . $symbol;
         $client->resolve($ohlcv, $messageHash);
     }
 
@@ -1260,14 +1288,16 @@ class pacifica extends \ccxt\async\pacifica {
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash = $messageHash . ':' . $symbolResolved;
+            $messageHash = $messageHash . ':' . $this->safe_string($market, 'symbol', '');
         }
         $isTestnet = $this->isSandboxModeEnabled;
         $urlKey = 'api';
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -1314,7 +1344,9 @@ class pacifica extends \ccxt\async\pacifica {
         if ($isTestnet) {
             $urlKey = 'test';
         }
-        $url = $this->safe_string($this->urls[$urlKey]['ws'], 'public');
+        $apiUrls = $this->safe_dict($this->urls, $urlKey, array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $url = $this->safe_string($wsUrls, 'public');
         if ($url === null) {
             throw new ExchangeError($this->id . ' has no websocket url for this endpoint');
         }
@@ -1388,7 +1420,7 @@ class pacifica extends \ccxt\async\pacifica {
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // 'rl' key is present only when a rate-limited API key is used
         // {"id":"64107e37-a999-4b90-a3cf-b4322ae110d9","type":"cancel_order","code":420,"err":"Failed to cancel order","t":1769474703073,"rl":{"r":1245,"q":1250,"t":56}}
@@ -1400,8 +1432,11 @@ class pacifica extends \ccxt\async\pacifica {
         if ($id === null) {
             $id = $this->safe_string($data, 'id');
         }
+        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $wsHeaders = $this->safe_dict($wsOptions, 'options', array());
+        $wsHeadersFinal = $this->safe_dict($wsHeaders, 'headers', array());
         try {
-            $this->handle_errors(0, $error, '', $postType, $this->options['ws']['options']['headers'], $this->json($data), $message, array(), array());
+            $this->handle_errors(0, $error, '', $postType, $wsHeadersFinal, $this->json($data), $message, array(), null);
         } catch (Exception $e) {
             $client->reject($e, $id);
             return true;
@@ -1456,7 +1491,7 @@ class pacifica extends \ccxt\async\pacifica {
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
         if (($symbol !== null) && (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
-            if (($timeframe !== null) && (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+            if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
                 unset($this->ohlcvs[$symbol][$timeframe]);
             }
         }
@@ -1522,7 +1557,7 @@ class pacifica extends \ccxt\async\pacifica {
         }
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_message(Client $client, array $message) {
         //
         // {
         //     "channel":"subscribe",
@@ -1589,20 +1624,25 @@ class pacifica extends \ccxt\async\pacifica {
         return $message;
     }
 
-    public function request_id(): string {
-        return $this->uuid(); // uuid v4
+    public function request_id(): int {
+        // millisecond timestamp plus 3 random digits stays a safe integer
+        $ts = (string) $this->milliseconds();
+        $randomPart = (string) $this->rand_number(3);
+        return $this->parse_to_int($ts . $randomPart);
     }
 
-    public function wrap_as_post_action(?string $operationType, array $request): array {
-        if ($operationType === null) {
+    public function wrap_as_post_action(string $operationType, array $request): array {
+        if ($operationType === '') {
             throw new ArgumentsRequired($this->id . 'postAction() requires a "operationType" argument!');
         }
-        $requestId = $this->request_id();
+        // the venue requires a full uuid v4 request id
+        $requestId = $this->uuid();
+        $postParams = array();
+        $postParams[$operationType] = $this->extend(array(), $request);
         $payload = array(
             'id' => $requestId,
-            'params' => array(),
+            'params' => $postParams,
         );
-        $payload['params'][$operationType] = $request;
         return $payload;
     }
 

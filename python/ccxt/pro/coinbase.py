@@ -4,17 +4,18 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCacheBySymbolById
+from ccxt.async_support.base.ws.cache import ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
 from ccxt.base.types import Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
+from ccxt.base.errors import NotSupported
 
 
 class coinbase(ccxt.async_support.coinbase):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinbase, self).describe(), {
             'has': {
                 'ws': True,
@@ -29,7 +30,7 @@ class coinbase(ccxt.async_support.coinbase):
                 'fetchTradesWs': False,
                 'watchBalance': False,
                 'watchMyTrades': False,
-                'watchOHLCV': False,
+                'watchOHLCV': True,
                 'watchOrderBook': True,
                 'watchOrderBookForSymbols': True,
                 'watchOrders': True,
@@ -59,7 +60,7 @@ class coinbase(ccxt.async_support.coinbase):
             },
         })
 
-    async def subscribe(self, name: str, isPrivate: bool, symbol: Str | Strings = None, params: dict = {}):
+    async def subscribe(self, name: str, isPrivate: bool = False, symbol: Str = None, params: dict = {}):
         """
  @ignore
         subscribes to a websocket channel
@@ -77,18 +78,13 @@ class coinbase(ccxt.async_support.coinbase):
         market = None
         messageHash = name
         productIds = []
-        if isinstance(symbol, list):
-            symbols = self.market_symbols(symbol)
-            marketIds = self.market_ids(symbols)
-            if marketIds is None:
-                productIds = []
-            else:
-                productIds = marketIds
-            messageHash = messageHash + '::' + ','.join(symbols)
-        elif symbol is not None:
+        authIds = []
+        if symbol is not None:
             market = self.market(symbol)
             messageHash = name + '::' + symbol
-            productIds = [self.safe_string(market, 'id')]
+            marketId = self.safe_string(market, 'id', '')
+            productIds = [marketId]
+            authIds.append(marketId)
         url = self.urls['api']['ws']
         subscribe = {
             'type': 'subscribe',
@@ -99,10 +95,10 @@ class coinbase(ccxt.async_support.coinbase):
             # 'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
         }
         if isPrivate:
-            subscribe = self.extend(subscribe, self.create_ws_auth(name, productIds))
+            subscribe = self.extend(subscribe, self.create_ws_auth(name, ','.join(authIds)))
         return await self.watch(url, messageHash, subscribe, messageHash)
 
-    async def un_subscribe(self, topic: str, name: str, isPrivate: bool, symbol: Str | Strings = None):
+    async def un_subscribe(self, topic: str, name: str, isPrivate: bool = False, symbol: Str = None):
         """
  @ignore
         unSubscribes to a websocket channel
@@ -124,20 +120,16 @@ class coinbase(ccxt.async_support.coinbase):
         watchMessageHash = name
         unWatchMessageHash = 'unsubscribe:' + name
         productIds = []
-        if isinstance(symbol, list):
-            symbols = self.market_symbols(symbol)
-            marketIds = self.market_ids(symbols)
-            if marketIds is None:
-                productIds = []
-            else:
-                productIds = marketIds
-            watchMessageHash = watchMessageHash + '::' + ','.join(symbols)
-            unWatchMessageHash = unWatchMessageHash + '::' + ','.join(symbols)
-        elif symbol is not None:
+        authIds = []
+        subscriptionSymbols = []
+        if symbol is not None:
             market = self.market(symbol)
             watchMessageHash = name + '::' + symbol
-            unWatchMessageHash = unWatchMessageHash + '::' + symbol
-            productIds = [self.safe_string(market, 'id')]
+            unWatchMessageHash = 'unsubscribe:' + name + '::' + symbol
+            marketId = self.safe_string(market, 'id', '')
+            productIds = [marketId]
+            authIds.append(marketId)
+            subscriptionSymbols.append(market['symbol'])
         url = self.urls['api']['ws']
         # '{"type": "unsubscribe", "product_ids": ["BTC-USD", "ETH-USD"], "channel": "ticker"}'
         message = {
@@ -150,17 +142,17 @@ class coinbase(ccxt.async_support.coinbase):
             'subMessageHashes': [watchMessageHash],
             'topic': topic,
             'unsubscribe': True,
-            'symbols': [symbol],
+            'symbols': subscriptionSymbols,
         }
         if isPrivate:
-            message = self.extend(message, self.create_ws_auth(name, productIds))
+            message = self.extend(message, self.create_ws_auth(name, ','.join(authIds)))
         self.options['unSubscription'] = subscription
         res = await self.watch(url, unWatchMessageHash, message, unWatchMessageHash, subscription)
         self.options['unSubscriptionPending'] = False
         self.options['unSubscription'] = None
         return res
 
-    async def subscribe_multiple(self, name: str, isPrivate: bool, symbols: Strings = None, params: dict = {}):
+    async def subscribe_multiple(self, name: str, isPrivate: bool = False, symbols: Strings = None, params: dict = {}):
         """
  @ignore
         subscribes to a websocket channel
@@ -176,13 +168,15 @@ class coinbase(ccxt.async_support.coinbase):
         if self.markets is None:
             await self.load_markets()
         productIds = []
+        authIds = []
         messageHashes = []
         symbolsNormalized = self.market_symbols(symbols, None, False)
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             productIds.append(marketId)
+            authIds.append(marketId)
             messageHashes.append(name + '::' + symbol)
         url = self.urls['api']['ws']
         subscribe = {
@@ -191,10 +185,10 @@ class coinbase(ccxt.async_support.coinbase):
             'channel': name,
         }
         if isPrivate:
-            subscribe = self.extend(subscribe, self.create_ws_auth(name, productIds))
+            subscribe = self.extend(subscribe, self.create_ws_auth(name, ','.join(authIds)))
         return await self.watch_multiple(url, messageHashes, subscribe, messageHashes)
 
-    async def un_subscribe_multiple(self, topic: str, name: str, isPrivate: bool, symbols: Strings = None, params: dict = {}):
+    async def un_subscribe_multiple(self, topic: str, name: str, isPrivate: bool = False, symbols: Strings = None, params: dict = {}):
         """
  @ignore
         unsubscribes to a websocket channel
@@ -214,14 +208,16 @@ class coinbase(ccxt.async_support.coinbase):
         if self.markets is None:
             await self.load_markets()
         productIds = []
+        authIds = []
         watchMessageHashes = []
         unWatchMessageHashes = []
         symbolsNormalized = self.market_symbols(symbols, None, False)
         for i in range(0, len(symbolsNormalized)):
             symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             productIds.append(marketId)
+            authIds.append(marketId)
             watchMessageHashes.append(name + '::' + symbol)
             unWatchMessageHashes.append('unsubscribe:' + name + '::' + symbol)
         url = self.urls['api']['ws']
@@ -231,7 +227,7 @@ class coinbase(ccxt.async_support.coinbase):
             'channel': name,
         }
         if isPrivate:
-            message = self.extend(message, self.create_ws_auth(name, productIds))
+            message = self.extend(message, self.create_ws_auth(name, ','.join(authIds)))
         subscription = {
             'messageHashes': unWatchMessageHashes,
             'subMessageHashes': watchMessageHashes,
@@ -245,25 +241,27 @@ class coinbase(ccxt.async_support.coinbase):
         self.options['unSubscription'] = None
         return res
 
-    def create_ws_auth(self, name: str, productIds: list[Str]) -> dict:
+    def create_ws_auth(self, name: str, productIdsJoined: str) -> dict:
         subscribe = {}
         timestamp = self.number_to_string(self.seconds())
         self.check_required_credentials()
         isCloudAPiKey = (self.apiKey.find('organizations/') >= 0) or (self.secret.startswith('-----BEGIN'))
-        auth = timestamp + name + ','.join(productIds)
-        if not isCloudAPiKey:
+        isV2CloudAPiKey = self.isEddsaApiKey()
+        auth = timestamp + name + productIdsJoined
+        if not isCloudAPiKey and not isV2CloudAPiKey:
             subscribe['api_key'] = self.apiKey
             subscribe['timestamp'] = timestamp
             subscribe['signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
         else:
-            if self.apiKey.startswith('-----BEGIN'):
+            if isCloudAPiKey and self.apiKey.startswith('-----BEGIN'):
                 raise ArgumentsRequired(self.id + ' apiKey should contain the name (eg: organizations/3b910e93....) and not the public key')
             currentToken = self.safe_string(self.options, 'wsToken')
-            tokenTimestamp = self.safe_integer(self.options, 'wsTokenTimestamp', 0)
+            tokenTimestamp = self.parse_to_int(self.safe_integer(self.options, 'wsTokenTimestamp', 0))
             seconds = self.seconds()
-            if currentToken is None or tokenTimestamp + 120 < seconds:
+            tokenExpiry = tokenTimestamp + 90
+            if currentToken is None or tokenExpiry < seconds:
                 # we should generate new token
-                token = self.create_auth_token(seconds)
+                token = self.create_auth_token(seconds, '', None, self.isEddsaApiKey())
                 self.options['wsToken'] = token
                 self.options['wsTokenTimestamp'] = seconds
             subscribe['jwt'] = self.safe_string(self.options, 'wsToken')
@@ -311,14 +309,14 @@ class coinbase(ccxt.async_support.coinbase):
         """
         if self.markets is None:
             await self.load_markets()
-        symbolsResolved = symbols
+        symbolsResolved = self.market_symbols(symbols)
         if symbols is None:
-            symbolsResolved = self.symbols
+            symbolsResolved = self.market_symbols(self.symbols)
         name = 'ticker_batch'
         ticker = await self.subscribe_multiple(name, False, symbolsResolved, params)
         if self.newUpdates:
             tickers = {}
-            symbol = ticker['symbol']
+            symbol = self.safe_string(ticker, 'symbol', '')
             tickers[symbol] = ticker
             return tickers
         return self.tickers
@@ -438,14 +436,14 @@ class coinbase(ccxt.async_support.coinbase):
             tickersObj = self.safe_dict(events, i)
             tickers = self.safe_list(tickersObj, 'tickers', [])
             for j in range(0, len(tickers)):
-                ticker = tickers[j]
+                ticker = self.safe_dict(tickers, j, {})
                 wsMarketId = self.safe_string(ticker, 'product_id')
                 if wsMarketId is None:
                     continue
                 result = self.parse_ws_ticker(ticker)
                 result['timestamp'] = timestamp
                 result['datetime'] = datetime
-                symbol = result['symbol']
+                symbol = self.safe_string(result, 'symbol', '')
                 if symbol is not None:
                     self.tickers[symbol] = result
                 newTickers.append(result)
@@ -498,6 +496,84 @@ class coinbase(ccxt.async_support.coinbase):
             'baseVolume': self.safe_string(ticker, 'volume_24_h'),
             'quoteVolume': None,
         })
+
+    async def watch_ohlcv(self, symbol: str, timeframe: str = '5m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
+        """
+        watches historical candlestick data containing the open, high, low, close price, and volume of a market
+
+        https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/websocket/websocket-channels#candles-channel
+
+        :param str symbol: unified symbol of the market to fetch OHLCV data for
+        :param str timeframe: the length of time each candle represents, only 5m is supported
+        :param int [since]: timestamp in ms of the earliest candle to fetch
+        :param int [limit]: the maximum amount of candles to fetch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
+        """
+        if timeframe != '5m':
+            raise NotSupported(self.id + ' watchOHLCV() only supports the 5m timeframe')
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.symbol(symbol)
+        name = 'candles'
+        ohlcv = await self.subscribe(name, False, symbolValue, params)
+        limitResolved = limit
+        if self.newUpdates:
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
+
+    def handle_ohlcv(self, client: Client, message: object):
+        #
+        #     {
+        #         "channel": "candles",
+        #         "timestamp": "2023-06-09T20:19:35.39625135Z",
+        #         "sequence_num": 0,
+        #         "events": [
+        #             {
+        #                 "type": "snapshot",
+        #                 "candles": [
+        #                     {
+        #                         "start": "1688998200",
+        #                         "high": "1867.72",
+        #                         "low": "1865.63",
+        #                         "open": "1867.38",
+        #                         "close": "1866.81",
+        #                         "volume": "0.20269406",
+        #                         "product_id": "ETH-USD"
+        #                     }
+        #                 ]
+        #             }
+        #         ]
+        #     }
+        #
+        events = self.safe_list(message, 'events', [])
+        timeframe = '5m'
+        for i in range(0, len(events)):
+            event = events[i]
+            candles = self.safe_list(event, 'candles', [])
+            for j in range(0, len(candles)):
+                candle = candles[j]
+                marketId = self.safe_string(candle, 'product_id')
+                market = self.safe_market(marketId)
+                symbol = market['symbol']
+                parsed = [
+                    self.safe_timestamp(candle, 'start'),
+                    self.safe_number(candle, 'open'),
+                    self.safe_number(candle, 'high'),
+                    self.safe_number(candle, 'low'),
+                    self.safe_number(candle, 'close'),
+                    self.safe_number(candle, 'volume'),
+                ]
+                self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+                stored = self.safe_value(self.ohlcvs[symbol], timeframe)
+                if stored is None:
+                    limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+                    stored = ArrayCacheByTimestamp(limit)
+                    self.ohlcvs[symbol][timeframe] = stored
+                stored.append(parsed)
+                messageHash = 'candles::' + symbol
+                client.resolve(stored, messageHash)
+                self.try_resolve_usdc(client, messageHash, stored)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -625,7 +701,7 @@ class coinbase(ccxt.async_support.coinbase):
             await self.load_markets()
         name = 'level2'
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         orderbook = await self.subscribe(name, False, symbolValue, params)
         return orderbook.limit()
 
@@ -662,7 +738,7 @@ class coinbase(ccxt.async_support.coinbase):
         orderbook = await self.subscribe_multiple(name, False, symbols, params)
         return orderbook.limit()
 
-    def handle_trade(self, client: object, message: dict):
+    def handle_trade(self, client: Client, message: dict):
         #
         #    {
         #        "channel": "market_trades",
@@ -708,12 +784,11 @@ class coinbase(ccxt.async_support.coinbase):
             # coinbase sends trades newest-first, append them in reverse so the cache stays sorted by ascending timestamp
             tradesLength = len(currentTrades)
             for j in range(0, tradesLength):
-                item = currentTrades[tradesLength - j - 1]
-                tradesArray.append(self.parse_trade(item))
+                tradesArray.append(self.parse_trade(self.safe_dict(currentTrades, tradesLength - j - 1, {})))
         client.resolve(tradesArray, messageHash)
         self.try_resolve_usdc(client, messageHash, tradesArray)
 
-    def handle_order(self, client: object, message: dict):
+    def handle_order(self, client: Client, message: dict):
         #
         #    {
         #        "channel": "user",
@@ -746,6 +821,7 @@ class coinbase(ccxt.async_support.coinbase):
         if events is None:
             return
         marketIds = []
+        seenMarketIds = {}
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
@@ -760,7 +836,8 @@ class coinbase(ccxt.async_support.coinbase):
                 cachedOrders = self.orders
                 marketId = self.safe_string(responseOrder, 'product_id')
                 if marketId is not None:
-                    if not (marketId in marketIds):
+                    if not (marketId in seenMarketIds):
+                        seenMarketIds[marketId] = True
                         marketIds.append(marketId)
                 cachedOrders.append(parsed)
         for i in range(0, len(marketIds)):
@@ -821,7 +898,7 @@ class coinbase(ccxt.async_support.coinbase):
             'trades': None,
         })
 
-    def handle_order_book_helper(self, orderbook: object, updates: object):
+    def handle_order_book_helper(self, orderbook: object, updates: list[object]):
         for i in range(0, len(updates)):
             trade = self.safe_dict(updates, i)
             sideId = self.safe_string(trade, 'side')
@@ -831,7 +908,7 @@ class coinbase(ccxt.async_support.coinbase):
             orderbookSide = self.safe_value(orderbook, side)
             orderbookSide.store(price, amount)
 
-    def handle_order_book(self, client: object, message: dict):
+    def handle_order_book(self, client: Client, message: dict):
         #
         #    {
         #        "channel": "l2_data",
@@ -870,17 +947,21 @@ class coinbase(ccxt.async_support.coinbase):
             marketId = self.safe_string(event, 'product_id')
             # sometimes we subscribe to BTC/USDC and coinbase returns BTC/USD, as they are aliases
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             messageHash = 'level2::' + symbol
             subscription = self.safe_dict(client.subscriptions, messageHash, {})
             limit = self.safe_integer(subscription, 'limit')
             type = self.safe_string(event, 'type')
             if type == 'snapshot':
-                self.orderbooks[symbol] = self.order_book({}, limit)
-            # unknown bug, can't reproduce, but sometimes orderbook is undefined
-            if not (symbol in self.orderbooks) and self.orderbooks[symbol] is None:
+                if not (symbol in self.orderbooks):
+                    self.orderbooks[symbol] = self.order_book({}, limit)
+            elif not (symbol in self.orderbooks):
+                # an update can arrive after unWatchOrderBook deleted the orderbook (or before any snapshot)
                 continue
             orderbook = self.orderbooks[symbol]
+            if type == 'snapshot':
+                # reset in place so consumers holding a reference keep receiving updates after a resync
+                orderbook.reset({})
             self.handle_order_book_helper(orderbook, updates)
             orderbook['timestamp'] = self.parse8601(datetime)
             orderbook['datetime'] = datetime
@@ -916,16 +997,17 @@ class coinbase(ccxt.async_support.coinbase):
         events = self.safe_list(message, 'events', [])
         firstEvent = self.safe_dict(events, 0, {})
         isUnsub = ('subscriptions' in firstEvent)
-        subKeys = list(firstEvent['subscriptions'].keys())
+        subKeys = list(self.safe_dict(firstEvent, 'subscriptions', {}).keys())
         subKeysLength = len(subKeys)
         if isUnsub and subKeysLength == 0:
             unSubObject = self.safe_dict(self.options, 'unSubscription', {})
-            messageHashes = self.safe_list(unSubObject, 'messageHashes', [])
+            messageHashes = self.safe_string_list(unSubObject, ['messageHashes'])
             subMessageHashes = self.safe_list(unSubObject, 'subMessageHashes', [])
-            for i in range(0, len(messageHashes)):
-                messageHash = messageHashes[i]
-                subHash = subMessageHashes[i]
-                self.clean_unsubscription(client, subHash, messageHash)
+            if messageHashes is not None:
+                for i in range(0, len(messageHashes)):
+                    messageHash = messageHashes[i]
+                    subHash = subMessageHashes[i]
+                    self.clean_unsubscription(client, subHash, messageHash)
             self.clean_cache(unSubObject)
         return message
 
@@ -954,6 +1036,7 @@ class coinbase(ccxt.async_support.coinbase):
             'subscriptions': self.handle_subscription_status,
             'ticker': self.handle_tickers,
             'ticker_batch': self.handle_tickers,
+            'candles': self.handle_ohlcv,
             'market_trades': self.handle_trade,
             'user': self.handle_order,
             'l2_data': self.handle_order_book,

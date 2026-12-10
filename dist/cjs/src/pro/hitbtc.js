@@ -27,6 +27,8 @@ class hitbtc extends hitbtc$1["default"] {
                 'watchOrders': true,
                 'watchOHLCV': true,
                 'watchMyTrades': false,
+                'unWatchTrades': true,
+                'unWatchOHLCV': true,
                 'createOrderWs': true,
                 'cancelOrderWs': true,
                 'fetchOpenOrdersWs': true,
@@ -87,7 +89,8 @@ class hitbtc extends hitbtc$1["default"] {
      */
     async authenticate() {
         this.checkRequiredCredentials();
-        const url = this.urls['api']['ws']['private'];
+        const wsUrls = this.safeDict(this.urls['api'], 'ws');
+        const url = this.safeString(wsUrls, 'private');
         const messageHash = 'authenticated';
         const client = this.client(url);
         const future = client.reusableFuture(messageHash);
@@ -145,11 +148,13 @@ class hitbtc extends hitbtc$1["default"] {
         const symbolsNormalized = this.marketSymbols(symbols);
         const isBatch = name.indexOf('batch') >= 0;
         const resolvedPerSymbol = !isBatch || (messageHashPrefix === 'orderbooks'); // handleOrderBook resolves only per-symbol hashes, also on the batch channels
-        const url = this.urls['api']['ws']['public'];
+        const wsUrls = this.safeDict(this.urls['api'], 'ws');
+        const url = this.safeString(wsUrls, 'public');
         const messageHashes = [];
         if (symbolsNormalized !== undefined && resolvedPerSymbol) {
             for (let i = 0; i < symbolsNormalized.length; i++) {
-                messageHashes.push(messageHashPrefix + '::' + symbolsNormalized[i]);
+                const symbolId = symbolsNormalized[i];
+                messageHashes.push(messageHashPrefix + '::' + symbolId);
             }
         }
         else {
@@ -170,6 +175,43 @@ class hitbtc extends hitbtc$1["default"] {
     /**
      * @ignore
      * @method
+     * @description unsubscribes from a public websocket channel
+     * @param {string} name websocket endpoint name
+     * @param {string} messageHashPrefix prefix of the message hashes the matching watch method subscribed with
+     * @param {string[]} symbols unified CCXT symbols
+     * @param {object} subscription the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+     * @param {object} [params] extra parameters specific to the hitbtc api
+     * @returns {boolean} true once the exchange acknowledges the unsubscribe
+     */
+    async unSubscribePublic(name, messageHashPrefix, symbols, subscription, params = {}) {
+        const url = this.urls['api']['ws']['public'];
+        const subMessageHashes = [];
+        const messageHashes = [];
+        for (let i = 0; i < symbols.length; i++) {
+            const subMessageHash = messageHashPrefix + '::' + symbols[i];
+            subMessageHashes.push(subMessageHash);
+            messageHashes.push('unsubscribe:' + subMessageHash);
+        }
+        const requestId = this.incrementingNonce();
+        const request = {
+            'method': 'unsubscribe',
+            'id': requestId,
+            'ch': name,
+            'params': {
+                'symbols': this.marketIds(symbols),
+            },
+        };
+        const unsubscription = this.extend(subscription, {
+            'id': requestId,
+            'unsubscribe': true,
+            'subMessageHashes': subMessageHashes,
+            'messageHashes': messageHashes,
+        });
+        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), messageHashes, unsubscription);
+    }
+    /**
+     * @ignore
+     * @method
      * @param {string} name websocket endpoint name
      * @param {string} [symbol] unified CCXT symbol
      * @param {object} [params] extra parameters specific to the hitbtc api
@@ -179,11 +221,13 @@ class hitbtc extends hitbtc$1["default"] {
             await this.loadMarkets();
         }
         await this.authenticate();
-        const url = this.urls['api']['ws']['private'];
+        const wsUrls = this.safeDict(this.urls['api'], 'ws');
+        const url = this.safeString(wsUrls, 'private');
         const splitName = name.split('_subscribe');
-        let messageHash = this.safeString(splitName, 0, '');
+        const messageHashBase = this.safeString(splitName, 0, '');
+        let messageHash = messageHashBase;
         if (symbol !== undefined) {
-            messageHash = messageHash + '::' + symbol;
+            messageHash = messageHashBase + '::' + symbol;
         }
         const requestId = this.incrementingNonce();
         const subscribe = {
@@ -207,8 +251,10 @@ class hitbtc extends hitbtc$1["default"] {
             await this.loadMarkets();
         }
         await this.authenticate();
-        const url = this.urls['api']['ws']['private'];
-        const messageHash = this.incrementingNonce().toString();
+        const wsUrls = this.safeDict(this.urls['api'], 'ws');
+        const url = this.safeString(wsUrls, 'private');
+        const requestId = this.incrementingNonce();
+        const messageHash = this.numberToString(requestId);
         const subscribe = {
             'method': name,
             'params': params,
@@ -306,7 +352,7 @@ class hitbtc extends hitbtc$1["default"] {
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeSymbol(marketId, market);
             const item = data[marketId];
             const messageHash = 'orderbooks::' + symbol;
             if (!(symbol in this.orderbooks)) {
@@ -339,11 +385,6 @@ class hitbtc extends hitbtc$1["default"] {
         const price = this.safeNumber(delta, 0);
         const amount = this.safeNumber(delta, 1);
         bookside.store(price, amount);
-    }
-    handleDeltas(bookside, deltas) {
-        for (let i = 0; i < deltas.length; i++) {
-            this.handleDelta(bookside, deltas[i]);
-        }
     }
     /**
      * @method
@@ -407,8 +448,11 @@ class hitbtc extends hitbtc$1["default"] {
             },
         };
         const newTickers = await this.subscribePublic(name, 'tickers', symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        const isBatch = name.indexOf('batch') >= 0;
+        const resolvedPerSymbol = !isBatch && (symbolsNormalized !== undefined);
         if (this.newUpdates) {
-            if (!Array.isArray(newTickers)) {
+            if (resolvedPerSymbol) {
                 const tickers = {};
                 const newTickersSymbol = this.safeString(newTickers, 'symbol');
                 if (newTickersSymbol !== undefined) {
@@ -460,15 +504,15 @@ class hitbtc extends hitbtc$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const marketIds = Object.keys(data);
-        const result = [];
+        const result = {};
         const topic = 'tickers';
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            const ticker = this.parseWsTicker(data[marketId], market);
+            const symbol = this.safeSymbol(marketId, market);
+            const ticker = this.parseWsTicker(this.safeDict(data, marketId, {}), market);
             this.tickers[symbol] = ticker;
-            result.push(ticker);
+            result[symbol] = ticker;
             const messageHash = topic + '::' + symbol;
             client.resolve(ticker, messageHash);
         }
@@ -558,8 +602,10 @@ class hitbtc extends hitbtc$1["default"] {
             },
         };
         const newTickers = await this.subscribePublic(name, 'bidask', symbolsNormalized, this.deepExtend(request, paramsOmitted));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        const isBatch = name.indexOf('batch') >= 0;
         if (this.newUpdates) {
-            if (!Array.isArray(newTickers)) {
+            if (!isBatch) {
                 const tickers = {};
                 const newTickersSymbol = this.safeString(newTickers, 'symbol');
                 if (newTickersSymbol !== undefined) {
@@ -587,15 +633,15 @@ class hitbtc extends hitbtc$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const marketIds = Object.keys(data);
-        const result = [];
+        const result = {};
         const topic = 'bidask';
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            const ticker = this.parseWsBidAsk(data[marketId], market);
+            const symbol = this.safeSymbol(marketId, market);
+            const ticker = this.parseWsBidAsk(this.safeDict(data, marketId, {}), market);
             this.bidsasks[symbol] = ticker;
-            result.push(ticker);
+            result[symbol] = ticker;
             const messageHash = topic + '::' + symbol;
             client.resolve(ticker, messageHash);
         }
@@ -605,7 +651,7 @@ class hitbtc extends hitbtc$1["default"] {
         const timestamp = this.safeInteger(ticker, 't');
         let bidAskSymbol = undefined;
         if (market !== undefined) {
-            bidAskSymbol = market['symbol'];
+            bidAskSymbol = this.safeString(market, 'symbol');
         }
         return this.safeTicker({
             'symbol': bidAskSymbol,
@@ -649,6 +695,24 @@ class hitbtc extends hitbtc$1["default"] {
             limitResolved = trades.getLimit(symbol, limit);
         }
         return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp');
+    }
+    /**
+     * @method
+     * @name hitbtc#unWatchTrades
+     * @description unWatches the list of most recent trades for a particular symbol
+     * @see https://api.hitbtc.com/#subscribe-to-trades
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hitbtc acknowledges the unsubscribe
+     */
+    async unWatchTrades(symbol, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const subscription = {
+            'topic': 'trades',
+            'symbols': [market['symbol']],
+        };
+        return await this.unSubscribePublic('trades', 'trades', [market['symbol']], subscription, params);
     }
     handleTrades(client, message) {
         //
@@ -696,13 +760,13 @@ class hitbtc extends hitbtc$1["default"] {
             const marketId = marketIds[i];
             const market = this.safeMarket(marketId);
             const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
-            const symbol = market['symbol'];
+            const symbol = this.safeSymbol(marketId, market);
             let stored = this.safeValue(this.trades, symbol);
             if (stored === undefined) {
                 stored = new Cache.ArrayCache(tradesLimit);
                 this.trades[symbol] = stored;
             }
-            const trades = this.parseWsTrades(data[marketId], market);
+            const trades = this.parseWsTrades(this.safeList(data, marketId, []), market);
             for (let j = 0; j < trades.length; j++) {
                 stored.append(trades[j]);
             }
@@ -765,20 +829,42 @@ class hitbtc extends hitbtc$1["default"] {
         const period = this.safeString(this.timeframes, timeframe, timeframe);
         const name = 'candles/' + period;
         const market = this.market(symbol);
-        const request = {
-            'params': {
-                'symbols': [market['id']],
-            },
+        const subscribeParams = {
+            'symbols': [market['id']],
         };
         if (limit !== undefined) {
-            request['params']['limit'] = limit;
+            subscribeParams['limit'] = limit;
         }
-        const ohlcv = await this.subscribePublic(name, 'candles', [symbol], this.deepExtend(request, params));
+        const request = {
+            'params': subscribeParams,
+        };
+        const ohlcv = await this.subscribePublic(name, name, [symbol], this.deepExtend(request, params));
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit(symbol, limit);
         }
         return this.filterBySinceLimit(ohlcv, since, limitResolved, 0);
+    }
+    /**
+     * @method
+     * @name hitbtc#unWatchOHLCV
+     * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+     * @see https://api.hitbtc.com/#subscribe-to-candles
+     * @param {string} symbol unified symbol of the market to unwatch the OHLCV data for
+     * @param {string} [timeframe] the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} true once hitbtc acknowledges the unsubscribe
+     */
+    async unWatchOHLCV(symbol, timeframe = '1m', params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        const period = this.safeString(this.timeframes, timeframe, timeframe);
+        const name = 'candles/' + period;
+        const subscription = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': [[market['symbol'], timeframe]],
+        };
+        return await this.unSubscribePublic(name, name, [market['symbol']], subscription, params);
     }
     handleOHLCV(client, message) {
         //
@@ -826,7 +912,7 @@ class hitbtc extends hitbtc$1["default"] {
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeSymbol(marketId, market);
             this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
             let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
             if (stored === undefined) {
@@ -834,11 +920,13 @@ class hitbtc extends hitbtc$1["default"] {
                 stored = new Cache.ArrayCacheByTimestamp(limit);
                 this.ohlcvs[symbol][timeframe] = stored;
             }
-            const ohlcvs = this.parseWsOHLCVs(data[marketId], market);
-            for (let j = 0; j < ohlcvs.length; j++) {
-                stored.append(ohlcvs[j]);
+            // parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
+            const rawOhlcvs = this.safeList(data, marketId, []);
+            for (let j = 0; j < rawOhlcvs.length; j++) {
+                const parsed = this.parseWsOHLCV(rawOhlcvs[j], market);
+                stored.append(parsed);
             }
-            const messageHash = 'candles::' + symbol;
+            const messageHash = channel + '::' + symbol;
             client.resolve(stored, messageHash);
         }
         return message;
@@ -965,29 +1053,30 @@ class hitbtc extends hitbtc$1["default"] {
             const limit = this.safeInteger(this.options, 'ordersLimit');
             this.orders = new Cache.ArrayCacheBySymbolById(limit);
         }
-        const data = this.safeValue(message, 'params', []);
-        if (Array.isArray(data)) {
+        const dataDict = this.safeDict(message, 'params');
+        if (dataDict !== undefined) {
+            this.handleOrderHelper(client, message, dataDict);
+        }
+        else {
+            const data = this.safeList(message, 'params', []);
             for (let i = 0; i < data.length; i++) {
                 const order = data[i];
                 this.handleOrderHelper(client, message, order);
             }
         }
-        else {
-            this.handleOrderHelper(client, message, data);
-        }
         return message;
     }
     handleOrderHelper(client, message, order) {
-        const orders = this.orders;
-        if (orders === undefined) {
+        if (this.orders === undefined) {
             return;
         }
+        const orders = this.orders;
         const marketId = this.safeStringLower2(order, 'instrument', 'symbol');
         const method = this.safeString(message, 'method', '');
         const splitMethod = method.split('_order');
         const messageHash = this.safeString(splitMethod, 0);
         const symbol = this.safeSymbol(marketId);
-        const parsed = this.parseOrder(order);
+        const parsed = this.parseOrder(this.extend({}, order));
         orders.append(parsed);
         client.resolve(orders, messageHash);
         if (messageHash !== undefined) {
@@ -1277,7 +1366,7 @@ class hitbtc extends hitbtc$1["default"] {
             request['symbol'] = market['id'];
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOpenOrdersWs', market, params);
-        const marginMode = this.handleMarginModeAndParams('fetchOpenOrdersWs', paramsMarketType)[0];
+        const [marginMode] = this.handleMarginModeAndParams('fetchOpenOrdersWs', paramsMarketType);
         if (marketType === 'swap') {
             return await this.tradeRequest('futures_get_orders', request);
         }
@@ -1306,8 +1395,27 @@ class hitbtc extends hitbtc$1["default"] {
         //
         const messageHash = this.safeString(message, 'method');
         const params = this.safeList(message, 'params', []);
-        const balance = this.parseBalance(params);
-        this.balance = this.deepExtend(this.balance, balance);
+        // merge the parsed update into the existing balance object instead of
+        // replacing it: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773); the free/used/total aggregates are rebuilt from the
+        // merged currencies by safeBalance
+        const balance = this.parseBalanceList(params);
+        if (this.balance === undefined) {
+            this.balance = {};
+        }
+        const reserved = ['free', 'used', 'total'];
+        const keys = Object.keys(balance);
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            if (this.inArray(key, reserved)) {
+                continue;
+            }
+            this.balance[key] = balance[key];
+        }
+        this.balance = this.safeBalance(this.balance);
         client.resolve(this.balance, messageHash);
     }
     handleNotification(client, message) {
@@ -1345,18 +1453,19 @@ class hitbtc extends hitbtc$1["default"] {
         //    }
         //
         const messageHash = this.safeString(message, 'id');
-        const result = this.safeValue(message, 'result', {});
-        if (Array.isArray(result)) {
+        const rows = this.safeList(message, 'result');
+        if (rows === undefined) {
+            const parsedOrder = this.parseWsOrder(this.safeDict(message, 'result', {}));
+            client.resolve(parsedOrder, messageHash);
+        }
+        else {
             const parsedOrders = [];
-            for (let i = 0; i < result.length; i++) {
-                const parsedOrder = this.parseWsOrder(result[i]);
+            const rowsLength = rows.length;
+            for (let i = 0; i < rowsLength; i++) {
+                const parsedOrder = this.parseWsOrder(this.safeDict(rows, i, {}));
                 parsedOrders.push(parsedOrder);
             }
             client.resolve(parsedOrders, messageHash);
-        }
-        else {
-            const parsedOrder = this.parseWsOrder(result);
-            client.resolve(parsedOrder, messageHash);
         }
         return message;
     }
@@ -1389,13 +1498,18 @@ class hitbtc extends hitbtc$1["default"] {
                 'spot_balance': this.handleBalance,
                 'futures_balance': this.handleBalance,
             };
-            const method = (channel === undefined) ? undefined : this.safeValue(methods, channel);
+            const method = this.safeValue(methods, channel);
             if (method !== undefined) {
                 method.call(this, client, message);
             }
         }
         else {
             const result = this.safeValue(message, 'result');
+            const resultChannel = this.safeString(result, 'ch');
+            if (resultChannel !== undefined) {
+                this.handleUnSubscription(client, message);
+                return;
+            }
             const clientOrderId = this.safeString(result, 'client_order_id');
             if (clientOrderId !== undefined) {
                 this.handleOrderRequest(client, message);
@@ -1403,13 +1517,45 @@ class hitbtc extends hitbtc$1["default"] {
             if ((result === true) && !('id' in message)) {
                 this.handleAuthenticate(client, message);
             }
-            if (Array.isArray(result)) {
+            const rows = this.safeList(message, 'result');
+            if (rows !== undefined) {
                 // to do improve this, not very reliable right now
-                const first = this.safeDict(result, 0, {});
-                const arrayLength = result.length;
+                const first = this.safeDict(rows, 0, {});
+                const arrayLength = rows.length;
                 if ((arrayLength === 0) || ('client_order_id' in first)) {
                     this.handleOrderRequest(client, message);
                 }
+            }
+        }
+    }
+    handleUnSubscription(client, message) {
+        //
+        // hitbtc answers subscribe and unsubscribe requests alike, listing the symbols still subscribed on the channel
+        //
+        //    {
+        //        "result": {
+        //            "ch": "trades",
+        //            "subscriptions": [ "ETHUSDT" ]
+        //        },
+        //        "id": 1793679985268
+        //    }
+        //
+        // the answers can arrive in a different order than the requests, so they are matched by id
+        //
+        const id = this.safeString(message, 'id');
+        const subscriptionHashes = Object.keys(client.subscriptions);
+        for (let i = 0; i < subscriptionHashes.length; i++) {
+            const subscription = client.subscriptions[subscriptionHashes[i]];
+            const isUnSubscription = this.safeBool(subscription, 'unsubscribe', false);
+            const subscriptionId = this.safeString(subscription, 'id');
+            if (isUnSubscription && (subscriptionId !== undefined) && (subscriptionId === id)) {
+                const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
+                const messageHashes = this.safeList(subscription, 'messageHashes', []);
+                for (let j = 0; j < subMessageHashes.length; j++) {
+                    this.cleanUnsubscription(client, this.safeString(subMessageHashes, j), this.safeString(messageHashes, j));
+                }
+                this.cleanCache(subscription);
+                return;
             }
         }
     }
@@ -1420,9 +1566,9 @@ class hitbtc extends hitbtc$1["default"] {
         //        "result": true
         //    }
         //
-        const success = this.safeBool(message, 'result');
+        const success = this.safeBool(message, 'result', false);
         const messageHash = 'authenticated';
-        if (success === true) {
+        if (success) {
             const future = this.safeValue(client.futures, messageHash);
             future.resolve(true);
         }

@@ -22,6 +22,7 @@ public partial class bitget : ccxt.bitget
                 { "watchBalance", true },
                 { "watchMyTrades", true },
                 { "watchOHLCV", true },
+                { "unWatchOHLCV", true },
                 { "watchOHLCVForSymbols", false },
                 { "watchOrderBook", true },
                 { "watchOrderBookForSymbols", true },
@@ -30,6 +31,7 @@ public partial class bitget : ccxt.bitget
                 { "watchTickers", true },
                 { "watchBidsAsks", true },
                 { "watchTrades", true },
+                { "unWatchTrades", true },
                 { "watchTradesForSymbols", true },
                 { "watchPositions", true },
             } },
@@ -95,30 +97,28 @@ public partial class bitget : ccxt.bitget
         });
     }
 
-    public virtual List<object> getInstType(object methodName, IDictionary<string, object> market, bool? uta = null, object parameters = null)
+    public virtual (string?, IDictionary<string, object>) getInstType(string? methodName, IDictionary<string, object> market, bool? uta = null, IDictionary<string, object> parameters = null)
     {
         uta ??= false;
         parameters ??= new Dictionary<string, object>();
-        bool useProductType = ((market == null)) || (isEqual((market != null && market.ContainsKey("swap") ? market["swap"] : null), true)) || (isEqual((market != null && market.ContainsKey("future") ? market["future"] : null), true));
-        List<object> productTypeAndParams = new List<object>() {null, new Dictionary<string, object>() {}};
+        bool useProductType = ((market == null)) || (this.safeBool(market, "swap", false) == true) || (this.safeBool(market, "future", false) == true);
+        string? instTypeDefault = "SPOT";
+        IDictionary<string, object> paramsProductType = parameters;
         if (useProductType)
         {
-            productTypeAndParams = this.handleProductTypeAndParams(market, parameters);
-        } else
-        {
-            productTypeAndParams = new List<object>() {"SPOT", parameters};
+            (string?, IDictionary<string, object>) instTypeDefaultparamsProductTypeVariable = this.handleProductTypeAndParams(market, parameters);
+            instTypeDefault = instTypeDefaultparamsProductTypeVariable.Item1;
+            paramsProductType = instTypeDefaultparamsProductTypeVariable.Item2;
         }
-        object instTypeDefault = (productTypeAndParams != null && 0 < productTypeAndParams.Count ? productTypeAndParams[0] : null);
-        object paramsProductType = (productTypeAndParams != null && 1 < productTypeAndParams.Count ? productTypeAndParams[1] : null);
-        (string?, object) instTypeOptionparamsInstTypeVariable = this.handleOptionStringAndParams(paramsProductType, methodName, "instType", instTypeDefault);
+        (string?, IDictionary<string, object>) instTypeOptionparamsInstTypeVariable = this.handleOptionStringAndParams(paramsProductType, methodName, "instType", instTypeDefault);
         string? instTypeOption = instTypeOptionparamsInstTypeVariable.Item1;
-        IDictionary<string, object> paramsInstType = ((IDictionary<string, object>)instTypeOptionparamsInstTypeVariable.Item2);
-        string? instType = instTypeOption;
+        IDictionary<string, object> paramsInstType = (instTypeOptionparamsInstTypeVariable.Item2);
         if (uta == true && ((instTypeOption != null)))
         {
-            instType = instTypeOption.ToLower();
+            string instTypeLower = instTypeOption.ToLower();
+            return (instTypeLower, paramsInstType);
         }
-        return new List<object>() {instType, paramsInstType};
+        return (instTypeOption, paramsInstType);
     }
 
     /**
@@ -133,7 +133,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -141,14 +141,14 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = ("ticker:" + symbolValue);
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        var instTypeparamsValueVariable = this.getInstType("watchTicker", market, uta, paramsUta);
-        var instType = instTypeparamsValueVariable[0];
-        var paramsValue = instTypeparamsValueVariable[1];
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        (string?, IDictionary<string, object>) instTypeparamsValueVariable = this.getInstType("watchTicker", market, uta, paramsUta);
+        string? instType = instTypeparamsValueVariable.Item1;
+        IDictionary<string, object> paramsValue = (instTypeparamsValueVariable.Item2);
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
@@ -164,7 +164,7 @@ public partial class bitget : ccxt.bitget
         }
         args[(string)topicOrChannel] = "ticker";
         args[(string)symbolOrInstId] = (market.ContainsKey("id") ? market["id"] : null);
-        return ccxt.BaseExchange.ToTicker(await this.watchPublic(uta, messageHash, args, paramsValue));
+        return ccxt.BaseExchange.ToTicker(await this.watchPublic<object>(uta, messageHash, args, paramsValue));
     }
 
     /**
@@ -177,7 +177,7 @@ public partial class bitget : ccxt.bitget
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTicker(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.unWatchChannel(symbol, "ticker", "ticker", "watchTicker", parameters);
@@ -195,7 +195,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -203,14 +203,14 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        IList<object> symbolsList = ((symbolsNormalized == null)) ? new List<object>() {} : symbolsNormalized;
+        IList<object> symbolsList = symbolsNormalized;
         Dictionary<string, object> market = this.market((symbolsList != null && 0 < symbolsList.Count ? symbolsList[0] : null));
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTickers", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTickers", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        var instTypeparamsValueVariable = this.getInstType("watchTickers", market, uta, paramsUta);
-        var instType = instTypeparamsValueVariable[0];
-        var paramsValue = instTypeparamsValueVariable[1];
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        (string?, IDictionary<string, object>) instTypeparamsValueVariable = this.getInstType("watchTickers", market, uta, paramsUta);
+        string? instType = instTypeparamsValueVariable.Item1;
+        IDictionary<string, object> paramsValue = (instTypeparamsValueVariable.Item2);
         List<object> topics = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsList?.Count ?? 0); i++)
@@ -235,7 +235,7 @@ public partial class bitget : ccxt.bitget
             topics.Add(args);
             messageHashes.Add(("ticker:" + symbol));
         }
-        object tickers = await this.watchPublicMultiple(uta, messageHashes, topics, paramsValue);
+        Dictionary<string, object> tickers = await this.watchPublicMultiple<Dictionary<string, object>>(uta, messageHashes, topics, paramsValue);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -313,11 +313,11 @@ public partial class bitget : ccxt.bitget
         {
             this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
         }
-        string messageHash = ("ticker:" + symbol);
+        string messageHash = ("ticker:" + this.safeString(ccxt.BaseExchange.FromTicker(ticker), "symbol", ""));
         client.resolve(ccxt.BaseExchange.FromTicker(ticker), messageHash);
     }
 
-    public virtual ccxt.Ticker parseWsTicker(object message, string? market = null)
+    public virtual ccxt.Ticker parseWsTicker(IDictionary<string, object> message, IDictionary<string, object>? market = null)
     {
         //
         // spot
@@ -425,7 +425,7 @@ public partial class bitget : ccxt.bitget
         }
         string? utaMarketId = this.safeString(arg, "symbol");
         string? marketId = this.safeString(ticker, "instId", utaMarketId);
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null, marketType);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null,marketType);
         string? close = this.safeString2(ticker, "lastPr", "lastPrice");
         string? changeCoefficient = this.safeString2(ticker, "price24hPcnt", "change24h");
         string? changePercentage = Precise.stringMul(changeCoefficient, "100");
@@ -465,7 +465,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -473,14 +473,14 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        IList<object> symbolsList = ((symbolsNormalized == null)) ? new List<object>() {} : symbolsNormalized;
+        IList<object> symbolsList = symbolsNormalized;
         Dictionary<string, object> market = this.market((symbolsList != null && 0 < symbolsList.Count ? symbolsList[0] : null));
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBidsAsks", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBidsAsks", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        var instTypeparamsValueVariable = this.getInstType("watchBidsAsks", market, uta, paramsUta);
-        var instType = instTypeparamsValueVariable[0];
-        var paramsValue = instTypeparamsValueVariable[1];
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        (string?, IDictionary<string, object>) instTypeparamsValueVariable = this.getInstType("watchBidsAsks", market, uta, paramsUta);
+        string? instType = instTypeparamsValueVariable.Item1;
+        IDictionary<string, object> paramsValue = (instTypeparamsValueVariable.Item2);
         List<object> topics = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsList?.Count ?? 0); i++)
@@ -505,7 +505,7 @@ public partial class bitget : ccxt.bitget
             topics.Add(args);
             messageHashes.Add(("bidask:" + symbol));
         }
-        object tickers = await this.watchPublicMultiple(uta, messageHashes, topics, paramsValue);
+        Dictionary<string, object> tickers = await this.watchPublicMultiple<Dictionary<string, object>>(uta, messageHashes, topics, paramsValue);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -519,19 +519,19 @@ public partial class bitget : ccxt.bitget
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsList));
     }
 
-    public virtual void handleBidAsk(WebSocketClient client, object message)
+    public virtual void handleBidAsk(WebSocketClient client, IDictionary<string, object> message)
     {
         Dictionary<string, object> ticker = this.parseWsBidAsk(message);
-        string? symbol = ((string)(ticker != null && ticker.ContainsKey("symbol") ? ticker["symbol"] : null));
+        string? symbol = this.safeString(ticker, "symbol");
         if ((symbol != null))
         {
             this.bidsasks[(string)symbol] = ticker;
         }
-        string messageHash = ("bidask:" + symbol);
+        string messageHash = ("bidask:" + this.safeString(ticker, "symbol", ""));
         client.resolve(ticker, messageHash);
     }
 
-    public virtual Dictionary<string, object> parseWsBidAsk(object message, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsBidAsk(object message, IDictionary<string, object>? market = null)
     {
         IDictionary<string, object> arg = this.safeDict(message, "arg", new Dictionary<string, object>() {});
         List<object> data = this.safeList(message, "data", new List<object>() {});
@@ -546,7 +546,7 @@ public partial class bitget : ccxt.bitget
         }
         string? utaMarketId = this.safeString(arg, "symbol");
         string? marketId = this.safeString(ticker, "instId", utaMarketId);
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null, marketType);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, null,marketType);
         return ccxt.BaseExchange.FromTicker(this.safeTicker(new Dictionary<string, object>() {
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
             { "timestamp", timestamp },
@@ -574,7 +574,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -584,18 +584,22 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         IDictionary<string, object> timeframes = this.safeDict(this.options, "timeframes");
         string? interval = this.safeString(timeframes, timeframeVar);
         string? messageHash = null;
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        var instTypeparamsInstTypeVariable = this.getInstType("watchOHLCV", market, uta, paramsUta);
-        var instType = instTypeparamsInstTypeVariable[0];
-        var paramsInstType = instTypeparamsInstTypeVariable[1];
-        object paramsRequest = paramsInstType;
-        if ((uta == true))
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        bool? isStock = ((bool?)(market.ContainsKey("stock") ? market["stock"] : null));
+        Dictionary<string, object> paramsStock = this.omit(paramsUta, "stock");
+        bool isStockSpot = (isStock == true) && ((((market.ContainsKey("spot") ? market["spot"] : null) as bool?) == true));
+        bool isStockOrUta = (isStockSpot || (uta == true));
+        (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
+        string? instType = instTypeparamsInstTypeVariable.Item1;
+        IDictionary<string, object> paramsInstType = (instTypeparamsInstTypeVariable.Item2);
+        IDictionary<string, object> paramsRequest = paramsInstType;
+        if (isStockOrUta)
         {
             paramsRequest = this.extend(paramsInstType, new Dictionary<string, object>() {
                 { "uta", true },
@@ -604,7 +608,7 @@ public partial class bitget : ccxt.bitget
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
-        if ((uta == true))
+        if (isStockOrUta)
         {
             args["topic"] = "kline";
             args["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
@@ -612,15 +616,16 @@ public partial class bitget : ccxt.bitget
             messageHash = ("kline:" + symbolValue);
         } else
         {
-            args["channel"] = ("candle" + interval);
+            string? intervalValue = this.safeString(timeframes, timeframeVar, "");
+            args["channel"] = ("candle" + intervalValue);
             args["instId"] = (market.ContainsKey("id") ? market["id"] : null);
             messageHash = ((("candles:" + (timeframeVar)) + ":") + symbolValue);
         }
-        object ohlcv = await this.watchPublic(uta, messageHash, args, paramsRequest);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = await this.watchPublic<ccxt.pro.ArrayCacheByTimestamp>(isStockOrUta, messageHash, args, paramsRequest);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(ohlcv, symbolValue, limit));
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
@@ -638,7 +643,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, object parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -649,16 +654,20 @@ public partial class bitget : ccxt.bitget
         }
         IDictionary<string, object> timeframes = this.safeDict(this.options, "timeframes");
         string? interval = this.safeString(timeframes, timeframeVar);
-        object channel = null;
+        string channel = "";
         Dictionary<string, object> market = this.market(symbol);
-        object messageHash = null;
-        (bool?, object) values = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+        string messageHash = "";
+        (bool?, IDictionary<string, object>) values = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
         bool? uta = values.Item1;
-        var instTypeparamsInstTypeVariable = this.getInstType("watchOHLCV", market, uta, parameters);
-        var instType = instTypeparamsInstTypeVariable[0];
-        var paramsInstType = instTypeparamsInstTypeVariable[1];
-        object paramsRequest = paramsInstType;
-        if ((uta == true))
+        bool? isStock = ((bool?)(market.ContainsKey("stock") ? market["stock"] : null));
+        Dictionary<string, object> paramsStock = this.omit(parameters, "stock");
+        bool isStockSpot = (isStock == true) && (((market.ContainsKey("spot") ? market["spot"] : null) as bool?) == true);
+        bool isStockOrUta = (isStockSpot || ((uta == true)));
+        (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchOHLCV", market, isStockOrUta, paramsStock);
+        string? instType = instTypeparamsInstTypeVariable.Item1;
+        IDictionary<string, object> paramsInstType = (instTypeparamsInstTypeVariable.Item2);
+        IDictionary<string, object> paramsRequest = paramsInstType;
+        if (isStockOrUta)
         {
             paramsRequest = this.extend(paramsInstType, new Dictionary<string, object>() {
                 { "uta", true },
@@ -668,24 +677,25 @@ public partial class bitget : ccxt.bitget
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
-        if ((uta == true))
+        if (isStockOrUta)
         {
             channel = "kline";
             args["topic"] = channel;
             args["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
             args["interval"] = interval;
-            messageHash = add(channel, symbol);
+            messageHash = ("kline" + symbol);
         } else
         {
-            channel = ("candle" + interval);
+            string? intervalValue = this.safeString(timeframes, timeframeVar, "");
+            channel = ("candle" + intervalValue);
             args["channel"] = channel;
             args["instId"] = (market.ContainsKey("id") ? market["id"] : null);
-            messageHash = ("candles:" + interval);
+            messageHash = ("candles:" + intervalValue);
         }
         return await this.unWatchChannel(symbol, channel, messageHash, "watchOHLCV", paramsRequest);
     }
 
-    public virtual void handleOHLCV(WebSocketClient client, object message)
+    public virtual void handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -752,8 +762,8 @@ public partial class bitget : ccxt.bitget
             marketType = "spot";
         }
         string? marketId = this.safeString2(arg, "instId", "symbol");
-        Dictionary<string, object> market = this.safeMarket(marketId, null, null, marketType);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        Dictionary<string, object> market = this.safeMarket(marketId, null, null,marketType);
+        string? symbol = this.safeString(market, "symbol", "");
         this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
         string? channel = this.safeString2(arg, "channel", "topic", "");
         string? interval = this.safeString(arg, "interval");
@@ -777,7 +787,7 @@ public partial class bitget : ccxt.bitget
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < data.Count; i++)
@@ -796,7 +806,7 @@ public partial class bitget : ccxt.bitget
         client.resolve(stored, messageHash);
     }
 
-    public override List<object> parseWsOHLCV(object ohlcv, object market = null)
+    public override List<object> parseWsOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //     [
@@ -823,11 +833,18 @@ public partial class bitget : ccxt.bitget
         //     }
         //
         int volumeIndex = 5;
-        if (((market != null)) && (isEqual(getValue(market, "inverse"), true)))
+        bool? isInverse = this.safeBool(market, "inverse", false);
+        if ((isInverse == true))
         {
             volumeIndex = 6;
         }
-        return new List<object> {this.safeInteger2(ohlcv, "start", 0), this.safeNumber2(ohlcv, "open", 1), this.safeNumber2(ohlcv, "high", 2), this.safeNumber2(ohlcv, "low", 3), this.safeNumber2(ohlcv, "close", 4), this.safeNumber2(ohlcv, "volume", volumeIndex)};
+        Int64? timestamp = this.safeInteger2(ohlcv, "start", 0);
+        double? open = this.safeNumber2(ohlcv, "open", 1);
+        double? high = this.safeNumber2(ohlcv, "high", 2);
+        double? low = this.safeNumber2(ohlcv, "low", 3);
+        double? close = this.safeNumber2(ohlcv, "close", 4);
+        double? volume = this.safeNumber2(ohlcv, "volume", volumeIndex);
+        return new List<object>() {timestamp, open, high, low, close, volume};
     }
 
     /**
@@ -843,10 +860,10 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.WatchOrderBookForSymbols(new List<object>() {symbol},ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.WatchOrderBookForSymbols(new List<object>() {symbol}, limit, parameters);
     }
 
     /**
@@ -862,20 +879,35 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<object> unWatchOrderBook(object symbol, object parameters = null)
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
+        Dictionary<string, object> market = this.market(symbol);
+        bool? isStock = ((bool?)(market.ContainsKey("stock") ? market["stock"] : null));
+        Dictionary<string, object> paramsStock = this.omit(parameters, "stock");
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsStock, "unWatchOrderBook", "uta", false);
+        bool? uta = utaparamsUtaVariable.Item1;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        bool isStockSpot = (isStock == true) && (((market.ContainsKey("spot") ? market["spot"] : null) as bool?) == true);
+        bool isStockOrUta = (isStockSpot || (uta == true));
+        IDictionary<string, object> paramsRequest = paramsUta;
+        if (isStockOrUta)
+        {
+            paramsRequest = this.extend(paramsUta, new Dictionary<string, object>() {
+                { "uta", true },
+            });
+        }
         string channel = "books";
-        Int64? limit = this.safeInteger(parameters, "limit");
+        Int64? limit = this.safeInteger(paramsRequest, "limit");
         bool isFixedDepth = ((limit == 1)) || ((limit == 5)) || ((limit == 15)) || ((limit == 50));
-        object paramsOmitted = parameters;
+        IDictionary<string, object> paramsOmitted = paramsRequest;
         if (isFixedDepth)
         {
-            paramsOmitted = this.omit(parameters, "limit");
+            paramsOmitted = this.omit(paramsRequest, "limit");
         }
         if (isFixedDepth)
         {
@@ -884,7 +916,7 @@ public partial class bitget : ccxt.bitget
         return await this.unWatchChannel(symbol, channel, "orderbook", "watchOrderBook", paramsOmitted);
     }
 
-    public async virtual Task<object> unWatchChannel(object symbol, object channel, object messageHashTopic, object methodName, object parameters = null)
+    public async virtual Task<object> unWatchChannel(object symbol, string channel, string messageHashTopic, string methodName, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -892,14 +924,18 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string messageHash = ((("unsubscribe:" + (messageHashTopic)) + ":") + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, methodName, "uta", false);
+        string? marketSymbol = this.safeString(market, "symbol", "");
+        string messageHash = ((("unsubscribe:" + (messageHashTopic)) + ":") + marketSymbol);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, methodName, "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        var instTypeparamsInstTypeVariable = this.getInstType(methodName, market, uta, paramsUta);
-        var instType = instTypeparamsInstTypeVariable[0];
-        var paramsInstType = instTypeparamsInstTypeVariable[1];
-        object paramsRequest = paramsInstType;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        (bool?, IDictionary<string, object>) privateChannelparamsPrivateChannelVariable = this.handleOptionBoolAndParams(paramsUta, methodName, "privateChannel", false);
+        bool? privateChannel = privateChannelparamsPrivateChannelVariable.Item1;
+        IDictionary<string, object> paramsPrivateChannel = (privateChannelparamsPrivateChannelVariable.Item2);
+        (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType(methodName, market, uta, paramsPrivateChannel);
+        string? instType = instTypeparamsInstTypeVariable.Item1;
+        IDictionary<string, object> paramsInstType = (instTypeparamsInstTypeVariable.Item2);
+        IDictionary<string, object> paramsRequest = paramsInstType;
         if ((uta == true))
         {
             paramsRequest = this.omit(this.extend(paramsInstType, new Dictionary<string, object>() {
@@ -913,11 +949,18 @@ public partial class bitget : ccxt.bitget
         {
             args["topic"] = channel;
             args["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
-            args["interval"] = this.safeString(paramsInstType, "interval", "1m");
+            if ((channel == "kline"))
+            {
+                args["interval"] = this.safeString(paramsInstType, "interval", "1m");
+            }
         } else
         {
             args["channel"] = channel;
             args["instId"] = (market.ContainsKey("id") ? market["id"] : null);
+        }
+        if ((privateChannel == true))
+        {
+            return await this.unWatchPrivate(uta, messageHash, args, paramsRequest);
         }
         return await this.unWatchPublic(uta, messageHash, args, paramsRequest);
     }
@@ -935,7 +978,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -943,37 +986,48 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        int symbolsLength = (symbolsNormalized?.Count ?? 0);
+        bool isStockSpot = false;
+        if (symbolsLength > 0)
+        {
+            Dictionary<string, object> market = this.market((symbolsNormalized != null && 0 < symbolsNormalized.Count ? symbolsNormalized[0] : null));
+            bool? isStock = ((bool?)(market.ContainsKey("stock") ? market["stock"] : null));
+            isStockSpot = (isStock == true) && ((((market.ContainsKey("spot") ? market["spot"] : null) as bool?) == true));
+        }
+        Dictionary<string, object> paramsStock = this.omit(parameters, "stock");
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsStock, "watchOrderBookForSymbols", "uta", false);
+        bool? uta = utaparamsUtaVariable.Item1;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        bool isStockOrUta = (isStockSpot || (uta == true));
         string channel = "books";
         bool incrementalFeed = true;
         if (((limit == 1)) || ((limit == 5)) || ((limit == 15)) || ((limit == 50)))
         {
             channel = channel + ((object)limit).ToString();
-            incrementalFeed = false;
+            // books50 sends a snapshot first and incremental updates afterwards
+            incrementalFeed = ((limit == 50));
         }
         List<object> topics = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOrderBookForSymbols", "uta", false);
-        bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        object paramsCursor = paramsUta;
-        for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
+        IDictionary<string, object> paramsCursor = paramsUta;
+        for (int i = 0; i < symbolsLength; i++)
         {
-            string? symbol = ((string)symbolsNormalized[i]);
+            string? symbol = ((string)(symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null));
             Dictionary<string, object> market = this.market(symbol);
-            var instTypeparamsInstTypeVariable = this.getInstType("watchOrderBookForSymbols", market, uta, paramsCursor);
-            var instType = instTypeparamsInstTypeVariable[0];
-            var paramsInstType = instTypeparamsInstTypeVariable[1];
+            (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchOrderBookForSymbols", market, isStockOrUta, paramsCursor);
+            string? instType = instTypeparamsInstTypeVariable.Item1;
+            IDictionary<string, object> paramsInstType = (instTypeparamsInstTypeVariable.Item2);
             paramsCursor = paramsInstType;
             Dictionary<string, object> args = new Dictionary<string, object>() {
                 { "instType", instType },
             };
             string topicOrChannel = "channel";
-            if ((uta == true))
+            if (isStockOrUta)
             {
                 topicOrChannel = "topic";
             }
             string symbolOrInstId = "instId";
-            if ((uta == true))
+            if (isStockOrUta)
             {
                 symbolOrInstId = "symbol";
             }
@@ -982,21 +1036,21 @@ public partial class bitget : ccxt.bitget
             topics.Add(args);
             messageHashes.Add(("orderbook:" + symbol));
         }
-        if ((uta == true))
+        if (isStockOrUta)
         {
-            ((IDictionary<string,object>)paramsCursor)["uta"] = true;
+            paramsCursor["uta"] = true;
         }
-        object orderbook = await this.watchPublicMultiple(uta, messageHashes, topics, paramsCursor);
+        ccxt.pro.IOrderBook orderbook = await this.watchPublicMultiple<ccxt.pro.IOrderBook>(isStockOrUta, messageHashes, topics, paramsCursor);
         if (incrementalFeed)
         {
-            return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+            return (orderbook as IOrderBook).limit().Copy();
         } else
         {
-            return ccxt.BaseExchange.ToOrderBookSnapshot(orderbook);
+            return orderbook?.Copy();
         }
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object message)
+    public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //   {
@@ -1053,17 +1107,22 @@ public partial class bitget : ccxt.bitget
             marketType = "spot";
         }
         string? marketId = this.safeString2(arg, "instId", "symbol");
-        Dictionary<string, object> market = this.safeMarket(marketId, null, null, marketType);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        Dictionary<string, object> market = this.safeMarket(marketId, null, null,marketType);
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ("orderbook:" + symbol);
         List<object> data = this.safeList(message, "data");
-        IDictionary<string, object> rawOrderBook = this.safeDict(data, 0, new Dictionary<string, object>() {});
+        // tokenized stock snapshots arrive as a plain dict instead of a list
+        IDictionary<string, object> rawOrderBook = this.safeDict(data, 0, this.safeDict(message, "data"));
+        if ((rawOrderBook == null))
+        {
+            return;
+        }
         Int64? timestamp = this.safeInteger(rawOrderBook, "ts");
-        bool incrementalBook = channel == "books";
+        bool incrementalBook = ((channel == "books") || (channel == "books50"));
         if (incrementalBook)
         {
             // storedOrderBook = this.safeValue (this.orderbooks, symbol);
-            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+            if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
             {
                 // const ob = this.orderBook ({});
                 ccxt.pro.CountedOrderBook ob = this.countedOrderBook(new Dictionary<string, object>() {});
@@ -1071,6 +1130,15 @@ public partial class bitget : ccxt.bitget
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = ob;
             }
             ccxt.pro.IOrderBook storedOrderBook = this.getOrderBook(this.orderbooks, symbol);
+            string? action = this.safeString(message, "action");
+            bool isSnapshot = (action == "snapshot"); // snapshot does not have a checksum
+            if (isSnapshot)
+            {
+                // a snapshot replaces the book, e.g. after a reconnect, levels absent from it must not survive
+                storedOrderBook.reset(new Dictionary<string, object>() {
+                    { "symbol", symbol },
+                });
+            }
             List<object> asks = this.safeList2(rawOrderBook, "asks", "a", new List<object>() {});
             List<object> bids = this.safeList2(rawOrderBook, "bids", "b", new List<object>() {});
             this.handleDeltas(storedOrderBook?.asks, asks);
@@ -1078,7 +1146,6 @@ public partial class bitget : ccxt.bitget
             storedOrderBook["timestamp"] = timestamp;
             storedOrderBook["datetime"] = this.iso8601(timestamp);
             bool checksum = ((bool)this.handleOption("watchOrderBook", "checksum", true));
-            bool isSnapshot = (this.safeString(message, "action") == "snapshot"); // snapshot does not have a checksum
             // UTA order books do not provide a crc32 checksum (they rely on seq/pseq for integrity),
             // so only validate the checksum when the exchange actually sends one
             Int64? responseChecksum = this.safeInteger(rawOrderBook, "checksum");
@@ -1093,26 +1160,38 @@ public partial class bitget : ccxt.bitget
                 {
                     if (i < bidsLength)
                     {
-                        payloadArray.Add(getValue(getValue(getValue(storedBids, i), 2), 0));
-                        payloadArray.Add(getValue(getValue(getValue(storedBids, i), 2), 1));
+                        IList<object> bidLevel = ((storedBids != null && i < storedBids.Count ? storedBids[i] : null) as IList<object>);
+                        List<object> bidParts = this.safeList(bidLevel, 2);
+                        payloadArray.Add(this.safeString(bidParts, 0, ""));
+                        payloadArray.Add(this.safeString(bidParts, 1, ""));
                     }
                     if (i < asksLength)
                     {
-                        payloadArray.Add(getValue(getValue(getValue(storedAsks, i), 2), 0));
-                        payloadArray.Add(getValue(getValue(getValue(storedAsks, i), 2), 1));
+                        IList<object> askLevel = ((storedAsks != null && i < storedAsks.Count ? storedAsks[i] : null) as IList<object>);
+                        List<object> askParts = this.safeList(askLevel, 2);
+                        payloadArray.Add(this.safeString(askParts, 0, ""));
+                        payloadArray.Add(this.safeString(askParts, 1, ""));
                     }
                 }
                 string payload = String.Join(":", payloadArray.ToArray());
                 Int64 calculatedChecksum = this.crc32(payload, true);
                 if ((calculatedChecksum != responseChecksum))
                 {
-                    this.spawn(this.handleCheckSumError, new object[] { client, symbol, messageHash});
+                    this.spawn(this.handleCheckSumError, new object[] { client, symbol, messageHash, this.orderbookChecksumMessage(this.safeString(market, "symbol", ""))});
                     return;
                 }
             }
         } else
         {
-            ccxt.pro.OrderBook orderbook = this.orderBook(new Dictionary<string, object>() {});
+            // reset the existing orderbook instead of replacing it: a consumer
+            // holds a reference to the old object and would never see updates
+            // after this snapshot (every frame of the non-incremental channels
+            // is a full snapshot)
+            if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
+            {
+                ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {});
+            }
+            ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
             string bidsKey = "bids";
             string asksKey = "asks";
             // bitget UTA has `a` and `b` instead of `asks` and `bids`
@@ -1132,19 +1211,18 @@ public partial class bitget : ccxt.bitget
             }
             ccxt.OrderBook parsedOrderbook = this.parseOrderBook(rawOrderBook, symbol, timestamp, bidsKey, asksKey);
             (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(parsedOrderbook));
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
         }
         client.resolve(this.getOrderBook(this.orderbooks, symbol), messageHash);
     }
 
-    public async virtual Task handleCheckSumError(WebSocketClient client, object symbol, object messageHash)
+    public async virtual Task handleCheckSumError(WebSocketClient client, string? symbol, string? messageHash, object checksumMessage)
     {
         await this.unWatchOrderBook(symbol);
-        var error = new ChecksumError(((this.id + " ") + this.orderbookChecksumMessage(symbol)));
+        var error = new ChecksumError(((this.id + " ") + (checksumMessage)));
         client.reject(error, messageHash);
     }
 
-    public override void handleDelta(object bookside, object delta)
+    public override void handleDelta(ccxt.pro.IOrderBookSide bookside, object delta)
     {
         List<object> bidAsk = this.parseOrderBookBidAsk(delta, 0, 1);
         // we store the string representations in the orderbook for checksum calculation
@@ -1153,7 +1231,7 @@ public partial class bitget : ccxt.bitget
         (bookside as IOrderBookSide).storeArray(bidAsk);
     }
 
-    public override void handleDeltas(object bookside, IList<object> deltas)
+    public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
         for (int i = 0; i < (deltas?.Count ?? 0); i++)
         {
@@ -1175,10 +1253,10 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.WatchTradesForSymbols(new List<object>() {symbol},ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.WatchTradesForSymbols(new List<object>() {symbol}, since, limit, parameters);
     }
 
     /**
@@ -1195,7 +1273,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbols?.Count ?? 0;
@@ -1208,19 +1286,19 @@ public partial class bitget : ccxt.bitget
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTradesForSymbols", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTradesForSymbols", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        object paramsCursor = paramsUta;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsCursor = paramsUta;
         List<object> topics = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
             string? symbol = ((string)symbolsNormalized[i]);
             Dictionary<string, object> market = this.market(symbol);
-            var instTypeparamsInstTypeVariable = this.getInstType("watchTradesForSymbols", market, uta, paramsCursor);
-            var instType = instTypeparamsInstTypeVariable[0];
-            var paramsInstType = instTypeparamsInstTypeVariable[1];
+            (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchTradesForSymbols", market, uta, paramsCursor);
+            string? instType = instTypeparamsInstTypeVariable.Item1;
+            IDictionary<string, object> paramsInstType = (instTypeparamsInstTypeVariable.Item2);
             paramsCursor = paramsInstType;
             Dictionary<string, object> args = new Dictionary<string, object>() {
                 { "instType", instType },
@@ -1235,28 +1313,35 @@ public partial class bitget : ccxt.bitget
             {
                 symbolOrInstId = "symbol";
             }
-            args[(string)topicOrChannel] = (uta == true) ? "publicTrade" : "trade";
+            string tradeTopic = "trade";
+            if ((uta == true))
+            {
+                tradeTopic = "publicTrade";
+            }
+            args[(string)topicOrChannel] = tradeTopic;
             args[(string)symbolOrInstId] = (market.ContainsKey("id") ? market["id"] : null);
             topics.Add(args);
             messageHashes.Add(("trade:" + symbol));
         }
-        object paramsRequest = paramsCursor;
+        IDictionary<string, object> paramsRequest = paramsCursor;
         if ((uta == true))
         {
             paramsRequest = this.extend(paramsCursor, new Dictionary<string, object>() {
                 { "uta", true },
             });
         }
-        object trades = await this.watchPublicMultiple(uta, messageHashes, topics, paramsRequest);
+        ccxt.pro.ArrayCache trades = await this.watchPublicMultiple<ccxt.pro.ArrayCache>(uta, messageHashes, topics, paramsRequest);
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit));
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         IList<object> result = this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
-        if (isEqual(this.handleOption("watchTrades", "ignoreDuplicates", true), true))
+        (bool?, IDictionary<string, object>) ignoreDuplicatesVariable = this.handleOptionBoolAndParams(new Dictionary<string, object>() {}, "watchTrades", "ignoreDuplicates", true);
+        bool? ignoreDuplicates = ignoreDuplicatesVariable.Item1;
+        if ((ignoreDuplicates == true))
         {
             object filtered = this.removeRepeatedTradesFromArray(result);
             filtered = this.sortBy(filtered, "timestamp");
@@ -1277,10 +1362,10 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTrades(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, object) values = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", false);
+        (bool?, IDictionary<string, object>) values = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", false);
         bool? uta = values.Item1;
         string channelTopic = "trade";
         if ((uta == true))
@@ -1334,8 +1419,8 @@ public partial class bitget : ccxt.bitget
             marketType = "spot";
         }
         string? marketId = this.safeString2(arg, "instId", "symbol");
-        Dictionary<string, object> market = this.safeMarket(marketId, null, null, marketType);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        Dictionary<string, object> market = this.safeMarket(marketId, null, null,marketType);
+        string? symbol = this.safeString(market, "symbol", "");
         ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((stored == null))
         {
@@ -1349,7 +1434,7 @@ public partial class bitget : ccxt.bitget
         for (Int64 i = 0; i < length; i++)
         {
             Int64 index = ((length - i) - 1);
-            IDictionary<string, object> rawTrade = ((IDictionary<string, object>)getValue(data, index));
+            IDictionary<string, object> rawTrade = ((IDictionary<string, object>)(data != null && index < data.Count ? data[(int)index] : null));
             ccxt.Trade parsed = this.parseWsTrade(rawTrade, market);
             stored.append(ccxt.BaseExchange.FromTrade(parsed));
         }
@@ -1357,7 +1442,7 @@ public partial class bitget : ccxt.bitget
         client.resolve(stored, messageHash);
     }
 
-    public override ccxt.Trade parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1464,7 +1549,12 @@ public partial class bitget : ccxt.bitget
         {
             defaultType = ((posMode != null)) ? "contract" : "spot";
         }
-        Dictionary<string, object> marketResolved = this.safeMarket(((market == null)) ? instId : null, market, null, defaultType);
+        string? instIdResolved = null;
+        if ((market == null))
+        {
+            instIdResolved = instId;
+        }
+        Dictionary<string, object> marketResolved = this.safeMarket(instIdResolved, market, null,defaultType);
         Int64? timestamp = this.safeIntegerN(trade, new List<object>() {"uTime", "cTime", "ts", "T", "execTime"});
         List<object> feeDetail = this.safeList(trade, "feeDetail", new List<object>() {});
         IDictionary<string, object> first = this.safeDict(feeDetail, 0);
@@ -1473,8 +1563,9 @@ public partial class bitget : ccxt.bitget
         {
             string? feeCurrencyId = this.safeString(first, "feeCoin");
             string? feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
+            string? feeCost = this.safeString2(first, "totalFee", "fee");
             fee = new Dictionary<string, object>() {
-                { "cost", Precise.stringAbs(this.safeString2(first, "totalFee", "fee")) },
+                { "cost", Precise.stringAbs(feeCost) },
                 { "currency", feeCurrencyCode },
             };
         }
@@ -1488,8 +1579,8 @@ public partial class bitget : ccxt.bitget
             { "type", this.safeString(trade, "orderType") },
             { "side", this.safeString2(trade, "side", "S") },
             { "takerOrMaker", this.safeString(trade, "tradeScope") },
-            { "price", this.safeStringN(trade, new List<object>() {"priceAvg", "price", "execPrice", "P"}) },
-            { "amount", this.safeStringN(trade, new List<object>() {"size", "baseVolume", "execQty", "v"}) },
+            { "price", this.safeStringN(trade, new List<object>() {"priceAvg", "price", "execPrice", "P", "p"}) },
+            { "amount", this.safeStringN(trade, new List<object>() {"size", "baseVolume", "execQty", "v", "qty"}) },
             { "cost", this.safeStringN(trade, new List<object>() {"amount", "quoteVolume", "execValue"}) },
             { "fee", fee },
         }, marketResolved);
@@ -1509,7 +1600,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1519,31 +1610,31 @@ public partial class bitget : ccxt.bitget
         IDictionary<string, object> market = null;
         string messageHash = "";
         string subscriptionHash = "positions";
-        string instType = "USDT-FUTURES";
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchPositions", "uta", false);
+        string? instType = "USDT-FUTURES";
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchPositions", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         bool hasSymbols = ((symbolsNormalized != null)) && !this.isEmpty(symbolsNormalized);
         if (hasSymbols)
         {
             market = this.getMarketFromSymbols(symbolsNormalized);
         }
-        object paramsInstType = paramsUta;
+        IDictionary<string, object> paramsInstType = paramsUta;
         if (hasSymbols)
         {
-            var instTypeparamsInstTypeVariable = this.getInstType("watchPositions", market, uta, paramsUta);
-            instType = (string)instTypeparamsInstTypeVariable[0];
-            paramsInstType = instTypeparamsInstTypeVariable[1];
+            (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchPositions", market, uta, paramsUta);
+            instType = instTypeparamsInstTypeVariable.Item1;
+            paramsInstType = instTypeparamsInstTypeVariable.Item2;
         }
         if ((uta == true))
         {
             instType = "UTA";
         }
-        messageHash = ((instType + ":positions") + messageHash);
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
+        messageHash = ((this.safeString(args, "instType", "") + ":positions") + messageHash);
         string topicOrChannel = "channel";
         if ((uta == true))
         {
@@ -1555,7 +1646,7 @@ public partial class bitget : ccxt.bitget
             channel = "position";
         }
         args[(string)topicOrChannel] = channel;
-        object paramsRequest = paramsInstType;
+        IDictionary<string, object> paramsRequest = paramsInstType;
         if ((uta == true))
         {
             paramsRequest = this.extend(paramsInstType, new Dictionary<string, object>() {
@@ -1566,7 +1657,7 @@ public partial class bitget : ccxt.bitget
         {
             args["instId"] = "default";
         }
-        object newPositions = await this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest);
+        IList<object> newPositions = await this.watchPrivate<IList<object>>(uta, messageHash, subscriptionHash, args, paramsRequest);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -1654,16 +1745,12 @@ public partial class bitget : ccxt.bitget
         //
         IDictionary<string, object> arg = this.safeDict(message, "arg", new Dictionary<string, object>() {});
         string instType = this.safeString(arg, "instType", "");
-        if ((this.positions == null))
-        {
-            this.positions = new Dictionary<string, object>() {};
-        }
         string? action = this.safeString(message, "action");
-        if (!(inOp(this.positions, instType)) || (action == "snapshot"))
+        if (!((this.positionsByType != null && this.positionsByType.ContainsKey(instType))) || (action == "snapshot"))
         {
-            ((IDictionary<string,object>)this.positions)[instType] = new ArrayCacheBySymbolBySide();
+            this.positionsByType[instType] = new ArrayCacheBySymbolBySide();
         }
-        ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)getValue(this.positions, instType));
+        ccxt.pro.ArrayCache cache = (this.positionsByType != null && instType != null && this.positionsByType.ContainsKey(instType) ? this.positionsByType[instType] : null);
         List<object> rawPositions = this.safeList(message, "data", new List<object>() {});
         List<object> newPositions = new List<object>() {};
         for (int i = 0; i < rawPositions.Count; i++)
@@ -1691,7 +1778,7 @@ public partial class bitget : ccxt.bitget
         client.resolve(newPositions, (instType + ":positions"));
     }
 
-    public virtual Dictionary<string, object> parseWsPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsPosition(IDictionary<string, object> position, IDictionary<string, object>? market = null)
     {
         //
         //     {
@@ -1762,10 +1849,10 @@ public partial class bitget : ccxt.bitget
         Int64? timestamp = this.safeIntegerN(position, new List<object>() {"updatedTime", "uTime", "cTime", "createdTime"});
         string? percentageDecimal = this.safeString2(position, "unrealizedPLR", "profitRate");
         string? percentage = Precise.stringMul(percentageDecimal, "100");
-        object contractSize = null;
+        double? contractSize = null;
         if ((market != null))
         {
-            contractSize = (market != null && market.ContainsKey("contractSize") ? market["contractSize"] : null);
+            contractSize = this.safeNumber(market, "contractSize");
         }
         return this.safePosition(new Dictionary<string, object>() {
             { "info", position },
@@ -1816,7 +1903,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1827,24 +1914,25 @@ public partial class bitget : ccxt.bitget
         string? marketId = null;
         var isTriggerparamsTriggerVariable = this.isTriggerOrder(parameters);
         bool? isTrigger = (bool?)((IList<object>) isTriggerparamsTriggerVariable)[0];
-        var paramsTrigger = ((IList<object>) isTriggerparamsTriggerVariable)[1];
+        IDictionary<string, object> paramsTrigger = ((IDictionary<string, object>)((IList<object>) isTriggerparamsTriggerVariable)[1]);
         string messageHash = "order";
         if ((isTrigger == true))
         {
             messageHash = "triggerOrder";
         }
         string subscriptionHash = "order:trades";
-        string? symbolResolved = null;
+        string? symbolResolved = symbol;
         if ((symbol != null))
         {
             market = this.market(symbol);
             symbolResolved = this.safeString(market, "symbol");
             marketId = this.safeString(market, "id");
-            messageHash = ((messageHash + ":") + symbolResolved);
+            string? marketSymbol = this.safeString(market, "symbol", "");
+            messageHash = ((messageHash + ":") + marketSymbol);
         }
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsTrigger, "watchOrders", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsTrigger, "watchOrders", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        object paramsUta = utaparamsUtaVariable.Item2;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         string? productType = this.safeString(paramsUta, "productType");
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchOrders", market, paramsUta);
         string? type = (string)typeparamsMarketTypeVariable[0];
@@ -1858,7 +1946,10 @@ public partial class bitget : ccxt.bitget
         }
         if (((productType == null)) && (!(type == "spot")) && ((symbolResolved == null)))
         {
-            messageHash = ((messageHash + ":") + subType);
+            if ((subType != null))
+            {
+                messageHash = ((messageHash + ":") + subType);
+            }
         } else if (productType == "USDT-FUTURES")
         {
             messageHash = (messageHash + ":linear");
@@ -1869,18 +1960,19 @@ public partial class bitget : ccxt.bitget
         {
             messageHash = (messageHash + ":usdcfutures"); // non unified channel
         }
-        bool useSpotInstType = ((market == null) && (type == "spot"));
+        bool useSpotInstType = ((symbol == null) && (type == "spot"));
         string? instType = "SPOT";
-        object paramsInstType = paramsSubType;
+        IDictionary<string, object> paramsInstType = paramsSubType;
         if (!useSpotInstType)
         {
-            var instTypeparamsInstTypeVariable = this.getInstType("watchOrders", market, uta, paramsSubType);
-            instType = (string)instTypeparamsInstTypeVariable[0];
-            paramsInstType = instTypeparamsInstTypeVariable[1];
+            (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchOrders", market, uta, paramsSubType);
+            instType = instTypeparamsInstTypeVariable.Item1;
+            paramsInstType = instTypeparamsInstTypeVariable.Item2;
         }
         if ((type == "spot") && ((symbolResolved != null)))
         {
-            subscriptionHash = ((subscriptionHash + ":") + symbolResolved);
+            string? resolvedSymbol = this.safeString(market, "symbol", "");
+            subscriptionHash = ((subscriptionHash + ":") + resolvedSymbol);
         }
         if ((isTrigger == true))
         {
@@ -1897,9 +1989,9 @@ public partial class bitget : ccxt.bitget
         {
             channel = "orders-algo";
         }
-        (string?, object) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("watchOrders", paramsInstType);
+        (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("watchOrders", paramsInstType);
         string? marginMode = marginModeparamsMarginModeVariable.Item1;
-        IDictionary<string, object> paramsMarginMode = ((IDictionary<string, object>)marginModeparamsMarginModeVariable.Item2);
+        IDictionary<string, object> paramsMarginMode = (marginModeparamsMarginModeVariable.Item2);
         if ((marginMode != null))
         {
             instType = "MARGIN";
@@ -1917,17 +2009,18 @@ public partial class bitget : ccxt.bitget
             instType = "UTA";
             channel = "order";
         }
-        subscriptionHash = ((subscriptionHash + ":") + instType);
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
+        string? instTypeValue = this.safeString(args, "instType", "");
+        string subscriptionHashInst = ((subscriptionHash + ":") + instTypeValue);
         string topicOrChannel = "channel";
         if ((uta == true))
         {
             topicOrChannel = "topic";
         }
         args[(string)topicOrChannel] = channel;
-        object paramsRequest = paramsMarginMode;
+        IDictionary<string, object> paramsRequest = paramsMarginMode;
         if ((uta == true))
         {
             paramsRequest = this.extend(paramsMarginMode, new Dictionary<string, object>() {
@@ -1938,11 +2031,11 @@ public partial class bitget : ccxt.bitget
         {
             args["instId"] = instId;
         }
-        object orders = await this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest);
+        ccxt.pro.ArrayCache orders = await this.watchPrivate<ccxt.pro.ArrayCache>(uta, messageHash, subscriptionHashInst, args, paramsRequest);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit));
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
@@ -2072,7 +2165,7 @@ public partial class bitget : ccxt.bitget
             this.triggerOrders = new ArrayCacheBySymbolById(limit);
         }
         bool isTrigger = (channel == "orders-algo") || (channel == "ordersAlgo");
-        object stored = isTrigger ? this.triggerOrders : this.orders;
+        ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(isTrigger ? this.triggerOrders : this.orders));
         string messageHash = "order";
         if (isTrigger)
         {
@@ -2081,11 +2174,11 @@ public partial class bitget : ccxt.bitget
         Dictionary<string, object> marketSymbols = new Dictionary<string, object>() {};
         for (int i = 0; i < data.Count; i++)
         {
-            object order = data[i];
+            IDictionary<string, object> order = ((IDictionary<string, object>)data[i]);
             string? marketId = this.safeString2(order, "instId", "symbol", argInstId);
-            Dictionary<string, object> market = this.safeMarket(marketId, null, null, marketType);
+            Dictionary<string, object> market = this.safeMarket(marketId, null, null,marketType);
             ccxt.Order parsed = this.parseWsOrder(order, market);
-            ccxt.pro.BaseCache.appendTo(stored, ccxt.BaseExchange.FromOrder(parsed));
+            stored.append(ccxt.BaseExchange.FromOrder(parsed));
             string? symbol = parsed.symbol;
             if ((symbol != null))
             {
@@ -2154,7 +2247,7 @@ public partial class bitget : ccxt.bitget
         //                   #### in case order had a partial fill: ####
         //         fillPrice: '35123',
         //         tradeId: '1171775539946528779',
-        //         baseVolume: '7', // field present in market order
+        //         baseVolume: '7', // amount filled by this incoming update/trade only, not cumulative (see accBaseVolume)
         //         fillTime: '1715098979937',
         //         fillFee: '-0.0069987',
         //         fillFeeCoin: 'BTC',
@@ -2191,7 +2284,7 @@ public partial class bitget : ccxt.bitget
         //         uTime: '1715065875539'
         //                   #### when filled order is incoming, these additional fields are present too: ###
         //         baseVolume: '9', // amount filled for the incoming update/trade
-        //         accBaseVolume: '13', // i.e. 9 has been filled from 13 amount (this value is same as 'size')
+        //         accBaseVolume: '13', // cumulative amount filled during the order's lifetime; equals 'size' only once fully filled
         //         fillFee: '-0.0062712',
         //         fillFeeCoin: 'SUSDT',
         //         fillNotionalUsd: '10.452',
@@ -2277,12 +2370,12 @@ public partial class bitget : ccxt.bitget
         //         "stpMode": "none"
         //     }
         //
-        bool isSpot = !((order != null && ((IDictionary<string, object>)order).ContainsKey("posMode")));
-        bool isMargin = ((order != null && ((IDictionary<string, object>)order).ContainsKey("loanType")));
+        bool isSpot = ((this.safeString(order, "posMode") == null));
+        bool isMargin = ((this.safeString(order, "loanType") != null));
         string? category = this.safeStringLower(order, "category");
-        if (category == "spot")
+        if ((category != null))
         {
-            isSpot = true;
+            isSpot = (category == "spot") || (category == "margin");
         }
         if (category == "margin")
         {
@@ -2291,7 +2384,7 @@ public partial class bitget : ccxt.bitget
         string? marketId = this.safeString2(order, "instId", "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
         Int64? timestamp = this.safeInteger2(order, "cTime", "createdTime");
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol", "");
         string? rawStatus = this.safeString2(order, "status", "orderStatus");
         List<object> orderFee = this.safeList(order, "feeDetail", new List<object>() {});
         IDictionary<string, object> fee = this.safeDict(orderFee, 0);
@@ -2320,8 +2413,10 @@ public partial class bitget : ccxt.bitget
         string? avgPrice = ((avgPriceString == null)) ? null : this.omitZero(avgPriceString);
         string? side = this.safeString(order, "side");
         string? type = this.safeString(order, "orderType");
-        string? accBaseVolume = ((string)this.omitZero(this.safeString2(order, "accBaseVolume", "cumExecQty")));
-        string? newSizeValue = ((string)this.omitZero(this.safeString2(order, "newSize", "cumExecValue")));
+        string? accBaseVolumeString = this.safeString2(order, "accBaseVolume", "cumExecQty");
+        string? accBaseVolume = ((string)this.omitZero(accBaseVolumeString));
+        string? newSizeString = this.safeString2(order, "newSize", "cumExecValue");
+        string? newSizeValue = ((string)this.omitZero(newSizeString));
         bool isMarketOrder = (type == "market");
         bool isBuy = (side == "buy");
         string? totalAmount = null;
@@ -2338,14 +2433,7 @@ public partial class bitget : ccxt.bitget
                 cost = this.safeString2(order, "fillTotalAmount", "cumExecValue");
             } else
             {
-                string? partialFillAmount = this.safeString(order, "baseVolume");
-                if ((partialFillAmount != null))
-                {
-                    filledAmount = partialFillAmount;
-                } else
-                {
-                    filledAmount = totalFilled;
-                }
+                filledAmount = totalFilled;
                 if (isMarketOrder)
                 {
                     if (isBuy)
@@ -2363,12 +2451,29 @@ public partial class bitget : ccxt.bitget
             }
         } else
         {
-            // baseVolume should not be used for "amount" for contracts !
-            filledAmount = this.safeString2(order, "baseVolume", "cumExecQty");
+            // baseVolume and fillNotionalUsd describe the incoming fill only, so filled is the cumulative accBaseVolume
+            // and cost is priceAvg * cumulative filled, quote-denominated for linear and inverse alike (same as quoteVolume in REST parseOrder);
+            // the channel has no cumulative notional field, so without a priceAvg no cost is set (cumExecValue stays the first read)
+            filledAmount = totalFilled;
             totalAmount = this.safeString2(order, "size", "qty");
-            cost = this.safeString2(order, "fillNotionalUsd", "cumExecValue");
+            cost = this.safeString(order, "cumExecValue");
+            if ((cost == null))
+            {
+                string? priceAvgString = ((string)this.omitZero(this.safeString(order, "priceAvg")));
+                if (((priceAvgString != null)) && ((totalFilled != null)))
+                {
+                    cost = Precise.stringMul(totalFilled, priceAvgString);
+                }
+            }
         }
         remaining = Precise.stringSub(totalAmount, totalFilled);
+        string? timeInForce = this.safeStringUpper2(order, "force", "timeInForce");
+        bool? postOnly = null;
+        if (timeInForce == "POST_ONLY")
+        {
+            postOnly = true;
+            timeInForce = "PO";
+        }
         return this.safeOrder(new Dictionary<string, object>() {
             { "info", order },
             { "symbol", symbol },
@@ -2378,8 +2483,8 @@ public partial class bitget : ccxt.bitget
             { "datetime", this.iso8601(timestamp) },
             { "lastTradeTimestamp", this.safeInteger2(order, "uTime", "updatedTime") },
             { "type", type },
-            { "timeInForce", this.safeStringUpper2(order, "force", "timeInForce") },
-            { "postOnly", null },
+            { "timeInForce", timeInForce },
+            { "postOnly", postOnly },
             { "side", side },
             { "price", price },
             { "triggerPrice", triggerPrice },
@@ -2420,7 +2525,7 @@ public partial class bitget : ccxt.bitget
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2429,43 +2534,45 @@ public partial class bitget : ccxt.bitget
         }
         IDictionary<string, object> market = null;
         string messageHash = "myTrades";
-        string? symbolResolved = null;
+        string? symbolResolved = symbol;
         if ((symbol != null))
         {
             market = this.market(symbol);
             symbolResolved = this.safeString(market, "symbol");
-            messageHash = ((messageHash + ":") + symbolResolved);
+            string? symbolValue = this.safeString(market, "symbol", "");
+            messageHash = ((messageHash + ":") + symbolValue);
         }
         IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
         string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        bool useSpotInstType = ((market == null) && (type == "spot"));
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        bool useSpotInstType = ((symbol == null) && (type == "spot"));
         string? instType = "SPOT";
-        object paramsInstType = paramsUta;
+        IDictionary<string, object> paramsInstType = paramsUta;
         if (!useSpotInstType)
         {
-            var instTypeparamsInstTypeVariable = this.getInstType("watchMyTrades", market, uta, paramsUta);
-            instType = (string)instTypeparamsInstTypeVariable[0];
-            paramsInstType = instTypeparamsInstTypeVariable[1];
+            (string?, IDictionary<string, object>) instTypeparamsInstTypeVariable = this.getInstType("watchMyTrades", market, uta, paramsUta);
+            instType = instTypeparamsInstTypeVariable.Item1;
+            paramsInstType = instTypeparamsInstTypeVariable.Item2;
         }
         if ((uta == true))
         {
             instType = "UTA";
         }
-        string subscriptionHash = ("fill:" + instType);
         Dictionary<string, object> args = new Dictionary<string, object>() {
             { "instType", instType },
         };
+        string? instTypeValue = this.safeString(args, "instType", "");
+        string subscriptionHash = ("fill:" + instTypeValue);
         string topicOrChannel = "channel";
         if ((uta == true))
         {
             topicOrChannel = "topic";
         }
         args[(string)topicOrChannel] = "fill";
-        object paramsRequest = paramsInstType;
+        IDictionary<string, object> paramsRequest = paramsInstType;
         if ((uta == true))
         {
             paramsRequest = this.extend(paramsInstType, new Dictionary<string, object>() {
@@ -2476,11 +2583,11 @@ public partial class bitget : ccxt.bitget
         {
             args["instId"] = "default";
         }
-        object trades = await this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest);
+        ccxt.pro.ArrayCache trades = await this.watchPrivate<ccxt.pro.ArrayCache>(uta, messageHash, subscriptionHash, args, paramsRequest);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbolResolved, limit));
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
@@ -2623,11 +2730,11 @@ public partial class bitget : ccxt.bitget
                     marketType = "spot";
                 }
                 string? marketId = this.safeString2(trade, "instId", "symbol");
-                market = this.safeMarket(marketId, null, null, marketType);
+                market = this.safeMarket(marketId, null, null,marketType);
             }
             ccxt.Trade parsed = this.parseWsTrade(trade, market);
             stored.append(ccxt.BaseExchange.FromTrade(parsed));
-            string? symbol = parsed.symbol;
+            string? symbol = this.safeString(ccxt.BaseExchange.FromTrade(parsed), "symbol", "");
             string symbolSpecificMessageHash = ("myTrades:" + symbol);
             client.resolve(stored, symbolSpecificMessageHash);
         }
@@ -2648,20 +2755,25 @@ public partial class bitget : ccxt.bitget
      * @param {string} [params.instType] one of 'SPOT', 'MARGIN', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
      * @param {string} [params.marginMode] 'isolated' or 'cross' for watching spot margin balances
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
+     * @param {boolean} [params.stock] set to true for tokenized stock balances, defaults to false
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBalance", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBalance", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchBalance", null, paramsUta);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        (bool?, IDictionary<string, object>) stockparamsStockVariable = this.handleOptionBoolAndParams(paramsUta, "watchBalance", "stock", false);
+        bool? stock = stockparamsStockVariable.Item1;
+        IDictionary<string, object> paramsStock = (stockparamsStockVariable.Item2);
+        bool isStockOrUta = ((stock == true) || (uta == true));
+        IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchBalance", null, paramsStock);
         string? type = (string)typeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
-        (string?, object) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("watchBalance", paramsMarketType);
+        (string?, IDictionary<string, object>) marginModeparamsMarginModeVariable = this.handleMarginModeAndParams("watchBalance", paramsMarketType);
         string? marginMode = marginModeparamsMarginModeVariable.Item1;
-        IDictionary<string, object> paramsMarginMode = ((IDictionary<string, object>)marginModeparamsMarginModeVariable.Item2);
+        IDictionary<string, object> paramsMarginMode = (marginModeparamsMarginModeVariable.Item2);
         string? instTypeDefault = null;
         string channel = "account";
         if (((type == "swap")) || ((type == "future")))
@@ -2670,7 +2782,7 @@ public partial class bitget : ccxt.bitget
         } else if ((marginMode != null))
         {
             instTypeDefault = "MARGIN";
-            if (!(uta == true))
+            if (!isStockOrUta)
             {
                 if ((marginMode == "isolated"))
                 {
@@ -2680,15 +2792,15 @@ public partial class bitget : ccxt.bitget
                     channel = "account-crossed";
                 }
             }
-        } else if (!(uta == true))
+        } else if (!isStockOrUta)
         {
             instTypeDefault = "SPOT";
         }
-        (string?, object) instTypeOptionparamsInstTypeVariable = this.handleOptionStringAndParams(paramsMarginMode, "watchBalance", "instType", instTypeDefault);
+        (string?, IDictionary<string, object>) instTypeOptionparamsInstTypeVariable = this.handleOptionStringAndParams(paramsMarginMode, "watchBalance", "instType", instTypeDefault);
         string? instTypeOption = instTypeOptionparamsInstTypeVariable.Item1;
-        IDictionary<string, object> paramsInstType = ((IDictionary<string, object>)instTypeOptionparamsInstTypeVariable.Item2);
+        IDictionary<string, object> paramsInstType = (instTypeOptionparamsInstTypeVariable.Item2);
         string? instType = instTypeOption;
-        if ((uta == true))
+        if (isStockOrUta)
         {
             instType = "UTA";
         }
@@ -2696,25 +2808,25 @@ public partial class bitget : ccxt.bitget
             { "instType", instType },
         };
         string topicOrChannel = "channel";
-        if ((uta == true))
+        if (isStockOrUta)
         {
             topicOrChannel = "topic";
         }
         args[(string)topicOrChannel] = channel;
-        object paramsRequest = paramsInstType;
-        if ((uta == true))
+        IDictionary<string, object> paramsRequest = paramsInstType;
+        if (isStockOrUta)
         {
             paramsRequest = this.extend(paramsInstType, new Dictionary<string, object>() {
                 { "uta", true },
             });
         }
-        if (!(uta == true))
+        if (!isStockOrUta)
         {
             args["coin"] = "default";
         }
-        string instTypeLower = ((instType == null)) ? "" : instType.ToLower();
+        string? instTypeLower = this.safeStringLower(args, "instType", "");
         string messageHash = ("balance:" + instTypeLower);
-        return ccxt.BaseExchange.ToBalances(await this.watchPrivate(uta, messageHash, messageHash, args, paramsRequest));
+        return ccxt.BaseExchange.ToBalances(await this.watchPrivate<object>(isStockOrUta, messageHash, messageHash, args, paramsRequest));
     }
 
     public virtual void handleBalance(WebSocketClient client, Dictionary<string, object> message)
@@ -2812,7 +2924,7 @@ public partial class bitget : ccxt.bitget
         List<object> data = this.safeList(message, "data", new List<object>() {});
         for (int i = 0; i < data.Count; i++)
         {
-            object rawBalance = data[i];
+            IDictionary<string, object> rawBalance = ((IDictionary<string, object>)data[i]);
             if (instType == "uta")
             {
                 List<object> coins = this.safeList(rawBalance, "coin", new List<object>() {});
@@ -2821,48 +2933,48 @@ public partial class bitget : ccxt.bitget
                     IDictionary<string, object> entry = this.safeDict(coins, j);
                     string? currencyId = this.safeString(entry, "coin");
                     string? code = this.safeCurrencyCode(currencyId);
-                    object account = this.account();
-                    if (((code != null)) && ((this.balance != null && code != null && this.balance.ContainsKey(code))))
+                    IDictionary<string, object> coinAccount = this.account();
+                    if (((code != null)) && (((code != null) && (this.balance != null && this.balance.ContainsKey(code)))))
                     {
-                        account = (this.balance != null && code != null && this.balance.ContainsKey(code) ? this.balance[code] : null);
+                        coinAccount = this.safeDict(this.balance, code, coinAccount);
                     }
                     string? borrow = this.safeString(entry, "borrow");
                     string? debts = this.safeString(entry, "debts");
                     if (((borrow != null)) || ((debts != null)))
                     {
-                        ((IDictionary<string,object>)account)["debt"] = Precise.stringAdd(borrow, debts);
+                        coinAccount["debt"] = Precise.stringAdd(borrow, debts);
                     }
-                    ((IDictionary<string,object>)account)["free"] = this.safeString(entry, "available");
-                    ((IDictionary<string,object>)account)["used"] = this.safeString(entry, "locked");
-                    ((IDictionary<string,object>)account)["total"] = this.safeString(entry, "balance");
+                    coinAccount["free"] = this.safeString(entry, "available");
+                    coinAccount["used"] = this.safeString(entry, "locked");
+                    coinAccount["total"] = this.safeString(entry, "balance");
                     if ((code != null))
                     {
-                        this.balance[(string)code] = account;
+                        this.balance[(string)code] = coinAccount;
                     }
                 }
             } else
             {
                 string? currencyId = this.safeString2(rawBalance, "coin", "marginCoin");
                 string? code = this.safeCurrencyCode(currencyId);
-                object account = this.account();
-                if (((code != null)) && ((this.balance != null && code != null && this.balance.ContainsKey(code))))
+                IDictionary<string, object> account = this.account();
+                if (((code != null)) && (((code != null) && (this.balance != null && this.balance.ContainsKey(code)))))
                 {
-                    account = (this.balance != null && code != null && this.balance.ContainsKey(code) ? this.balance[code] : null);
+                    account = this.safeDict(this.balance, code, account);
                 }
                 string? borrow = this.safeString(rawBalance, "borrow");
                 if ((borrow != null))
                 {
                     string? interest = this.safeString(rawBalance, "interest");
-                    ((IDictionary<string,object>)account)["debt"] = Precise.stringAdd(borrow, interest);
+                    account["debt"] = Precise.stringAdd(borrow, interest);
                 }
                 string freeQuery = "available";
-                if (inOp(rawBalance, "maxTransferOut"))
+                if ((this.safeString(rawBalance, "maxTransferOut") != null))
                 {
                     freeQuery = "maxTransferOut";
                 }
-                ((IDictionary<string,object>)account)["free"] = this.safeString(rawBalance, freeQuery);
-                ((IDictionary<string,object>)account)["total"] = this.safeString(rawBalance, "equity");
-                ((IDictionary<string,object>)account)["used"] = this.safeString(rawBalance, "frozen");
+                account["free"] = this.safeString(rawBalance, freeQuery);
+                account["total"] = this.safeString(rawBalance, "equity");
+                account["used"] = this.safeString(rawBalance, "frozen");
                 if ((code != null))
                 {
                     this.balance[(string)code] = account;
@@ -2877,10 +2989,10 @@ public partial class bitget : ccxt.bitget
         client.resolve(this.balance, messageHash);
     }
 
-    public async virtual Task<object> watchPublic(object uta, object messageHash, IDictionary<string, object> args, object parameters = null)
+    public async virtual Task<T> watchPublic<T>(object uta, object messageHash, IDictionary<string, object> args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "utaPublic") : getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "public");
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "public");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -2889,10 +3001,10 @@ public partial class bitget : ccxt.bitget
             {
                 if ((uta is true))
                 {
-                    url = getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "utaPublic");
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPublic");
                 } else
                 {
-                    url = getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "public");
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "public");
                 }
             }
         }
@@ -2901,13 +3013,13 @@ public partial class bitget : ccxt.bitget
             { "args", new List<object>() {args} },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return await this.watch(url, messageHash, message, messageHash);
+        return await this.watch<T>(url, messageHash, message, messageHash);
     }
 
-    public async virtual Task<object> unWatchPublic(object uta, object messageHash, IDictionary<string, object> args, object parameters = null)
+    public async virtual Task<object> unWatchPublic(object uta, string messageHash, IDictionary<string, object> args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "utaPublic") : getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "public");
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "public");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -2916,10 +3028,10 @@ public partial class bitget : ccxt.bitget
             {
                 if ((uta is true))
                 {
-                    url = getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "utaPublic");
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPublic");
                 } else
                 {
-                    url = getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "public");
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "public");
                 }
             }
         }
@@ -2931,10 +3043,41 @@ public partial class bitget : ccxt.bitget
         return await this.watch(url, messageHash, message, messageHash);
     }
 
-    public async virtual Task<object> watchPublicMultiple(object uta, object messageHashes, object argsArray, object parameters = null)
+    public async virtual Task<object> unWatchPrivate(object uta, object messageHash, object args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "utaPublic") : getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "public");
+        bool isUta = ((uta is true));
+        string? url = isUta ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPrivate") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "private");
+        bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
+        if ((sandboxMode == true))
+        {
+            string? instType = this.safeString(args, "instType");
+            if ((instType != "SCOIN-FUTURES") && (instType != "SUSDT-FUTURES") && (instType != "SUSDC-FUTURES"))
+            {
+                if (isUta)
+                {
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPrivate");
+                } else
+                {
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "private");
+                }
+            }
+        }
+        await this.authenticate(new Dictionary<string, object>() {
+            { "url", url },
+        });
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "op", "unsubscribe" },
+            { "args", new List<object>() {args} },
+        };
+        Dictionary<string, object> message = this.extend(request, parameters);
+        return await this.watch(url, messageHash, message, messageHash);
+    }
+
+    public async virtual Task<T> watchPublicMultiple<T>(object uta, IList<object> messageHashes, IList<object> argsArray, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "public");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -2942,7 +3085,7 @@ public partial class bitget : ccxt.bitget
             string? instType = this.safeString(argsArrayFirst, "instType");
             if ((instType != "SCOIN-FUTURES") && (instType != "SUSDT-FUTURES") && (instType != "SUSDC-FUTURES"))
             {
-                url = ((uta is true)) ? getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "utaPublic") : getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "public");
+                url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPublic") : this.safeString(this.safeDict(this.urlsApiSections, "demo"), "public");
             }
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -2950,7 +3093,7 @@ public partial class bitget : ccxt.bitget
             { "args", argsArray },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return await this.watchMultiple(url, messageHashes, message, messageHashes);
+        return await this.watchMultiple<T>(url, messageHashes, message, messageHashes);
     }
 
     public async virtual Task<object> authenticate(IDictionary<string, object>? parameters = null)
@@ -2961,12 +3104,12 @@ public partial class bitget : ccxt.bitget
         var client = this.client(url);
         string messageHash = "authenticated";
         var future = client.reusableFuture(messageHash);
-        object authenticated = this.safeValue(client.subscriptions, messageHash);
-        if ((authenticated == null))
+        bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
+        if (!authenticated)
         {
             string timestamp = this.seconds().ToString();
             string auth = ((timestamp + "GET") + "/user/verify");
-            string signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256, "base64");
+            string signature = this.hmac(auth, this.secret, sha256, "base64");
             string operation = "login";
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "op", operation },
@@ -2983,10 +3126,10 @@ public partial class bitget : ccxt.bitget
         return await (future as Exchange.Future);
     }
 
-    public async virtual Task<object> watchPrivate(object uta, object messageHash, object subscriptionHash, IDictionary<string, object> args, object parameters = null)
+    public async virtual Task<T> watchPrivate<T>(object uta, string messageHash, string subscriptionHash, IDictionary<string, object> args, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = ((uta is true)) ? getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "utaPrivate") : getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "private");
+        string? url = ((uta is true)) ? this.safeString(this.safeDict(this.urlsApiSections, "ws"), "utaPrivate") : this.safeString(this.safeDict(this.urlsApiSections, "ws"), "private");
         bool? sandboxMode = this.safeBool2(this.options, "sandboxMode", "sandbox", false);
         if ((sandboxMode == true))
         {
@@ -2995,10 +3138,10 @@ public partial class bitget : ccxt.bitget
             {
                 if ((uta is true))
                 {
-                    url = getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "utaPrivate");
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "utaPrivate");
                 } else
                 {
-                    url = getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "demo"), "private");
+                    url = this.safeString(this.safeDict(this.urlsApiSections, "demo"), "private");
                 }
             }
         }
@@ -3010,7 +3153,7 @@ public partial class bitget : ccxt.bitget
             { "args", new List<object>() {args} },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return await this.watch(url, messageHash, message, subscriptionHash);
+        return await this.watch<T>(url, messageHash, message, subscriptionHash);
     }
 
     public virtual void handleAuthenticate(WebSocketClient client, Dictionary<string, object> message)
@@ -3019,11 +3162,11 @@ public partial class bitget : ccxt.bitget
         //  { event: "login", code: 0 }
         //
         string messageHash = "authenticated";
-        Future future = ((Future)this.safeValue(client.futures, messageHash));
+        Future future = client.getFuture(messageHash);
         (future as Future).resolve(true);
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, object message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //    { event: "error", code: 30015, msg: "Invalid sign" }
@@ -3035,12 +3178,12 @@ public partial class bitget : ccxt.bitget
             {
                 string? code = this.safeString(message, "code");
                 string feedback = ((this.id + " ") + this.json(message));
-                this.throwExactlyMatchedException(getValue((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("ws") ? ((IDictionary<string, object>)this.exceptions)["ws"] : null), "exact"), code, feedback);
+                this.throwExactlyMatchedException(this.exceptionsWsExact, code, feedback);
                 string? msg = this.safeString(message, "msg", "");
-                this.throwBroadlyMatchedException(getValue((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("ws") ? ((IDictionary<string, object>)this.exceptions)["ws"] : null), "broad"), msg, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsWsBroad, msg, feedback);
                 throw new ExchangeError (feedback) ;
             }
-            return ((bool?)((object)(false)));
+            return false;
         } catch(Exception e)
         {
             if (e is AuthenticationError)
@@ -3056,11 +3199,19 @@ public partial class bitget : ccxt.bitget
                 // Note: if error happens on a subscribe event, user will have to close exchange to resubscribe. Issue #19041
                 client.reject(e);
             }
-            return ((bool?)((object)(true)));
+            return true;
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleTextMessage(WebSocketClient client, string message)
+    {
+        if ((message == "pong"))
+        {
+            this.handlePong(client, message);
+        }
+    }
+
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //   {
@@ -3142,15 +3293,7 @@ public partial class bitget : ccxt.bitget
         //         }
         //     }
         //
-        if ((message is string))
-        {
-            if ((message is "pong"))
-            {
-                this.handlePong(client, message);
-            }
-            return;
-        }
-        if (isEqual(this.handleErrorMessage(client, message), true))
+        if ((this.handleErrorMessage(client, message) == true))
         {
             return;
         }
@@ -3216,13 +3359,12 @@ public partial class bitget : ccxt.bitget
         return "ping";
     }
 
-    public virtual object handlePong(WebSocketClient client, object message)
+    public virtual void handlePong(WebSocketClient client, object message)
     {
         client.lastPong = this.milliseconds();
-        return message;
     }
 
-    public virtual object handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -3250,11 +3392,11 @@ public partial class bitget : ccxt.bitget
             type = "spot";
         }
         string? instId = this.safeString2(arg, "instId", "symbol");
-        Dictionary<string, object> market = this.safeMarket(instId, null, null, type);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string messageHash = ("unsubscribe:orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        Dictionary<string, object> market = this.safeMarket(instId, null, null,type);
+        string? symbol = this.safeString(market, "symbol", "");
+        string messageHash = ("unsubscribe:orderbook:" + this.safeString(market, "symbol", ""));
         string subMessageHash = ("orderbook:" + symbol);
-        if ((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))
+        if (((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
         }
@@ -3287,11 +3429,11 @@ public partial class bitget : ccxt.bitget
             type = "spot";
         }
         string? instId = this.safeString2(arg, "instId", "symbol");
-        Dictionary<string, object> market = this.safeMarket(instId, null, null, type);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string messageHash = ("unsubscribe:trade:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        Dictionary<string, object> market = this.safeMarket(instId, null, null,type);
+        string? symbol = this.safeString(market, "symbol", "");
+        string messageHash = ("unsubscribe:trade:" + this.safeString(market, "symbol", ""));
         string subMessageHash = ("trade:" + symbol);
-        if ((this.trades != null && symbol != null && this.trades.ContainsKey(symbol)))
+        if (((symbol != null) && (this.trades != null && this.trades.ContainsKey(symbol))))
         {
             this.trades.Remove(symbol);
         }
@@ -3324,11 +3466,11 @@ public partial class bitget : ccxt.bitget
             type = "spot";
         }
         string? instId = this.safeString2(arg, "instId", "symbol");
-        Dictionary<string, object> market = this.safeMarket(instId, null, null, type);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string messageHash = ("unsubscribe:ticker:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        Dictionary<string, object> market = this.safeMarket(instId, null, null,type);
+        string? symbol = this.safeString(market, "symbol", "");
+        string messageHash = ("unsubscribe:ticker:" + this.safeString(market, "symbol", ""));
         string subMessageHash = ("ticker:" + symbol);
-        if ((this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol)))
+        if (((symbol != null) && (this.tickers != null && this.tickers.ContainsKey(symbol))))
         {
             this.tickers.Remove(symbol);
         }
@@ -3378,30 +3520,30 @@ public partial class bitget : ccxt.bitget
         }
         IDictionary<string, object> timeframes = this.safeDict(this.options, "timeframes");
         string? timeframe = this.findTimeframe(interval, timeframes);
-        Dictionary<string, object> market = this.safeMarket(instId, null, null, type);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        Dictionary<string, object> market = this.safeMarket(instId, null, null,type);
+        string? symbol = this.safeString(market, "symbol", "");
         string? messageHash = null;
         string? subMessageHash = null;
         if ((isUta == true))
         {
             messageHash = ("unsubscribe:kline:" + symbol);
             subMessageHash = ("kline:" + symbol);
-        } else
+        } else if ((timeframe != null))
         {
             messageHash = ((("unsubscribe:candles:" + timeframe) + ":") + symbol);
             subMessageHash = ((("candles:" + timeframe) + ":") + symbol);
         }
-        if ((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol)))
+        if (((symbol != null) && (this.ohlcvs != null && this.ohlcvs.ContainsKey(symbol))))
         {
-            if (((timeframe != null)) && (inOp((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null), timeframe)))
+            if (((timeframe != null)) && ((this.ohlcvs != null && symbol != null && this.ohlcvs.TryGetValue(symbol, out var ohlcvsRow1) && ohlcvsRow1 != null && timeframe != null && ohlcvsRow1.ContainsKey(timeframe))))
             {
-                ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)).Remove(timeframe);
+                (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null).Remove(timeframe);
             }
         }
         this.cleanUnsubscription(client, subMessageHash, messageHash);
     }
 
-    public virtual object handleUnSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleUnSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //  {
@@ -3425,7 +3567,8 @@ public partial class bitget : ccxt.bitget
         List<object> argsList = this.safeList(message, "args");
         if ((argsList == null))
         {
-            argsList = new List<object> {this.safeDict(message, "arg", new Dictionary<string, object>() {})};
+            IDictionary<string, object> arg = this.safeDict(message, "arg", new Dictionary<string, object>() {});
+            argsList = new List<object>() {arg};
         }
         for (int i = 0; i < (argsList?.Count ?? 0); i++)
         {

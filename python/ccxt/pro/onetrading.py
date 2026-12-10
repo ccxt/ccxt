@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
@@ -15,7 +15,7 @@ from ccxt.base.precise import Precise
 
 class onetrading(ccxt.async_support.onetrading):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(onetrading, self).describe(), {
             'has': {
                 'ws': True,
@@ -91,7 +91,7 @@ class onetrading(ccxt.async_support.onetrading):
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         await self.authenticate(params)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         messageHash = 'balance'
         subscribeHash = 'ACCOUNT_HISTORY'
         bpRemainingQuota = self.safe_integer(self.options, 'bp_remaining_quota', 200)
@@ -136,7 +136,24 @@ class onetrading(ccxt.async_support.onetrading):
         #         ]
         #     }
         #
-        self.balance = self.parse_balance(message)
+        # merge the parsed update into the existing balance object instead of
+        # replacing it: a consumer awakened by an earlier message holds a
+        # reference to this.balance, and Client.resolve is a no-op while
+        # nobody is awaiting, so a replaced object would make updates landing
+        # in that window invisible to the consumer forever (same class as
+        # issue #26773); the free/used/total aggregates are rebuilt from the
+        # merged currencies by safeBalance
+        balance = self.parse_balance(message)
+        if self.balance is None:
+            self.balance = {}
+        reserved = ['free', 'used', 'total']
+        keys = list(balance.keys())
+        for i in range(0, len(keys)):
+            key = keys[i]
+            if self.in_array(key, reserved):
+                continue
+            self.balance[key] = balance[key]
+        self.balance = self.safe_balance(self.balance)
         messageHash = 'balance'
         client.resolve(self.balance, messageHash)
 
@@ -153,7 +170,7 @@ class onetrading(ccxt.async_support.onetrading):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         subscriptionHash = 'MARKET_TICKER'
         messageHash = 'ticker.' + symbolValue
         request = {
@@ -218,14 +235,14 @@ class onetrading(ccxt.async_support.onetrading):
             ticker = tickers[i]
             marketId = self.safe_string(ticker, 'instrument')
             symbol = self.safe_symbol(marketId)
-            self.tickers[symbol] = self.parse_ws_ticker(ticker)
             timestamp = self.parse8601(datetime)
-            self.tickers[symbol]['timestamp'] = timestamp
-            self.tickers[symbol]['datetime'] = self.iso8601(timestamp)
-            client.resolve(self.tickers[symbol], 'ticker.' + symbol)
+            isoDatetime = self.iso8601(timestamp)
+            parsedTicker = self.parse_ws_ticker(ticker, None, timestamp, isoDatetime)
+            self.tickers[symbol] = parsedTicker
+            client.resolve(parsedTicker, 'ticker.' + symbol)
         client.resolve(self.tickers, 'tickers')
 
-    def parse_ws_ticker(self, ticker: dict, market: Market = None) -> Ticker:
+    def parse_ws_ticker(self, ticker: dict, market: Market, timestamp: Int, datetime: Str) -> Ticker:
         #
         #     {
         #         "instrument": "ETH_BTC",
@@ -240,8 +257,8 @@ class onetrading(ccxt.async_support.onetrading):
         marketId = self.safe_string(ticker, 'instrument')
         return self.safe_ticker({
             'symbol': self.safe_symbol(marketId, market),
-            'timestamp': None,
-            'datetime': None,
+            'timestamp': timestamp,
+            'datetime': datetime,
             'high': self.safe_string(ticker, 'high'),
             'low': self.safe_string(ticker, 'low'),
             'bid': None,
@@ -279,10 +296,11 @@ class onetrading(ccxt.async_support.onetrading):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash += ':' + symbolResolved
+            symbolValue = self.safe_string(market, 'symbol', '')
+            symbolResolved = symbolValue
+            messageHash = 'myTrades:' + symbolValue
         await self.authenticate(params)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         subscribeHash = 'ACCOUNT_HISTORY'
         bpRemainingQuota = self.safe_integer(self.options, 'bp_remaining_quota', 200)
         subscribe = {
@@ -299,11 +317,11 @@ class onetrading(ccxt.async_support.onetrading):
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolResolved, limit)
-        trades = self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved)
-        numTrades = len(trades)
+        filtered = self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved)
+        numTrades = len(filtered)
         if numTrades == 0:
             return await self.watch_my_trades(symbolResolved, since, limitResolved, params)
-        return trades
+        return filtered
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -319,7 +337,7 @@ class onetrading(ccxt.async_support.onetrading):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'book:' + symbolValue
         subscriptionHash = 'ORDER_BOOK'
         depth = 0
@@ -366,7 +384,7 @@ class onetrading(ccxt.async_support.onetrading):
         #         "time": "2022-06-23T15:38:02.751301Z"
         #     }
         #
-        type = self.safe_string(message, 'type')
+        type = self.safe_string(message, 'type', '')
         marketId = self.safe_string(message, 'instrument_code')
         symbol = self.safe_symbol(marketId)
         dateTime = self.safe_string(message, 'time')
@@ -404,7 +422,7 @@ class onetrading(ccxt.async_support.onetrading):
         else:
             raise NotSupported(self.id + ' watchOrderBook () received unknown change type ' + self.json(delta))
 
-    def handle_book_deltas(self, orderbook: object, deltas: object):
+    def handle_book_deltas(self, orderbook: object, deltas: list[object]):
         #
         #    [
         #       [ 'BUY', "0.053593", "0" ],
@@ -433,10 +451,11 @@ class onetrading(ccxt.async_support.onetrading):
         symbolResolved = None
         if symbol is not None:
             market = self.market(symbol)
-            symbolResolved = self.safe_string(market, 'symbol')
-            messageHash += ':' + symbolResolved
+            symbolValue = self.safe_string(market, 'symbol', '')
+            symbolResolved = symbolValue
+            messageHash = 'orders:' + symbolValue
         await self.authenticate(params)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         subscribeHash = self.safe_string(params, 'channel', 'ACCOUNT_HISTORY')
         bpRemainingQuota = self.safe_integer(self.options, 'bp_remaining_quota', 200)
         subscribe = {
@@ -453,11 +472,11 @@ class onetrading(ccxt.async_support.onetrading):
         limitResolved = limit
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolResolved, limit)
-        orders = self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved)
-        numOrders = len(orders)
+        filtered = self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved)
+        numOrders = len(filtered)
         if numOrders == 0:
             return await self.watch_orders(symbolResolved, since, limitResolved, params)
-        return orders
+        return filtered
 
     def handle_trading(self, client: Client, message: dict):
         #
@@ -510,7 +529,8 @@ class onetrading(ccxt.async_support.onetrading):
         order = self.parse_trading_order(message)
         orders = self.orders
         orders.append(order)
-        client.resolve(self.orders, 'orders:' + order['symbol'])
+        orderSymbol = self.safe_string(order, 'symbol', '')
+        client.resolve(self.orders, 'orders:' + orderSymbol)
         client.resolve(self.orders, 'orders')
 
     def parse_trading_order(self, order: dict, market: Market = None) -> Order:
@@ -705,13 +725,13 @@ class onetrading(ccxt.async_support.onetrading):
             return
         orders = self.orders
         for i in range(0, len(rawOrders)):
-            order = self.parse_order(rawOrders[i])
+            order = self.parse_order(self.safe_dict(rawOrders, i, {}))
             symbol = self.safe_string(order, 'symbol', '')
             orders.append(order)
             client.resolve(self.orders, 'orders:' + symbol)
             rawTrades = self.safe_list(rawOrders[i], 'trades', [])
             for ii in range(0, len(rawTrades)):
-                trade = self.parse_trade(rawTrades[ii])
+                trade = self.parse_trade(self.safe_dict(rawTrades, ii, {}))
                 symbol = self.safe_string(trade, 'symbol', symbol)
                 self.myTrades.append(trade)
                 client.resolve(self.myTrades, 'myTrades:' + symbol)
@@ -1032,9 +1052,9 @@ class onetrading(ccxt.async_support.onetrading):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
-        marketId = market['id']
-        url = self.urls['api']['ws']
+        symbolValue = self.safe_string(market, 'symbol', '')
+        marketId = self.safe_string(market, 'id', '')
+        url = self.safe_string(self.urls['api'], 'ws')
         timeframes = self.safe_dict(self.options, 'timeframes', {})
         timeframeId = self.safe_dict(timeframes, timeframe)
         if timeframeId is None:
@@ -1049,21 +1069,22 @@ class onetrading(ccxt.async_support.onetrading):
             if subscription is not None:
                 ohlcvMarket = self.safe_dict(subscription, marketId, {})
                 marketSubscribed = self.safe_bool(ohlcvMarket, timeframe, False)
-                if marketSubscribed is not True:
+                if not marketSubscribed:
                     type = 'UPDATE_SUBSCRIPTION'
                     client.subscriptions[subscriptionHash] = None
             else:
                 subscription = {}
-        subscriptionMarketId = self.safe_dict(subscription, marketId)
-        if subscriptionMarketId is None:
-            if marketId is not None:
-                subscription[marketId] = {}
-        if (marketId is not None) and (timeframe is not None):
-            subscription[marketId][timeframe] = True
+        marketTimeframes = self.safe_dict(subscription, marketId, {})
+        marketTimeframes[timeframe] = True
+        added = {}
+        added[marketId] = marketTimeframes
+        subscription = self.extend(subscription, added)
         properties = []
-        marketIds = list(subscription.keys())
+        subscribed = self.extend({}, subscription)
+        marketIds = list(subscribed.keys())
         for i in range(0, len(marketIds)):
-            marketIdtimeframes = list(subscription[marketIds[i]].keys())
+            marketSubscription = self.safe_dict(subscription, marketIds[i], {})
+            marketIdtimeframes = list(marketSubscription.keys())
             for ii in range(0, len(marketIdtimeframes)):
                 marketTimeframeId = self.safe_dict(timeframes, timeframe)
                 property = {
@@ -1124,9 +1145,9 @@ class onetrading(ccxt.async_support.onetrading):
         marketId = self.safe_string(message, 'instrument_code')
         symbol = self.safe_symbol(marketId)
         dateTime = self.safe_string(message, 'time')
-        timeframeId = self.safe_dict(message, 'granularity')
+        timeframeId = self.safe_dict(message, 'granularity', {})
         timeframes = self.safe_dict(self.options, 'timeframes', {})
-        timeframe = self.find_timeframe(timeframeId, timeframes)
+        timeframe = self.find_timeframe_by_granularity(timeframeId, timeframes)
         channel = 'ohlcv.' + symbol + '.' + timeframe
         parsed = [
             self.parse8601(dateTime),
@@ -1146,14 +1167,18 @@ class onetrading(ccxt.async_support.onetrading):
             self.ohlcvs[symbol][timeframe] = stored
         client.resolve(stored, channel)
 
-    def find_timeframe(self, timeframe: object, timeframes: object = None) -> Str:
+    def find_timeframe_by_granularity(self, timeframe: dict, timeframes: dict = None) -> Str:
         timeframesResolved = self.timeframes if (timeframes is None) else timeframes
         if timeframesResolved is None:
-            raise ArgumentsRequired(self.id + ' findTimeframe() timeframes is required')
+            raise ArgumentsRequired(self.id + ' findTimeframeByGranularity() timeframes is required')
+        unit = self.safe_string(timeframe, 'unit')
+        period = self.safe_string(timeframe, 'period')
         keys = list(timeframesResolved.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if timeframesResolved[key]['unit'] == timeframe['unit'] and timeframesResolved[key]['period'] == timeframe['period']:
+            rowUnit = self.safe_string(timeframesResolved[key], 'unit')
+            rowPeriod = self.safe_string(timeframesResolved[key], 'period')
+            if rowUnit == unit and rowPeriod == period:
                 return key
         return None
 
@@ -1182,7 +1207,7 @@ class onetrading(ccxt.async_support.onetrading):
         #
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "error": "MALFORMED_JSON",
@@ -1273,7 +1298,7 @@ class onetrading(ccxt.async_support.onetrading):
             marketIds = list(marketsById.keys())
         else:
             marketIds = self.market_ids(symbols)
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.safe_value(self.clients, url)
         type = 'SUBSCRIBE'
         subscription = {}
@@ -1283,20 +1308,25 @@ class onetrading(ccxt.async_support.onetrading):
                 for i in range(0, len(marketIds)):
                     marketId = marketIds[i]
                     marketSubscribed = self.safe_bool(subscription, marketId, False)
-                    if marketSubscribed is not True:
+                    if not marketSubscribed:
                         type = 'UPDATE_SUBSCRIPTION'
                         client.subscriptions[subscriptionHash] = None
             else:
                 subscription = {}
+        added = {}
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
-            subscription[marketId] = True
+            added[marketId] = True
+        subscription = self.extend(subscription, added)
         request['type'] = type
-        request['channels'][0]['instrument_codes'] = list(subscription.keys())
+        subscribed = self.extend({}, subscription)
+        instrumentCodes = list(subscribed.keys())
+        channel = self.extend(self.safe_dict(self.safe_list(request, 'channels', []), 0, {}), {'instrument_codes': instrumentCodes})
+        request['channels'] = [channel]
         return await self.watch(url, messageHash, self.deep_extend(request, params), subscriptionHash, subscription)
 
     async def authenticate(self, params: dict = {}):
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.client(url)
         messageHash = 'authenticated'
         future = client.reusableFuture('authenticated')

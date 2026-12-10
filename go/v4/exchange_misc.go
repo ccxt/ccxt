@@ -25,7 +25,7 @@ func (this *BaseExchange) ImplodeParams(path any, parameter any) string {
 		panic(ArgumentsRequired(fmt.Sprintf("implodeParams() expects a string path, got %T", path)))
 	}
 
-	paramValue := reflect.ValueOf(derefScalar(parameter))
+	paramValue := reflect.ValueOf(parameter)
 	if paramValue.Kind() != reflect.Map {
 		return pathStr
 	}
@@ -44,11 +44,8 @@ func (this *BaseExchange) ImplodeParams(path any, parameter any) string {
 		if valueInterface == nil {
 			continue
 		}
-		if IsNumber(valueInterface) {
-			valueStr = NumberToString(valueInterface)
-		} else {
-			valueStr = fmt.Sprintf("%v", valueInterface)
-		}
+		// NumberToString is the identity on strings and prints every other kind with %v
+		valueStr = NumberToString(valueInterface)
 		if reflect.ValueOf(valueInterface).Kind() != reflect.Slice {
 			placeholder := "{" + key.String() + "}"
 			pathStr = strings.ReplaceAll(pathStr, placeholder, valueStr)
@@ -63,9 +60,7 @@ func (this *BaseExchange) ImplodeHostname(url any) string {
 	})
 }
 
-func ParseTimeframe(timeframe2 any) int64 {
-	timeframe := derefScalar(timeframe2).(string)
-
+func ParseTimeframe(timeframe string) int64 {
 	if len(timeframe) < 2 {
 		return 0
 	}
@@ -114,40 +109,24 @@ func FloorDiv(value int64, divisor int64) int64 {
 	return quotient
 }
 
-func (this *BaseExchange) RoundTimeframe(timeframe any, timestamp any, direction ...any) any {
-	timeframe = derefScalar(timeframe)
-	timestamp = derefScalar(timestamp)
+func (this *BaseExchange) RoundTimeframe(timeframe string, timestamp *int64, direction ...int) any {
+	if timestamp == nil {
+		return nil
+	}
 	// Default direction is ROUND_DOWN
 	roundDirection := ROUND_DOWN
 	if len(direction) > 0 {
-		if dir, ok := derefScalar(direction[0]).(int); ok {
-			roundDirection = dir
-		}
+		roundDirection = direction[0]
 	}
 
 	// Convert timeframe to milliseconds
 	ms := ParseTimeframe(timeframe) * 1000
-
-	// Convert timestamp to int64
-	var ts int64
-	switch t := timestamp.(type) {
-	case int64:
-		ts = t
-	case int:
-		ts = int64(t)
-	case float64:
-		ts = int64(t)
-	case time.Time:
-		ts = t.UnixNano() / int64(time.Millisecond)
-	default:
-		return nil
-	}
 	if ms == 0 {
 		return nil
 	}
-	frame := timeframe.(string)
-	amount, err := strconv.Atoi(frame[:len(frame)-1])
-	unit := frame[len(frame)-1:]
+	ts := *timestamp
+	amount, err := strconv.Atoi(timeframe[:len(timeframe)-1])
+	unit := timeframe[len(timeframe)-1:]
 	if (unit == "w" || unit == "M" || unit == "y") && amount >= 1 && err == nil {
 		date := time.UnixMilli(ts).UTC()
 		var rounded time.Time
@@ -188,4 +167,16 @@ func (this *BaseExchange) RoundTimeframe(timeframe any, timestamp any, direction
 	}
 
 	return roundedTs
+}
+
+func (this *BaseExchange) CreateOHLCVObject(symbol any, timeframe any, data []any) map[string]any {
+	res := map[string]any{}
+	inner := map[string]any{}
+	if tf, ok := derefScalar(timeframe).(string); ok {
+		inner[tf] = data
+	}
+	if sym, ok := derefScalar(symbol).(string); ok {
+		res[sym] = inner
+	}
+	return res
 }

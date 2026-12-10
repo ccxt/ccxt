@@ -30,6 +30,7 @@ class bitget extends bitget$1["default"] {
                 'watchBalance': true,
                 'watchMyTrades': true,
                 'watchOHLCV': true,
+                'unWatchOHLCV': true,
                 'watchOHLCVForSymbols': false,
                 'watchOrderBook': true,
                 'watchOrderBookForSymbols': true,
@@ -38,6 +39,7 @@ class bitget extends bitget$1["default"] {
                 'watchTickers': true,
                 'watchBidsAsks': true,
                 'watchTrades': true,
+                'unWatchTrades': true,
                 'watchTradesForSymbols': true,
                 'watchPositions': true,
             },
@@ -104,22 +106,18 @@ class bitget extends bitget$1["default"] {
         });
     }
     getInstType(methodName, market, uta = false, params = {}) {
-        const useProductType = (market === undefined) || (market['swap'] === true) || (market['future'] === true);
-        let productTypeAndParams = [undefined, {}];
+        const useProductType = (market === undefined) || (this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false));
+        let instTypeDefault = 'SPOT';
+        let paramsProductType = params;
         if (useProductType) {
-            productTypeAndParams = this.handleProductTypeAndParams(market, params);
+            [instTypeDefault, paramsProductType] = this.handleProductTypeAndParams(market, params);
         }
-        else {
-            productTypeAndParams = ['SPOT', params];
-        }
-        const instTypeDefault = productTypeAndParams[0];
-        const paramsProductType = productTypeAndParams[1];
         const [instTypeOption, paramsInstType] = this.handleOptionStringAndParams(paramsProductType, methodName, 'instType', instTypeDefault);
-        let instType = instTypeOption;
         if (uta && (instTypeOption !== undefined)) {
-            instType = instTypeOption.toLowerCase();
+            const instTypeLower = instTypeOption.toLowerCase();
+            return [instTypeLower, paramsInstType];
         }
-        return [instType, paramsInstType];
+        return [instTypeOption, paramsInstType];
     }
     /**
      * @method
@@ -138,7 +136,7 @@ class bitget extends bitget$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'ticker:' + symbolValue;
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchTicker', 'uta', false);
         const [instType, paramsValue] = this.getInstType('watchTicker', market, uta, paramsUta);
@@ -167,8 +165,8 @@ class bitget extends bitget$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTicker(symbol, params = {}) {
-        return this.unWatchChannel(symbol, 'ticker', 'ticker', 'watchTicker', params);
+    async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchChannel(symbol, 'ticker', 'ticker', 'watchTicker', params);
     }
     /**
      * @method
@@ -187,7 +185,7 @@ class bitget extends bitget$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
-        const symbolsList = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
+        const symbolsList = symbolsNormalized;
         const market = this.market(symbolsList[0]);
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchTickers', 'uta', false);
         const [instType, paramsValue] = this.getInstType('watchTickers', market, uta, paramsUta);
@@ -281,11 +279,11 @@ class bitget extends bitget$1["default"] {
         //
         this.handleBidAsk(client, message);
         const ticker = this.parseWsTicker(message);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
         }
-        const messageHash = 'ticker:' + symbol;
+        const messageHash = 'ticker:' + this.safeString(ticker, 'symbol', '');
         client.resolve(ticker, messageHash);
     }
     parseWsTicker(message, market = undefined) {
@@ -438,7 +436,7 @@ class bitget extends bitget$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
-        const symbolsList = (symbolsNormalized === undefined) ? [] : symbolsNormalized;
+        const symbolsList = symbolsNormalized;
         const market = this.market(symbolsList[0]);
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchBidsAsks', 'uta', false);
         const [instType, paramsValue] = this.getInstType('watchBidsAsks', market, uta, paramsUta);
@@ -476,11 +474,11 @@ class bitget extends bitget$1["default"] {
     }
     handleBidAsk(client, message) {
         const ticker = this.parseWsBidAsk(message);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         if (symbol !== undefined) {
             this.bidsasks[symbol] = ticker;
         }
-        const messageHash = 'bidask:' + symbol;
+        const messageHash = 'bidask:' + this.safeString(ticker, 'symbol', '');
         client.resolve(ticker, messageHash);
     }
     parseWsBidAsk(message, market = undefined) {
@@ -528,31 +526,36 @@ class bitget extends bitget$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const timeframes = this.safeDict(this.options, 'timeframes');
         const interval = this.safeString(timeframes, timeframe);
         let messageHash = undefined;
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchOHLCV', 'uta', false);
-        const [instType, paramsInstType] = this.getInstType('watchOHLCV', market, uta, paramsUta);
+        const isStock = market['stock'];
+        const paramsStock = this.omit(paramsUta, 'stock');
+        const isStockSpot = isStock && (market['spot'] === true);
+        const isStockOrUta = (isStockSpot || uta);
+        const [instType, paramsInstType] = this.getInstType('watchOHLCV', market, isStockOrUta, paramsStock);
         let paramsRequest = paramsInstType;
-        if (uta) {
+        if (isStockOrUta) {
             paramsRequest = this.extend(paramsInstType, { 'uta': true });
         }
         const args = {
             'instType': instType,
         };
-        if (uta) {
+        if (isStockOrUta) {
             args['topic'] = 'kline';
             args['symbol'] = market['id'];
             args['interval'] = interval;
             messageHash = 'kline:' + symbolValue;
         }
         else {
-            args['channel'] = 'candle' + interval;
+            const intervalValue = this.safeString(timeframes, timeframe, '');
+            args['channel'] = 'candle' + intervalValue;
             args['instId'] = market['id'];
             messageHash = 'candles:' + timeframe + ':' + symbolValue;
         }
-        const ohlcv = await this.watchPublic(uta, messageHash, args, paramsRequest);
+        const ohlcv = await this.watchPublic(isStockOrUta, messageHash, args, paramsRequest);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit(symbolValue, limit);
@@ -578,25 +581,30 @@ class bitget extends bitget$1["default"] {
         }
         const timeframes = this.safeDict(this.options, 'timeframes');
         const interval = this.safeString(timeframes, timeframe);
-        let channel = undefined;
+        let channel = '';
         const market = this.market(symbol);
-        let messageHash = undefined;
+        let messageHash = '';
         const values = this.handleOptionBoolAndParams(params, 'watchOHLCV', 'uta', false);
         const uta = values[0];
-        const [instType, paramsInstType] = this.getInstType('watchOHLCV', market, uta, params);
+        const isStock = market['stock'];
+        const paramsStock = this.omit(params, 'stock');
+        const isStockSpot = isStock && market['spot'];
+        const isStockOrUta = (isStockSpot || (uta === true));
+        const [instType, paramsInstType] = this.getInstType('watchOHLCV', market, isStockOrUta, paramsStock);
         let paramsRequest = paramsInstType;
-        if (uta) {
+        if (isStockOrUta) {
             paramsRequest = this.extend(paramsInstType, { 'uta': true, 'interval': interval });
         }
-        if (uta) {
+        if (isStockOrUta) {
             channel = 'kline';
             market['id'];
-            messageHash = channel + symbol;
+            messageHash = 'kline' + symbol;
         }
         else {
-            channel = 'candle' + interval;
+            const intervalValue = this.safeString(timeframes, timeframe, '');
+            channel = 'candle' + intervalValue;
             market['id'];
-            messageHash = 'candles:' + interval;
+            messageHash = 'candles:' + intervalValue;
         }
         return await this.unWatchChannel(symbol, channel, messageHash, 'watchOHLCV', paramsRequest);
     }
@@ -666,7 +674,7 @@ class bitget extends bitget$1["default"] {
         }
         const marketId = this.safeString2(arg, 'instId', 'symbol');
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
         const channel = this.safeString2(arg, 'channel', 'topic', '');
         let interval = this.safeString(arg, 'interval');
@@ -729,16 +737,23 @@ class bitget extends bitget$1["default"] {
         //     }
         //
         let volumeIndex = 5;
-        if ((market !== undefined) && (market['inverse'] === true)) {
+        const isInverse = this.safeBool(market, 'inverse', false);
+        if (isInverse) {
             volumeIndex = 6;
         }
+        const timestamp = this.safeInteger2(ohlcv, 'start', 0);
+        const open = this.safeNumber2(ohlcv, 'open', 1);
+        const high = this.safeNumber2(ohlcv, 'high', 2);
+        const low = this.safeNumber2(ohlcv, 'low', 3);
+        const close = this.safeNumber2(ohlcv, 'close', 4);
+        const volume = this.safeNumber2(ohlcv, 'volume', volumeIndex);
         return [
-            this.safeInteger2(ohlcv, 'start', 0),
-            this.safeNumber2(ohlcv, 'open', 1),
-            this.safeNumber2(ohlcv, 'high', 2),
-            this.safeNumber2(ohlcv, 'low', 3),
-            this.safeNumber2(ohlcv, 'close', 4),
-            this.safeNumber2(ohlcv, 'volume', volumeIndex),
+            timestamp,
+            open,
+            high,
+            low,
+            close,
+            volume,
         ];
     }
     /**
@@ -754,8 +769,8 @@ class bitget extends bitget$1["default"] {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -774,12 +789,22 @@ class bitget extends bitget$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        const market = this.market(symbol);
+        const isStock = market['stock'];
+        const paramsStock = this.omit(params, 'stock');
+        const [uta, paramsUta] = this.handleOptionBoolAndParams(paramsStock, 'unWatchOrderBook', 'uta', false);
+        const isStockSpot = isStock && market['spot'];
+        const isStockOrUta = (isStockSpot || uta);
+        let paramsRequest = paramsUta;
+        if (isStockOrUta) {
+            paramsRequest = this.extend(paramsUta, { 'uta': true });
+        }
         let channel = 'books';
-        const limit = this.safeInteger(params, 'limit');
+        const limit = this.safeInteger(paramsRequest, 'limit');
         const isFixedDepth = (limit === 1) || (limit === 5) || (limit === 15) || (limit === 50);
-        let paramsOmitted = params;
+        let paramsOmitted = paramsRequest;
         if (isFixedDepth) {
-            paramsOmitted = this.omit(params, 'limit');
+            paramsOmitted = this.omit(paramsRequest, 'limit');
         }
         if (isFixedDepth) {
             channel += limit.toString();
@@ -791,9 +816,11 @@ class bitget extends bitget$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'unsubscribe:' + messageHashTopic + ':' + market['symbol'];
+        const marketSymbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'unsubscribe:' + messageHashTopic + ':' + marketSymbol;
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, methodName, 'uta', false);
-        const [instType, paramsInstType] = this.getInstType(methodName, market, uta, paramsUta);
+        const [privateChannel, paramsPrivateChannel] = this.handleOptionBoolAndParams(paramsUta, methodName, 'privateChannel', false);
+        const [instType, paramsInstType] = this.getInstType(methodName, market, uta, paramsPrivateChannel);
         let paramsRequest = paramsInstType;
         if (uta) {
             paramsRequest = this.omit(this.extend(paramsInstType, { 'uta': true }), 'interval');
@@ -804,11 +831,16 @@ class bitget extends bitget$1["default"] {
         if (uta) {
             args['topic'] = channel;
             args['symbol'] = market['id'];
-            args['interval'] = this.safeString(paramsInstType, 'interval', '1m');
+            if (channel === 'kline') {
+                args['interval'] = this.safeString(paramsInstType, 'interval', '1m');
+            }
         }
         else {
             args['channel'] = channel;
             args['instId'] = market['id'];
+        }
+        if (privateChannel) {
+            return await this.unWatchPrivate(uta, messageHash, args, paramsRequest);
         }
         return await this.unWatchPublic(uta, messageHash, args, paramsRequest);
     }
@@ -830,30 +862,40 @@ class bitget extends bitget$1["default"] {
             await this.loadMarkets();
         }
         const symbolsNormalized = this.marketSymbols(symbols);
+        const symbolsLength = symbolsNormalized.length;
+        let isStockSpot = false;
+        if (symbolsLength > 0) {
+            const market = this.market(symbolsNormalized[0]);
+            const isStock = market['stock'];
+            isStockSpot = isStock && (market['spot'] === true);
+        }
+        const paramsStock = this.omit(params, 'stock');
+        const [uta, paramsUta] = this.handleOptionBoolAndParams(paramsStock, 'watchOrderBookForSymbols', 'uta', false);
+        const isStockOrUta = (isStockSpot || uta);
         let channel = 'books';
         let incrementalFeed = true;
         if ((limit === 1) || (limit === 5) || (limit === 15) || (limit === 50)) {
             channel += limit.toString();
-            incrementalFeed = false;
+            // books50 sends a snapshot first and incremental updates afterwards
+            incrementalFeed = (limit === 50);
         }
         const topics = [];
         const messageHashes = [];
-        const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchOrderBookForSymbols', 'uta', false);
         let paramsCursor = paramsUta;
-        for (let i = 0; i < symbolsNormalized.length; i++) {
+        for (let i = 0; i < symbolsLength; i++) {
             const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const [instType, paramsInstType] = this.getInstType('watchOrderBookForSymbols', market, uta, paramsCursor);
+            const [instType, paramsInstType] = this.getInstType('watchOrderBookForSymbols', market, isStockOrUta, paramsCursor);
             paramsCursor = paramsInstType;
             const args = {
                 'instType': instType,
             };
             let topicOrChannel = 'channel';
-            if (uta) {
+            if (isStockOrUta) {
                 topicOrChannel = 'topic';
             }
             let symbolOrInstId = 'instId';
-            if (uta) {
+            if (isStockOrUta) {
                 symbolOrInstId = 'symbol';
             }
             args[topicOrChannel] = channel;
@@ -861,10 +903,10 @@ class bitget extends bitget$1["default"] {
             topics.push(args);
             messageHashes.push('orderbook:' + symbol);
         }
-        if (uta) {
+        if (isStockOrUta) {
             paramsCursor['uta'] = true;
         }
-        const orderbook = await this.watchPublicMultiple(uta, messageHashes, topics, paramsCursor);
+        const orderbook = await this.watchPublicMultiple(isStockOrUta, messageHashes, topics, paramsCursor);
         if (incrementalFeed) {
             return orderbook.limit();
         }
@@ -928,12 +970,16 @@ class bitget extends bitget$1["default"] {
         }
         const marketId = this.safeString2(arg, 'instId', 'symbol');
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'orderbook:' + symbol;
         const data = this.safeList(message, 'data');
-        const rawOrderBook = this.safeDict(data, 0, {});
+        // tokenized stock snapshots arrive as a plain dict instead of a list
+        const rawOrderBook = this.safeDict(data, 0, this.safeDict(message, 'data'));
+        if (rawOrderBook === undefined) {
+            return;
+        }
         const timestamp = this.safeInteger(rawOrderBook, 'ts');
-        const incrementalBook = channel === 'books';
+        const incrementalBook = ((channel === 'books') || (channel === 'books50'));
         if (incrementalBook) {
             // storedOrderBook = this.safeValue (this.orderbooks, symbol);
             if (!(symbol in this.orderbooks)) {
@@ -943,6 +989,12 @@ class bitget extends bitget$1["default"] {
                 this.orderbooks[symbol] = ob;
             }
             const storedOrderBook = this.orderbooks[symbol];
+            const action = this.safeString(message, 'action');
+            const isSnapshot = (action === 'snapshot'); // snapshot does not have a checksum
+            if (isSnapshot) {
+                // a snapshot replaces the book, e.g. after a reconnect, levels absent from it must not survive
+                storedOrderBook.reset({ 'symbol': symbol });
+            }
             const asks = this.safeList2(rawOrderBook, 'asks', 'a', []);
             const bids = this.safeList2(rawOrderBook, 'bids', 'b', []);
             this.handleDeltas(storedOrderBook['asks'], asks);
@@ -950,7 +1002,6 @@ class bitget extends bitget$1["default"] {
             storedOrderBook['timestamp'] = timestamp;
             storedOrderBook['datetime'] = this.iso8601(timestamp);
             const checksum = this.handleOption('watchOrderBook', 'checksum', true);
-            const isSnapshot = this.safeString(message, 'action') === 'snapshot'; // snapshot does not have a checksum
             // UTA order books do not provide a crc32 checksum (they rely on seq/pseq for integrity),
             // so only validate the checksum when the exchange actually sends one
             const responseChecksum = this.safeInteger(rawOrderBook, 'checksum');
@@ -962,24 +1013,35 @@ class bitget extends bitget$1["default"] {
                 const payloadArray = [];
                 for (let i = 0; i < 25; i++) {
                     if (i < bidsLength) {
-                        payloadArray.push(storedBids[i][2][0]);
-                        payloadArray.push(storedBids[i][2][1]);
+                        const bidLevel = storedBids[i];
+                        const bidParts = bidLevel[2];
+                        payloadArray.push(this.safeString(bidParts, 0, ''));
+                        payloadArray.push(this.safeString(bidParts, 1, ''));
                     }
                     if (i < asksLength) {
-                        payloadArray.push(storedAsks[i][2][0]);
-                        payloadArray.push(storedAsks[i][2][1]);
+                        const askLevel = storedAsks[i];
+                        const askParts = askLevel[2];
+                        payloadArray.push(this.safeString(askParts, 0, ''));
+                        payloadArray.push(this.safeString(askParts, 1, ''));
                     }
                 }
                 const payload = payloadArray.join(':');
                 const calculatedChecksum = this.crc32(payload, true);
                 if (calculatedChecksum !== responseChecksum) {
-                    this.spawn(this.handleCheckSumError, client, symbol, messageHash);
+                    this.spawn(this.handleCheckSumError, client, symbol, messageHash, this.orderbookChecksumMessage(this.safeString(market, 'symbol', '')));
                     return;
                 }
             }
         }
         else {
-            const orderbook = this.orderBook({});
+            // reset the existing orderbook instead of replacing it: a consumer
+            // holds a reference to the old object and would never see updates
+            // after this snapshot (every frame of the non-incremental channels
+            // is a full snapshot)
+            if (!(symbol in this.orderbooks)) {
+                this.orderbooks[symbol] = this.orderBook({});
+            }
+            const orderbook = this.orderbooks[symbol];
             let bidsKey = 'bids';
             let asksKey = 'asks';
             // bitget UTA has `a` and `b` instead of `asks` and `bids`
@@ -995,13 +1057,12 @@ class bitget extends bitget$1["default"] {
             }
             const parsedOrderbook = this.parseOrderBook(rawOrderBook, symbol, timestamp, bidsKey, asksKey);
             orderbook.reset(parsedOrderbook);
-            this.orderbooks[symbol] = orderbook;
         }
         client.resolve(this.orderbooks[symbol], messageHash);
     }
-    async handleCheckSumError(client, symbol, messageHash) {
+    async handleCheckSumError(client, symbol, messageHash, checksumMessage) {
         await this.unWatchOrderBook(symbol);
-        const error = new errors.ChecksumError(this.id + ' ' + this.orderbookChecksumMessage(symbol));
+        const error = new errors.ChecksumError(this.id + ' ' + checksumMessage);
         client.reject(error, messageHash);
     }
     handleDelta(bookside, delta) {
@@ -1030,8 +1091,8 @@ class bitget extends bitget$1["default"] {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -1076,7 +1137,11 @@ class bitget extends bitget$1["default"] {
             if (uta) {
                 symbolOrInstId = 'symbol';
             }
-            args[topicOrChannel] = uta ? 'publicTrade' : 'trade';
+            let tradeTopic = 'trade';
+            if (uta) {
+                tradeTopic = 'publicTrade';
+            }
+            args[topicOrChannel] = tradeTopic;
             args[symbolOrInstId] = market['id'];
             topics.push(args);
             messageHashes.push('trade:' + symbol);
@@ -1093,7 +1158,8 @@ class bitget extends bitget$1["default"] {
             limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         const result = this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
-        if (this.handleOption('watchTrades', 'ignoreDuplicates', true) === true) {
+        const [ignoreDuplicates] = this.handleOptionBoolAndParams({}, 'watchTrades', 'ignoreDuplicates', true);
+        if (ignoreDuplicates) {
             let filtered = this.removeRepeatedTradesFromArray(result);
             filtered = this.sortBy(filtered, 'timestamp');
             return filtered;
@@ -1164,7 +1230,7 @@ class bitget extends bitget$1["default"] {
         }
         const marketId = this.safeString2(arg, 'instId', 'symbol');
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let stored = this.safeValue(this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -1288,7 +1354,11 @@ class bitget extends bitget$1["default"] {
         else {
             defaultType = (posMode !== undefined) ? 'contract' : 'spot';
         }
-        const marketResolved = this.safeMarket((market === undefined) ? instId : undefined, market, undefined, defaultType);
+        let instIdResolved = undefined;
+        if (market === undefined) {
+            instIdResolved = instId;
+        }
+        const marketResolved = this.safeMarket(instIdResolved, market, undefined, defaultType);
         const timestamp = this.safeIntegerN(trade, ['uTime', 'cTime', 'ts', 'T', 'execTime']);
         const feeDetail = this.safeList(trade, 'feeDetail', []);
         const first = this.safeDict(feeDetail, 0);
@@ -1296,8 +1366,9 @@ class bitget extends bitget$1["default"] {
         if (first !== undefined) {
             const feeCurrencyId = this.safeString(first, 'feeCoin');
             const feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
+            const feeCost = this.safeString2(first, 'totalFee', 'fee');
             fee = {
-                'cost': Precise["default"].stringAbs(this.safeString2(first, 'totalFee', 'fee')),
+                'cost': Precise["default"].stringAbs(feeCost),
                 'currency': feeCurrencyCode,
             };
         }
@@ -1311,8 +1382,8 @@ class bitget extends bitget$1["default"] {
             'type': this.safeString(trade, 'orderType'),
             'side': this.safeString2(trade, 'side', 'S'),
             'takerOrMaker': this.safeString(trade, 'tradeScope'),
-            'price': this.safeStringN(trade, ['priceAvg', 'price', 'execPrice', 'P']),
-            'amount': this.safeStringN(trade, ['size', 'baseVolume', 'execQty', 'v']),
+            'price': this.safeStringN(trade, ['priceAvg', 'price', 'execPrice', 'P', 'p']),
+            'amount': this.safeStringN(trade, ['size', 'baseVolume', 'execQty', 'v', 'qty']),
             'cost': this.safeStringN(trade, ['amount', 'quoteVolume', 'execValue']),
             'fee': fee,
         }, marketResolved);
@@ -1352,10 +1423,10 @@ class bitget extends bitget$1["default"] {
         if (uta) {
             instType = 'UTA';
         }
-        messageHash = instType + ':positions' + messageHash;
         const args = {
             'instType': instType,
         };
+        messageHash = this.safeString(args, 'instType', '') + ':positions' + messageHash;
         let topicOrChannel = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -1457,14 +1528,11 @@ class bitget extends bitget$1["default"] {
         //
         const arg = this.safeDict(message, 'arg', {});
         const instType = this.safeString(arg, 'instType', '');
-        if (this.positions === undefined) {
-            this.positions = {};
-        }
         const action = this.safeString(message, 'action');
-        if (!(instType in this.positions) || (action === 'snapshot')) {
-            this.positions[instType] = new Cache.ArrayCacheBySymbolBySide();
+        if (!(instType in this.positionsByType) || (action === 'snapshot')) {
+            this.positionsByType[instType] = new Cache.ArrayCacheBySymbolBySide();
         }
-        const cache = this.positions[instType];
+        const cache = this.positionsByType[instType];
         const rawPositions = this.safeList(message, 'data', []);
         const newPositions = [];
         for (let i = 0; i < rawPositions.length; i++) {
@@ -1559,7 +1627,7 @@ class bitget extends bitget$1["default"] {
         const percentage = Precise["default"].stringMul(percentageDecimal, '100');
         let contractSize = undefined;
         if (market !== undefined) {
-            contractSize = market['contractSize'];
+            contractSize = this.safeNumber(market, 'contractSize');
         }
         return this.safePosition({
             'info': position,
@@ -1621,12 +1689,13 @@ class bitget extends bitget$1["default"] {
             messageHash = 'triggerOrder';
         }
         let subscriptionHash = 'order:trades';
-        let symbolResolved = undefined;
+        let symbolResolved = symbol;
         if (symbol !== undefined) {
             market = this.market(symbol);
             symbolResolved = this.safeString(market, 'symbol');
             marketId = this.safeString(market, 'id');
-            messageHash = messageHash + ':' + symbolResolved;
+            const marketSymbol = this.safeString(market, 'symbol', '');
+            messageHash = messageHash + ':' + marketSymbol;
         }
         const [uta, paramsUta] = this.handleOptionBoolAndParams(paramsTrigger, 'watchOrders', 'uta', false);
         const productType = this.safeString(paramsUta, 'productType');
@@ -1636,7 +1705,9 @@ class bitget extends bitget$1["default"] {
             marketId = 'default';
         }
         if ((productType === undefined) && (type !== 'spot') && (symbolResolved === undefined)) {
-            messageHash = messageHash + ':' + subType;
+            if (subType !== undefined) {
+                messageHash = messageHash + ':' + subType;
+            }
         }
         else if (productType === 'USDT-FUTURES') {
             messageHash = messageHash + ':linear';
@@ -1647,14 +1718,15 @@ class bitget extends bitget$1["default"] {
         else if (productType === 'USDC-FUTURES') {
             messageHash = messageHash + ':usdcfutures'; // non unified channel
         }
-        const useSpotInstType = (market === undefined && type === 'spot');
+        const useSpotInstType = (symbol === undefined && type === 'spot');
         let instType = 'SPOT';
         let paramsInstType = paramsSubType;
         if (!useSpotInstType) {
             [instType, paramsInstType] = this.getInstType('watchOrders', market, uta, paramsSubType);
         }
         if (type === 'spot' && (symbolResolved !== undefined)) {
-            subscriptionHash = subscriptionHash + ':' + symbolResolved;
+            const resolvedSymbol = this.safeString(market, 'symbol', '');
+            subscriptionHash = subscriptionHash + ':' + resolvedSymbol;
         }
         if (isTrigger === true) {
             subscriptionHash = subscriptionHash + ':stop'; // we don't want to re-use the same subscription hash for stop orders
@@ -1683,10 +1755,11 @@ class bitget extends bitget$1["default"] {
             instType = 'UTA';
             channel = 'order';
         }
-        subscriptionHash = subscriptionHash + ':' + instType;
         const args = {
             'instType': instType,
         };
+        const instTypeValue = this.safeString(args, 'instType', '');
+        const subscriptionHashInst = subscriptionHash + ':' + instTypeValue;
         let topicOrChannel = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -1699,7 +1772,7 @@ class bitget extends bitget$1["default"] {
         if (!uta) {
             args['instId'] = instId;
         }
-        const orders = await this.watchPrivate(uta, messageHash, subscriptionHash, args, paramsRequest);
+        const orders = await this.watchPrivate(uta, messageHash, subscriptionHashInst, args, paramsRequest);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit(symbolResolved, limit);
@@ -1838,7 +1911,7 @@ class bitget extends bitget$1["default"] {
             const market = this.safeMarket(marketId, undefined, undefined, marketType);
             const parsed = this.parseWsOrder(order, market);
             stored.append(parsed);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString(parsed, 'symbol');
             if (symbol !== undefined) {
                 marketSymbols[symbol] = true;
             }
@@ -1898,7 +1971,7 @@ class bitget extends bitget$1["default"] {
         //                   #### in case order had a partial fill: ####
         //         fillPrice: '35123',
         //         tradeId: '1171775539946528779',
-        //         baseVolume: '7', // field present in market order
+        //         baseVolume: '7', // amount filled by this incoming update/trade only, not cumulative (see accBaseVolume)
         //         fillTime: '1715098979937',
         //         fillFee: '-0.0069987',
         //         fillFeeCoin: 'BTC',
@@ -1935,7 +2008,7 @@ class bitget extends bitget$1["default"] {
         //         uTime: '1715065875539'
         //                   #### when filled order is incoming, these additional fields are present too: ###
         //         baseVolume: '9', // amount filled for the incoming update/trade
-        //         accBaseVolume: '13', // i.e. 9 has been filled from 13 amount (this value is same as 'size')
+        //         accBaseVolume: '13', // cumulative amount filled during the order's lifetime; equals 'size' only once fully filled
         //         fillFee: '-0.0062712',
         //         fillFeeCoin: 'SUSDT',
         //         fillNotionalUsd: '10.452',
@@ -2021,11 +2094,11 @@ class bitget extends bitget$1["default"] {
         //         "stpMode": "none"
         //     }
         //
-        let isSpot = !('posMode' in order);
-        let isMargin = ('loanType' in order);
+        let isSpot = (this.safeString(order, 'posMode') === undefined);
+        let isMargin = (this.safeString(order, 'loanType') !== undefined);
         const category = this.safeStringLower(order, 'category');
-        if (category === 'spot') {
-            isSpot = true;
+        if (category !== undefined) {
+            isSpot = (category === 'spot') || (category === 'margin');
         }
         if (category === 'margin') {
             isMargin = true;
@@ -2033,7 +2106,7 @@ class bitget extends bitget$1["default"] {
         const marketId = this.safeString2(order, 'instId', 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
         const timestamp = this.safeInteger2(order, 'cTime', 'createdTime');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const rawStatus = this.safeString2(order, 'status', 'orderStatus');
         const orderFee = this.safeList(order, 'feeDetail', []);
         const fee = this.safeDict(orderFee, 0);
@@ -2060,8 +2133,10 @@ class bitget extends bitget$1["default"] {
         const avgPrice = (avgPriceString === undefined) ? undefined : this.omitZero(avgPriceString);
         const side = this.safeString(order, 'side');
         const type = this.safeString(order, 'orderType');
-        const accBaseVolume = this.omitZero(this.safeString2(order, 'accBaseVolume', 'cumExecQty'));
-        const newSizeValue = this.omitZero(this.safeString2(order, 'newSize', 'cumExecValue'));
+        const accBaseVolumeString = this.safeString2(order, 'accBaseVolume', 'cumExecQty');
+        const accBaseVolume = this.omitZero(accBaseVolumeString);
+        const newSizeString = this.safeString2(order, 'newSize', 'cumExecValue');
+        const newSizeValue = this.omitZero(newSizeString);
         const isMarketOrder = (type === 'market');
         const isBuy = (side === 'buy');
         let totalAmount = undefined;
@@ -2076,13 +2151,7 @@ class bitget extends bitget$1["default"] {
                 cost = this.safeString2(order, 'fillTotalAmount', 'cumExecValue');
             }
             else {
-                const partialFillAmount = this.safeString(order, 'baseVolume');
-                if (partialFillAmount !== undefined) {
-                    filledAmount = partialFillAmount;
-                }
-                else {
-                    filledAmount = totalFilled;
-                }
+                filledAmount = totalFilled;
                 if (isMarketOrder) {
                     if (isBuy) {
                         totalAmount = accBaseVolume;
@@ -2100,12 +2169,26 @@ class bitget extends bitget$1["default"] {
             }
         }
         else {
-            // baseVolume should not be used for "amount" for contracts !
-            filledAmount = this.safeString2(order, 'baseVolume', 'cumExecQty');
+            // baseVolume and fillNotionalUsd describe the incoming fill only, so filled is the cumulative accBaseVolume
+            // and cost is priceAvg * cumulative filled, quote-denominated for linear and inverse alike (same as quoteVolume in REST parseOrder);
+            // the channel has no cumulative notional field, so without a priceAvg no cost is set (cumExecValue stays the first read)
+            filledAmount = totalFilled;
             totalAmount = this.safeString2(order, 'size', 'qty');
-            cost = this.safeString2(order, 'fillNotionalUsd', 'cumExecValue');
+            cost = this.safeString(order, 'cumExecValue');
+            if (cost === undefined) {
+                const priceAvgString = this.omitZero(this.safeString(order, 'priceAvg'));
+                if ((priceAvgString !== undefined) && (totalFilled !== undefined)) {
+                    cost = Precise["default"].stringMul(totalFilled, priceAvgString);
+                }
+            }
         }
         remaining = Precise["default"].stringSub(totalAmount, totalFilled);
+        let timeInForce = this.safeStringUpper2(order, 'force', 'timeInForce');
+        let postOnly = undefined;
+        if (timeInForce === 'POST_ONLY') {
+            postOnly = true;
+            timeInForce = 'PO';
+        }
         return this.safeOrder({
             'info': order,
             'symbol': symbol,
@@ -2115,8 +2198,8 @@ class bitget extends bitget$1["default"] {
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': this.safeInteger2(order, 'uTime', 'updatedTime'),
             'type': type,
-            'timeInForce': this.safeStringUpper2(order, 'force', 'timeInForce'),
-            'postOnly': undefined,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
             'side': side,
             'price': price,
             'triggerPrice': triggerPrice,
@@ -2160,15 +2243,16 @@ class bitget extends bitget$1["default"] {
         }
         let market = undefined;
         let messageHash = 'myTrades';
-        let symbolResolved = undefined;
+        let symbolResolved = symbol;
         if (symbol !== undefined) {
             market = this.market(symbol);
             symbolResolved = this.safeString(market, 'symbol');
-            messageHash = messageHash + ':' + symbolResolved;
+            const symbolValue = this.safeString(market, 'symbol', '');
+            messageHash = messageHash + ':' + symbolValue;
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
         const [uta, paramsUta] = this.handleOptionBoolAndParams(paramsMarketType, 'watchMyTrades', 'uta', false);
-        const useSpotInstType = (market === undefined && type === 'spot');
+        const useSpotInstType = (symbol === undefined && type === 'spot');
         let instType = 'SPOT';
         let paramsInstType = paramsUta;
         if (!useSpotInstType) {
@@ -2177,10 +2261,11 @@ class bitget extends bitget$1["default"] {
         if (uta) {
             instType = 'UTA';
         }
-        const subscriptionHash = 'fill:' + instType;
         const args = {
             'instType': instType,
         };
+        const instTypeValue = this.safeString(args, 'instType', '');
+        const subscriptionHash = 'fill:' + instTypeValue;
         let topicOrChannel = 'channel';
         if (uta) {
             topicOrChannel = 'topic';
@@ -2337,7 +2422,7 @@ class bitget extends bitget$1["default"] {
             }
             const parsed = this.parseWsTrade(trade, market);
             stored.append(parsed);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString(parsed, 'symbol', '');
             const symbolSpecificMessageHash = 'myTrades:' + symbol;
             client.resolve(stored, symbolSpecificMessageHash);
         }
@@ -2357,11 +2442,14 @@ class bitget extends bitget$1["default"] {
      * @param {string} [params.instType] one of 'SPOT', 'MARGIN', 'USDT-FUTURES', 'USDC-FUTURES', 'COIN-FUTURES', 'SUSDT-FUTURES', 'SUSDC-FUTURES' or 'SCOIN-FUTURES'
      * @param {string} [params.marginMode] 'isolated' or 'cross' for watching spot margin balances
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), defaults to false
+     * @param {boolean} [params.stock] set to true for tokenized stock balances, defaults to false
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     async watchBalance(params = {}) {
         const [uta, paramsUta] = this.handleOptionBoolAndParams(params, 'watchBalance', 'uta', false);
-        const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchBalance', undefined, paramsUta);
+        const [stock, paramsStock] = this.handleOptionBoolAndParams(paramsUta, 'watchBalance', 'stock', false);
+        const isStockOrUta = (stock || uta);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchBalance', undefined, paramsStock);
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('watchBalance', paramsMarketType);
         let instTypeDefault = undefined;
         let channel = 'account';
@@ -2370,7 +2458,7 @@ class bitget extends bitget$1["default"] {
         }
         else if (marginMode !== undefined) {
             instTypeDefault = 'MARGIN';
-            if (!uta) {
+            if (!isStockOrUta) {
                 if (marginMode === 'isolated') {
                     channel = 'account-isolated';
                 }
@@ -2379,32 +2467,32 @@ class bitget extends bitget$1["default"] {
                 }
             }
         }
-        else if (!uta) {
+        else if (!isStockOrUta) {
             instTypeDefault = 'SPOT';
         }
         const [instTypeOption, paramsInstType] = this.handleOptionStringAndParams(paramsMarginMode, 'watchBalance', 'instType', instTypeDefault);
         let instType = instTypeOption;
-        if (uta) {
+        if (isStockOrUta) {
             instType = 'UTA';
         }
         const args = {
             'instType': instType,
         };
         let topicOrChannel = 'channel';
-        if (uta) {
+        if (isStockOrUta) {
             topicOrChannel = 'topic';
         }
         args[topicOrChannel] = channel;
         let paramsRequest = paramsInstType;
-        if (uta) {
+        if (isStockOrUta) {
             paramsRequest = this.extend(paramsInstType, { 'uta': true });
         }
-        if (!uta) {
+        if (!isStockOrUta) {
             args['coin'] = 'default';
         }
-        const instTypeLower = (instType === undefined) ? '' : instType.toLowerCase();
+        const instTypeLower = this.safeStringLower(args, 'instType', '');
         const messageHash = 'balance:' + instTypeLower;
-        return await this.watchPrivate(uta, messageHash, messageHash, args, paramsRequest);
+        return await this.watchPrivate(isStockOrUta, messageHash, messageHash, args, paramsRequest);
     }
     handleBalance(client, message) {
         //
@@ -2506,20 +2594,20 @@ class bitget extends bitget$1["default"] {
                     const entry = this.safeDict(coins, j);
                     const currencyId = this.safeString(entry, 'coin');
                     const code = this.safeCurrencyCode(currencyId);
-                    let account = this.account();
+                    let coinAccount = this.account();
                     if ((code !== undefined) && (code in this.balance)) {
-                        account = this.balance[code];
+                        coinAccount = this.safeDict(this.balance, code, coinAccount);
                     }
                     const borrow = this.safeString(entry, 'borrow');
                     const debts = this.safeString(entry, 'debts');
                     if ((borrow !== undefined) || (debts !== undefined)) {
-                        account['debt'] = Precise["default"].stringAdd(borrow, debts);
+                        coinAccount['debt'] = Precise["default"].stringAdd(borrow, debts);
                     }
-                    account['free'] = this.safeString(entry, 'available');
-                    account['used'] = this.safeString(entry, 'locked');
-                    account['total'] = this.safeString(entry, 'balance');
+                    coinAccount['free'] = this.safeString(entry, 'available');
+                    coinAccount['used'] = this.safeString(entry, 'locked');
+                    coinAccount['total'] = this.safeString(entry, 'balance');
                     if (code !== undefined) {
-                        this.balance[code] = account;
+                        this.balance[code] = coinAccount;
                     }
                 }
             }
@@ -2528,7 +2616,7 @@ class bitget extends bitget$1["default"] {
                 const code = this.safeCurrencyCode(currencyId);
                 let account = this.account();
                 if ((code !== undefined) && (code in this.balance)) {
-                    account = this.balance[code];
+                    account = this.safeDict(this.balance, code, account);
                 }
                 const borrow = this.safeString(rawBalance, 'borrow');
                 if (borrow !== undefined) {
@@ -2536,7 +2624,7 @@ class bitget extends bitget$1["default"] {
                     account['debt'] = Precise["default"].stringAdd(borrow, interest);
                 }
                 let freeQuery = 'available';
-                if ('maxTransferOut' in rawBalance) {
+                if (this.safeString(rawBalance, 'maxTransferOut') !== undefined) {
                     freeQuery = 'maxTransferOut';
                 }
                 account['free'] = this.safeString(rawBalance, freeQuery);
@@ -2557,7 +2645,7 @@ class bitget extends bitget$1["default"] {
     async watchPublic(uta, messageHash, args, params = {}) {
         let url = (uta === true) ? this.urls['api']['ws']['utaPublic'] : this.urls['api']['ws']['public'];
         const sandboxMode = this.safeBool2(this.options, 'sandboxMode', 'sandbox', false);
-        if (sandboxMode === true) {
+        if (sandboxMode) {
             const instType = this.safeString(args, 'instType');
             if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
                 if (uta === true) {
@@ -2578,7 +2666,7 @@ class bitget extends bitget$1["default"] {
     async unWatchPublic(uta, messageHash, args, params = {}) {
         let url = (uta === true) ? this.urls['api']['ws']['utaPublic'] : this.urls['api']['ws']['public'];
         const sandboxMode = this.safeBool2(this.options, 'sandboxMode', 'sandbox', false);
-        if (sandboxMode === true) {
+        if (sandboxMode) {
             const instType = this.safeString(args, 'instType');
             if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
                 if (uta === true) {
@@ -2596,10 +2684,33 @@ class bitget extends bitget$1["default"] {
         const message = this.extend(request, params);
         return await this.watch(url, messageHash, message, messageHash);
     }
+    async unWatchPrivate(uta, messageHash, args, params = {}) {
+        const isUta = (uta === true);
+        let url = isUta ? this.urls['api']['ws']['utaPrivate'] : this.urls['api']['ws']['private'];
+        const sandboxMode = this.safeBool2(this.options, 'sandboxMode', 'sandbox', false);
+        if (sandboxMode) {
+            const instType = this.safeString(args, 'instType');
+            if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
+                if (isUta) {
+                    url = this.urls['api']['demo']['utaPrivate'];
+                }
+                else {
+                    url = this.urls['api']['demo']['private'];
+                }
+            }
+        }
+        await this.authenticate({ 'url': url });
+        const request = {
+            'op': 'unsubscribe',
+            'args': [args],
+        };
+        const message = this.extend(request, params);
+        return await this.watch(url, messageHash, message, messageHash);
+    }
     async watchPublicMultiple(uta, messageHashes, argsArray, params = {}) {
         let url = (uta === true) ? this.urls['api']['ws']['utaPublic'] : this.urls['api']['ws']['public'];
         const sandboxMode = this.safeBool2(this.options, 'sandboxMode', 'sandbox', false);
-        if (sandboxMode === true) {
+        if (sandboxMode) {
             const argsArrayFirst = this.safeDict(argsArray, 0, {});
             const instType = this.safeString(argsArrayFirst, 'instType');
             if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
@@ -2644,7 +2755,7 @@ class bitget extends bitget$1["default"] {
     async watchPrivate(uta, messageHash, subscriptionHash, args, params = {}) {
         let url = (uta === true) ? this.urls['api']['ws']['utaPrivate'] : this.urls['api']['ws']['private'];
         const sandboxMode = this.safeBool2(this.options, 'sandboxMode', 'sandbox', false);
-        if (sandboxMode === true) {
+        if (sandboxMode) {
             const instType = this.safeString(args, 'instType');
             if ((instType !== 'SCOIN-FUTURES') && (instType !== 'SUSDT-FUTURES') && (instType !== 'SUSDC-FUTURES')) {
                 if (uta === true) {
@@ -2700,6 +2811,11 @@ class bitget extends bitget$1["default"] {
                 client.reject(e);
             }
             return true;
+        }
+    }
+    handleTextMessage(client, message) {
+        if (message === 'pong') {
+            this.handlePong(client, message);
         }
     }
     handleMessage(client, message) {
@@ -2783,12 +2899,6 @@ class bitget extends bitget$1["default"] {
         //         }
         //     }
         //
-        if (typeof message === 'string') {
-            if (message === 'pong') {
-                this.handlePong(client, message);
-            }
-            return;
-        }
         if (this.handleErrorMessage(client, message) === true) {
             return;
         }
@@ -2846,7 +2956,6 @@ class bitget extends bitget$1["default"] {
     }
     handlePong(client, message) {
         client.lastPong = this.milliseconds();
-        return message;
     }
     handleSubscriptionStatus(client, message) {
         //
@@ -2873,8 +2982,8 @@ class bitget extends bitget$1["default"] {
         }
         const instId = this.safeString2(arg, 'instId', 'symbol');
         const market = this.safeMarket(instId, undefined, undefined, type);
-        const symbol = market['symbol'];
-        const messageHash = 'unsubscribe:orderbook:' + market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'unsubscribe:orderbook:' + this.safeString(market, 'symbol', '');
         const subMessageHash = 'orderbook:' + symbol;
         if (symbol in this.orderbooks) {
             delete this.orderbooks[symbol];
@@ -2903,8 +3012,8 @@ class bitget extends bitget$1["default"] {
         }
         const instId = this.safeString2(arg, 'instId', 'symbol');
         const market = this.safeMarket(instId, undefined, undefined, type);
-        const symbol = market['symbol'];
-        const messageHash = 'unsubscribe:trade:' + market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'unsubscribe:trade:' + this.safeString(market, 'symbol', '');
         const subMessageHash = 'trade:' + symbol;
         if (symbol in this.trades) {
             delete this.trades[symbol];
@@ -2933,8 +3042,8 @@ class bitget extends bitget$1["default"] {
         }
         const instId = this.safeString2(arg, 'instId', 'symbol');
         const market = this.safeMarket(instId, undefined, undefined, type);
-        const symbol = market['symbol'];
-        const messageHash = 'unsubscribe:ticker:' + market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'unsubscribe:ticker:' + this.safeString(market, 'symbol', '');
         const subMessageHash = 'ticker:' + symbol;
         if (symbol in this.tickers) {
             delete this.tickers[symbol];
@@ -2979,14 +3088,14 @@ class bitget extends bitget$1["default"] {
         const timeframes = this.safeDict(this.options, 'timeframes');
         const timeframe = this.findTimeframe(interval, timeframes);
         const market = this.safeMarket(instId, undefined, undefined, type);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let messageHash = undefined;
         let subMessageHash = undefined;
         if (isUta) {
             messageHash = 'unsubscribe:kline:' + symbol;
             subMessageHash = 'kline:' + symbol;
         }
-        else {
+        else if (timeframe !== undefined) {
             messageHash = 'unsubscribe:candles:' + timeframe + ':' + symbol;
             subMessageHash = 'candles:' + timeframe + ':' + symbol;
         }
@@ -3019,7 +3128,8 @@ class bitget extends bitget$1["default"] {
         //
         let argsList = this.safeList(message, 'args');
         if (argsList === undefined) {
-            argsList = [this.safeDict(message, 'arg', {})];
+            const arg = this.safeDict(message, 'arg', {});
+            argsList = [arg];
         }
         for (let i = 0; i < argsList.length; i++) {
             const arg = this.safeDict(argsList, i);

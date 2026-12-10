@@ -122,17 +122,19 @@ class krakenfutures extends krakenfutures$1["default"] {
             'feed': name,
         };
         const marketIds = [];
-        let messageHash = name;
-        const symbolsValue = (symbols === undefined) ? [] : symbols;
-        for (let i = 0; i < symbolsValue.length; i++) {
-            const symbol = symbolsValue[i];
+        const feed = this.safeString(subscribe, 'feed', '');
+        let messageHashSuffix = '';
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = symbols[i];
             marketIds.push(this.marketId(symbol));
         }
-        const length = symbolsValue.length;
+        const length = symbols.length;
         if (length === 1) {
-            const market = this.market(marketIds[0]);
-            messageHash = messageHash + ':' + market['symbol'];
+            const market = this.market(symbols[0]);
+            const marketSymbol = this.safeString(market, 'symbol', '');
+            messageHashSuffix = ':' + marketSymbol;
         }
+        const messageHash = feed + messageHashSuffix;
         subscribe['product_ids'] = marketIds;
         const request = this.extend(subscribe, params);
         return await this.watch(url, messageHash, request, messageHash);
@@ -236,8 +238,8 @@ class krakenfutures extends krakenfutures$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -252,7 +254,7 @@ class krakenfutures extends krakenfutures$1["default"] {
      */
     async watchTradesForSymbols(symbols, since = undefined, limit = undefined, params = {}) {
         const trades = await this.watchMultiHelper('trade', 'trade', symbols, undefined, params);
-        const first = this.safeList(trades, 0);
+        const first = this.safeDict(trades, 0);
         const tradeSymbol = this.safeString(first, 'symbol');
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -270,8 +272,8 @@ class krakenfutures extends krakenfutures$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -344,10 +346,8 @@ class krakenfutures extends krakenfutures$1["default"] {
         const newPositions = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
-            const position = this.parseWsPosition(rawPosition);
             const timestamp = this.safeInteger(message, 'timestamp');
-            position['timestamp'] = timestamp;
-            position['datetime'] = this.iso8601(timestamp);
+            const position = this.parseWsPosition(rawPosition, undefined, timestamp);
             newPositions.push(position);
             cache.append(position);
         }
@@ -364,7 +364,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         }
         client.resolve(newPositions, 'positions');
     }
-    parseWsPosition(position, market = undefined) {
+    parseWsPosition(position, market = undefined, timestamp = undefined) {
         //
         //        {
         //            instrument: 'PF_LTCUSD',
@@ -408,8 +408,8 @@ class krakenfutures extends krakenfutures$1["default"] {
             'markPrice': this.safeNumber(position, 'mark_price'),
             'side': side,
             'hedged': hedged,
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
             'maintenanceMargin': this.safeNumber(position, 'maintenance_margin'),
             'maintenanceMarginPercentage': undefined,
             'collateral': undefined,
@@ -481,7 +481,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         let messageHash = 'myTrades';
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            messageHash += ':' + market['symbol'];
+            messageHash = 'myTrades' + ':' + market['symbol'];
         }
         const trades = await this.subscribePrivate(name, messageHash, params);
         let limitResolved = limit;
@@ -569,8 +569,8 @@ class krakenfutures extends krakenfutures$1["default"] {
                 const trades = this.safeList(message, 'trades', []);
                 const length = trades.length;
                 for (let i = 0; i < length; i++) {
-                    const index = length - 1 - i; // need reverse to correct chronology
-                    const item = trades[index];
+                    // need reverse to correct chronology
+                    const item = trades[length - 1 - i];
                     const trade = this.parseWsTrade(item);
                     tradesArray.append(trade);
                 }
@@ -754,12 +754,11 @@ class krakenfutures extends krakenfutures$1["default"] {
         //         "reason": 'edited_by_user'
         //     }
         //
-        let orders = this.orders;
-        if (orders === undefined) {
+        if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit');
-            orders = new Cache.ArrayCacheBySymbolById(limit);
-            this.orders = orders;
+            this.orders = new Cache.ArrayCacheBySymbolById(limit);
         }
+        const orders = this.orders;
         const order = this.safeDict(message, 'order');
         if (order !== undefined) {
             const marketId = this.safeString(order, 'instrument');
@@ -781,14 +780,12 @@ class krakenfutures extends krakenfutures$1["default"] {
             }
             else {
                 const trade = this.parseWsTrade(order);
-                if (previousOrder['trades'] === undefined) {
-                    previousOrder['trades'] = [];
-                }
+                previousOrder['trades'] = this.safeList(previousOrder, 'trades', []);
                 previousOrder['trades'].push(trade);
-                previousOrder['lastTradeTimestamp'] = trade['timestamp'];
+                previousOrder['lastTradeTimestamp'] = this.safeInteger(trade, 'timestamp');
                 let totalCost = '0';
                 let totalAmount = '0';
-                const trades = previousOrder['trades'];
+                const trades = this.safeList(previousOrder, 'trades', []);
                 for (let i = 0; i < trades.length; i++) {
                     const currentTrade = trades[i];
                     totalCost = Precise["default"].stringAdd(totalCost, this.numberToString(currentTrade['cost']));
@@ -798,24 +795,23 @@ class krakenfutures extends krakenfutures$1["default"] {
                     previousOrder['average'] = Precise["default"].stringDiv(totalCost, totalAmount);
                 }
                 previousOrder['cost'] = totalCost;
-                const filledString = this.numberToString(trade['amount']);
                 const stringOrderFilled = this.safeString(previousOrder, 'filled', '0');
-                const totalFilled = Precise["default"].stringAdd(stringOrderFilled, filledString);
+                const totalFilled = this.safeString(order, 'filled', stringOrderFilled);
                 previousOrder['filled'] = totalFilled;
                 const prevAmountString = this.safeString(previousOrder, 'amount');
                 const remaining = Precise["default"].stringSub(prevAmountString, totalFilled);
                 previousOrder['remaining'] = remaining;
-                if (previousOrder['fee'] === undefined) {
-                    previousOrder['fee'] = {
-                        'rate': undefined,
-                        'cost': '0',
-                        'currency': this.numberToString(this.safeString(trade['fee'], 'currency')),
-                    };
-                }
-                if ((previousOrder['fee']['cost'] !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
-                    const stringOrderCost = this.numberToString(previousOrder['fee']['cost']);
+                previousOrder['fee'] = this.safeDict(previousOrder, 'fee', {
+                    'rate': undefined,
+                    'cost': '0',
+                    'currency': this.numberToString(this.safeString(trade['fee'], 'currency')),
+                });
+                const previousFee = this.safeDict(previousOrder, 'fee', {});
+                if ((this.safeString(previousFee, 'cost') !== undefined) && (this.safeNumber(trade['fee'], 'cost') !== undefined)) {
+                    const stringOrderCost = this.numberToString(previousFee['cost']);
                     const stringTradeCost = this.numberToString(this.safeNumber(trade['fee'], 'cost'));
-                    previousOrder['fee']['cost'] = Precise["default"].stringAdd(stringOrderCost, stringTradeCost);
+                    previousFee['cost'] = Precise["default"].stringAdd(stringOrderCost, stringTradeCost);
+                    previousOrder['fee'] = previousFee;
                 }
                 // update the newUpdates count
                 orders.append(this.safeOrder(previousOrder));
@@ -824,8 +820,8 @@ class krakenfutures extends krakenfutures$1["default"] {
             }
         }
         else {
-            const isCancel = this.safeBool(message, 'is_cancel');
-            if (isCancel === true) {
+            const isCancel = this.safeBool(message, 'is_cancel', false);
+            if (isCancel) {
                 // Kraken documents is_cancel as "fully filled, cancelled, or
                 // rejected". Derive unified status from `reason` instead of
                 // mapping every removal to canceled. Preserve reason on info
@@ -841,18 +837,20 @@ class krakenfutures extends krakenfutures$1["default"] {
                     messageHash = 'orders:verbose';
                 }
                 // get order without symbol
+                const cancelledOrderId = this.safeString(message, 'order_id');
                 for (let i = 0; i < orders.length; i++) {
                     const currentOrder = orders[i];
-                    if (currentOrder['id'] === message['order_id']) {
+                    const currentOrderId = this.safeString(currentOrder, 'id');
+                    if (currentOrderId === cancelledOrderId) {
                         const info = this.extend(this.safeDict(currentOrder, 'info', {}), {
                             'reason': reason,
                         });
-                        orders[i] = this.extend(currentOrder, {
+                        orders.append(this.extend(currentOrder, {
                             'status': status,
                             'info': info,
-                        });
+                        }));
                         client.resolve(orders, messageHash);
-                        client.resolve(orders, messageHash + ':' + currentOrder['symbol']);
+                        client.resolve(orders, messageHash + ':' + this.safeString(currentOrder, 'symbol', ''));
                         break;
                     }
                 }
@@ -926,7 +924,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             const parsed = this.parseWsOrder(order);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString(parsed, 'symbol');
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -1018,8 +1016,8 @@ class krakenfutures extends krakenfutures$1["default"] {
         let unparsedOrder = order;
         let status = undefined;
         if (isCancelled !== undefined) {
-            unparsedOrder = this.safeValue(order, 'order');
-            if (isCancelled === true) {
+            unparsedOrder = this.safeDict(order, 'order');
+            if (isCancelled) {
                 status = 'cancelled';
             }
         }
@@ -1090,7 +1088,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         const marketId = this.safeString(message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseWsTicker(message);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -1118,7 +1116,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         const marketId = this.safeString(message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseWsTicker(message);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 this.bidsasks[symbol] = ticker;
             }
@@ -1236,13 +1234,14 @@ class krakenfutures extends krakenfutures$1["default"] {
         //    }
         //
         const marketId = this.safeString(message, 'product_id');
-        const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeSymbol(marketId);
         const messageHash = this.getMessageHash('orderbook', undefined, symbol);
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
         const limit = this.safeInteger(subscription, 'limit');
         const timestamp = this.safeInteger(message, 'timestamp');
-        this.orderbooks[symbol] = this.orderBook({}, limit);
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({}, limit);
+        }
         const orderbook = this.orderbooks[symbol];
         const bids = this.safeList(message, 'bids');
         if (bids === undefined) {
@@ -1252,23 +1251,8 @@ class krakenfutures extends krakenfutures$1["default"] {
         if (asks === undefined) {
             return;
         }
-        for (let i = 0; i < bids.length; i++) {
-            const bid = this.safeDict(bids, i);
-            const price = this.safeNumber(bid, 'price');
-            const qty = this.safeNumber(bid, 'qty');
-            const bidsSide = orderbook['bids'];
-            bidsSide.store(price, qty);
-        }
-        for (let i = 0; i < asks.length; i++) {
-            const ask = this.safeDict(asks, i);
-            const price = this.safeNumber(ask, 'price');
-            const qty = this.safeNumber(ask, 'qty');
-            const asksSide = orderbook['asks'];
-            asksSide.store(price, qty);
-        }
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = this.iso8601(timestamp);
-        orderbook['symbol'] = symbol;
+        const snapshot = this.parseOrderBook(message, symbol, timestamp, 'bids', 'asks', 'price', 'qty');
+        orderbook.reset(snapshot);
         client.resolve(orderbook, messageHash);
     }
     handleOrderBook(client, message) {
@@ -1284,8 +1268,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         //    }
         //
         const marketId = this.safeString(message, 'product_id');
-        const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeSymbol(marketId);
         const messageHash = this.getMessageHash('orderbook', undefined, symbol);
         const orderbook = this.orderbooks[symbol];
         const side = this.safeString(message, 'side');
@@ -1464,13 +1447,13 @@ class krakenfutures extends krakenfutures$1["default"] {
         if (this.balance === undefined) {
             this.balance = {};
         }
-        let updatedBalance = undefined;
         if (holding !== undefined) {
             const holdingKeys = Object.keys(holding); // cashAccount
             this.balance['cash'] = this.safeDict(this.balance, 'cash', {});
-            this.balance['cash']['info'] = message;
-            this.balance['cash']['timestamp'] = timestamp;
-            this.balance['cash']['datetime'] = this.iso8601(timestamp);
+            const cashBalance = this.safeDict(this.balance, 'cash', {});
+            cashBalance['info'] = message;
+            cashBalance['timestamp'] = timestamp;
+            cashBalance['datetime'] = this.iso8601(timestamp);
             const holdingCodes = {};
             for (let i = 0; i < holdingKeys.length; i++) {
                 const key = holdingKeys[i];
@@ -1479,19 +1462,18 @@ class krakenfutures extends krakenfutures$1["default"] {
                 newAccount['total'] = this.safeString(holding, key);
                 if (code !== undefined) {
                     holdingCodes[code] = true;
-                    this.balance['cash'][code] = newAccount;
+                    cashBalance[code] = newAccount;
                 }
             }
-            this.balance['cash'] = this.pruneStaleBalanceKeys(this.balance['cash'], holdingCodes);
-            this.balance['cash'] = this.safeBalance(this.balance['cash']);
-            updatedBalance = this.balance['cash'];
+            this.balance['cash'] = this.safeBalance(this.pruneStaleBalanceKeys(cashBalance, holdingCodes));
         }
         if (futures !== undefined) {
             const futuresKeys = Object.keys(futures); // marginAccount
             this.balance['margin'] = this.safeDict(this.balance, 'margin', {});
-            this.balance['margin']['info'] = message;
-            this.balance['margin']['timestamp'] = timestamp;
-            this.balance['margin']['datetime'] = this.iso8601(timestamp);
+            const marginBalance = this.safeDict(this.balance, 'margin', {});
+            marginBalance['info'] = message;
+            marginBalance['timestamp'] = timestamp;
+            marginBalance['datetime'] = this.iso8601(timestamp);
             const futuresSymbols = {};
             for (let i = 0; i < futuresKeys.length; i++) {
                 const key = futuresKeys[i];
@@ -1503,26 +1485,24 @@ class krakenfutures extends krakenfutures$1["default"] {
                 newAccount['free'] = this.safeString(future, 'available');
                 newAccount['used'] = this.safeString(future, 'initial_margin');
                 newAccount['total'] = this.safeString(future, 'balance');
-                this.balance['margin'][symbol] = {};
+                const symbolAccounts = {};
                 if ((symbol !== undefined) && (code !== undefined)) {
                     futuresSymbols[symbol] = true;
-                    this.balance['margin'][symbol][code] = newAccount;
+                    symbolAccounts[code] = newAccount;
                 }
+                marginBalance[symbol] = symbolAccounts;
             }
-            this.balance['margin'] = this.pruneStaleBalanceKeys(this.balance['margin'], futuresSymbols);
-            this.balance['margin'] = this.safeBalance(this.balance['margin']);
+            this.balance['margin'] = this.safeBalance(this.pruneStaleBalanceKeys(marginBalance, futuresSymbols));
             client.resolve(this.balance['margin'], messageHash + ':futures');
-            if (updatedBalance === undefined) {
-                updatedBalance = this.balance['margin'];
-            }
         }
         if (flexFutures !== undefined) {
             const flexFutureCurrencies = this.safeDict(flexFutures, 'currencies', {});
             const flexFuturesKeys = Object.keys(flexFutureCurrencies); // multi-collateral margin account
             this.balance['flex'] = this.safeDict(this.balance, 'flex', {});
-            this.balance['flex']['info'] = message;
-            this.balance['flex']['timestamp'] = timestamp;
-            this.balance['flex']['datetime'] = this.iso8601(timestamp);
+            const flexBalance = this.safeDict(this.balance, 'flex', {});
+            flexBalance['info'] = message;
+            flexBalance['timestamp'] = timestamp;
+            flexBalance['datetime'] = this.iso8601(timestamp);
             const flexCodes = {};
             for (let i = 0; i < flexFuturesKeys.length; i++) {
                 const key = flexFuturesKeys[i];
@@ -1534,22 +1514,24 @@ class krakenfutures extends krakenfutures$1["default"] {
                 newAccount['total'] = this.safeString(flexFuture, 'quantity');
                 if (code !== undefined) {
                     flexCodes[code] = true;
-                    this.balance['flex'][code] = newAccount;
+                    flexBalance[code] = newAccount;
                 }
             }
-            this.balance['flex'] = this.pruneStaleBalanceKeys(this.balance['flex'], flexCodes);
-            this.balance['flex'] = this.safeBalance(this.balance['flex']);
+            this.balance['flex'] = this.safeBalance(this.pruneStaleBalanceKeys(flexBalance, flexCodes));
             client.resolve(this.balance['flex'], messageHash + ':flex_futures');
-            if (updatedBalance === undefined) {
-                updatedBalance = this.balance['flex'];
-            }
         }
         // resolve the plain hash exactly once per message, with the unified
         // balance of the account the message updated (cash first, matching the
         // legacy behaviour): a second resolve on the same hash is not portable
         // (the rust client hands the consumer the LAST resolved value)
-        if (updatedBalance !== undefined) {
-            client.resolve(updatedBalance, messageHash);
+        if (holding !== undefined) {
+            client.resolve(this.balance['cash'], messageHash);
+        }
+        else if (futures !== undefined) {
+            client.resolve(this.balance['margin'], messageHash);
+        }
+        else if (flexFutures !== undefined) {
+            client.resolve(this.balance['flex'], messageHash);
         }
     }
     /**
@@ -1608,8 +1590,9 @@ class krakenfutures extends krakenfutures$1["default"] {
         for (let i = 0; i < trades.length; i++) {
             const trade = trades[i];
             const parsedTrade = this.parseWsMyTrade(trade);
-            if (parsedTrade['symbol'] !== undefined) {
-                tradeSymbols[parsedTrade['symbol']] = true;
+            const tradeSymbol = this.safeString(parsedTrade, 'symbol');
+            if (tradeSymbol !== undefined) {
+                tradeSymbols[tradeSymbol] = true;
             }
             stored.append(parsedTrade);
         }
@@ -1643,7 +1626,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         const timestamp = this.safeInteger(trade, 'time');
         const marketId = this.safeString(trade, 'instrument');
         const marketResolved = this.safeMarket(marketId, market);
-        const isBuy = this.safeBool(trade, 'buy');
+        const isBuy = this.safeBool(trade, 'buy', false);
         const feeCurrencyId = this.safeString(trade, 'fee_currency');
         return this.safeTrade({
             'info': trade,
@@ -1653,7 +1636,7 @@ class krakenfutures extends krakenfutures$1["default"] {
             'symbol': this.safeString(marketResolved, 'symbol'),
             'order': this.safeString(trade, 'order_id'),
             'type': this.safeString(trade, 'type'),
-            'side': (isBuy === true) ? 'buy' : 'sell',
+            'side': isBuy ? 'buy' : 'sell',
             'takerOrMaker': this.safeString(trade, 'fill_type'),
             'price': this.safeString(trade, 'price'),
             'amount': this.safeString(trade, 'qty'),
@@ -1793,7 +1776,7 @@ class krakenfutures extends krakenfutures$1["default"] {
         const event = this.safeString(message, 'event');
         const messageHash = 'challenge';
         if (event !== 'error') {
-            const challenge = this.safeValue(message, 'message');
+            const challenge = this.safeString(message, 'message', '');
             const hashedChallenge = this.hash(this.encode(challenge), sha2_js.sha256, 'binary');
             const base64Secret = this.base64ToBinary(this.secret);
             const signature = this.hmac(hashedChallenge, base64Secret, sha2_js.sha512, 'base64');
@@ -1809,7 +1792,6 @@ class krakenfutures extends krakenfutures$1["default"] {
                 delete client.subscriptions[messageHash];
             }
         }
-        return message;
     }
 }
 

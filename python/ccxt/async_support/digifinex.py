@@ -7,8 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.digifinex import ImplicitAPI
 import asyncio
 import hashlib
-import json
-from ccxt.base.types import Balances, BorrowInterest, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, BorrowInterest, Bool, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -33,7 +32,7 @@ from ccxt.base.precise import Precise
 
 class digifinex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(digifinex, self).describe(), {
             'id': 'digifinex',
             'name': 'DigiFinex',
@@ -371,58 +370,54 @@ class digifinex(Exchange, ImplicitAPI):
             },
             'precisionMode': TICK_SIZE,
             'exceptions': {
-                'exact': {
-                    '10001': [BadRequest, "Wrong request method, please check it's a GET ot POST request"],
-                    '10002': [AuthenticationError, 'Invalid ApiKey'],
-                    '10003': [AuthenticationError, "Sign doesn't match"],
-                    '10004': [BadRequest, 'Illegal request parameters'],
-                    '10005': [DDoSProtection, 'Request frequency exceeds the limit'],
-                    '10006': [PermissionDenied, 'Unauthorized to execute self request'],
-                    '10007': [PermissionDenied, 'IP address Unauthorized'],
-                    '10008': [InvalidNonce, 'Timestamp for self request is invalid, timestamp must within 1 minute'],
-                    '10009': [NetworkError, 'Unexist endpoint, please check endpoint URL'],
-                    '10011': [AccountSuspended, 'ApiKey expired. Please go to client side to re-create an ApiKey'],
-                    '20001': [PermissionDenied, 'Trade is not open for self trading pair'],
-                    '20002': [PermissionDenied, 'Trade of self trading pair is suspended'],
-                    '20003': [InvalidOrder, 'Invalid price or amount'],
-                    '20007': [InvalidOrder, 'Price precision error'],
-                    '20008': [InvalidOrder, 'Amount precision error'],
-                    '20009': [InvalidOrder, 'Amount is less than the minimum requirement'],
-                    '20010': [InvalidOrder, 'Cash Amount is less than the minimum requirement'],
-                    '20011': [InsufficientFunds, 'Insufficient balance'],
-                    '20012': [BadRequest, 'Invalid trade type, valid value: buy/sell)'],
-                    '20013': [InvalidOrder, 'No order info found'],
-                    '20014': [BadRequest, 'Invalid date, Valid format: 2018-07-25)'],
-                    '20015': [BadRequest, 'Date exceeds the limit'],
-                    '20018': [PermissionDenied, 'Your trading rights have been banned by the system'],
-                    '20019': [BadSymbol, 'Wrong trading pair symbol. Correct format:"usdt_btc". Quote asset is in the front'],
-                    '20020': [DDoSProtection, "You have violated the API operation trading rules and temporarily forbid trading. At present, we have certain restrictions on the user's transaction rate and withdrawal rate."],
-                    '50000': [ExchangeError, 'Exception error'],
-                    '20021': [BadRequest, 'Invalid currency'],
-                    '20022': [BadRequest, 'The ending timestamp must be larger than the starting timestamp'],
-                    '20023': [BadRequest, 'Invalid transfer type'],
-                    '20024': [BadRequest, 'Invalid amount'],
-                    '20025': [BadRequest, 'This currency is not transferable at the moment'],
-                    '20026': [InsufficientFunds, 'Transfer amount exceed your balance'],
-                    '20027': [PermissionDenied, 'Abnormal account status'],
-                    '20028': [PermissionDenied, 'Blacklist for transfer'],
-                    '20029': [PermissionDenied, 'Transfer amount exceed your daily limit'],
-                    '20030': [BadRequest, 'You have no position on self trading pair'],
-                    '20032': [PermissionDenied, 'Withdrawal limited'],
-                    '20033': [BadRequest, 'Wrong Withdrawal ID'],
-                    '20034': [PermissionDenied, 'Withdrawal service of self crypto has been closed'],
-                    '20035': [PermissionDenied, 'Withdrawal limit'],
-                    '20036': [ExchangeError, 'Withdrawal cancellation failed'],
-                    '20037': [InvalidAddress, 'The withdrawal address, Tag or chain type is not included in the withdrawal management list'],
-                    '20038': [InvalidAddress, 'The withdrawal address is not on the white list'],
-                    '20039': [ExchangeError, "Can't be canceled in current status"],
-                    '20040': [RateLimitExceeded, 'Withdraw too frequently; limitation: 3 times a minute, 100 times a day'],
-                    '20041': [PermissionDenied, 'Beyond the daily withdrawal limit'],
-                    '20042': [BadSymbol, 'Current trading pair does not support API trading'],
-                    '400002': [BadRequest, 'Invalid Parameter'],
-                },
-                'broad': {
-                },
+                '10001': BadRequest,
+                '10002': AuthenticationError,
+                '10003': AuthenticationError,
+                '10004': BadRequest,
+                '10005': DDoSProtection,
+                '10006': PermissionDenied,
+                '10007': PermissionDenied,
+                '10008': InvalidNonce,
+                '10009': NetworkError,
+                '10011': AccountSuspended,
+                '20001': PermissionDenied,
+                '20002': PermissionDenied,
+                '20003': InvalidOrder,
+                '20007': InvalidOrder,
+                '20008': InvalidOrder,
+                '20009': InvalidOrder,
+                '20010': InvalidOrder,
+                '20011': InsufficientFunds,
+                '20012': BadRequest,
+                '20013': InvalidOrder,
+                '20014': BadRequest,
+                '20015': BadRequest,
+                '20018': PermissionDenied,
+                '20019': BadSymbol,
+                '20020': DDoSProtection,
+                '50000': ExchangeError,
+                '20021': BadRequest,
+                '20022': BadRequest,
+                '20023': BadRequest,
+                '20024': BadRequest,
+                '20025': BadRequest,
+                '20026': InsufficientFunds,
+                '20027': PermissionDenied,
+                '20028': PermissionDenied,
+                '20029': PermissionDenied,
+                '20030': BadRequest,
+                '20032': PermissionDenied,
+                '20033': BadRequest,
+                '20034': PermissionDenied,
+                '20035': PermissionDenied,
+                '20036': ExchangeError,
+                '20037': InvalidAddress,
+                '20038': InvalidAddress,
+                '20039': ExchangeError,
+                '20040': RateLimitExceeded,
+                '20041': PermissionDenied,
+                '20042': BadSymbol,
+                '400002': BadRequest,
             },
             'options': {
                 'defaultType': 'spot',
@@ -438,16 +433,13 @@ class digifinex(Exchange, ImplicitAPI):
                     'AVALANCEC': 'AVAX-CCHAIN',
                     'AVALANCEX': 'AVAX-XCHAIN',
                     'BEP20': 'BEP20',
-                    'BSC': 'BEP20',
                     'CARDANO': 'Cardano',
                     'CELO': 'Celo',
                     'CHILIZ': 'Chiliz',
                     'COSMOS': 'COSMOS',
                     'CRC20': 'Crypto.com',
-                    'CRONOS': 'Crypto.com',
                     'DOGECOIN': 'DogeChain',
                     'ERC20': 'ERC20',
-                    'ETH': 'ERC20',
                     'ETHW': 'ETHW',
                     'IOTA': 'MIOTA',
                     'KLAYTN': 'KLAY',
@@ -464,7 +456,6 @@ class digifinex(Exchange, ImplicitAPI):
                     'TERRA': 'Terra',
                     'TON': 'Ton',
                     'TRC20': 'TRC20',
-                    'TRX': 'TRC20',
                     'VECHAIN': 'Vechain',  # VET
                 },
                 'networksById': {
@@ -475,7 +466,7 @@ class digifinex(Exchange, ImplicitAPI):
                     'ERC20': 'ERC20',
                     'ETH': 'ERC20',
                     'Polygon': 'POLYGON',
-                    'Crypto.com': 'CRONOS',
+                    'Crypto.com': 'CRC20',
                 },
             },
             'commonCurrencies': {
@@ -539,46 +530,49 @@ class digifinex(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         groupedById = self.group_by(data, 'currency')
-        values = list(groupedById.values())
-        return self.parse_currencies(values)
-
-    def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
-        networkEntries = rawCurrency
-        firstEntry = self.safe_dict(networkEntries, 0, {})  # it must have at least one entry
-        id = self.safe_string(firstEntry, 'currency')
-        code = self.safe_currency_code(id)
-        networks = {}
-        for j in range(0, len(networkEntries)):
-            networkEntry = networkEntries[j]
-            networkId = self.safe_string_2(networkEntry, 'chain', 'currency')
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
-                    'active': None,
-                    'deposit': self.safe_integer(networkEntry, 'deposit_status') == 1,
-                    'withdraw': self.safe_integer(networkEntry, 'withdraw_status') == 1,
-                    'fee': self.safe_number(networkEntry, 'min_withdraw_fee'),
-                    'precision': None,
-                    'limits': {
-                        'withdraw': {
-                            'min': self.safe_number(networkEntry, 'min_withdraw_amount'),
-                            'max': None,
+        keys = list(groupedById.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            networkEntries = self.safe_list(groupedById, key, [])
+            id = self.safe_string(self.safe_dict(networkEntries, 0, {}), 'currency')  # it must have at least one entry
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(networkEntries)):
+                networkEntry = self.safe_dict(networkEntries, j)
+                networkId = self.safe_string_2(networkEntry, 'chain', 'currency')
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': None,
+                        'deposit': self.safe_integer(networkEntry, 'deposit_status') == 1,
+                        'withdraw': self.safe_integer(networkEntry, 'withdraw_status') == 1,
+                        'fee': self.safe_number(networkEntry, 'min_withdraw_fee'),
+                        'precision': None,
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(networkEntry, 'min_withdraw_amount'),
+                                'max': None,
+                            },
+                            'deposit': {
+                                'min': self.safe_number(networkEntry, 'min_deposit_amount'),
+                                'max': None,
+                            },
                         },
-                        'deposit': {
-                            'min': self.safe_number(networkEntry, 'min_deposit_amount'),
-                            'max': None,
-                        },
-                    },
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'info': networkEntries,
-            'networks': networks,
-        })
+                        'info': networkEntry,
+                    }
+            parsed = self.safe_currency_structure({
+                'id': id,
+                'code': code,
+                'info': networkEntries,
+                'networks': networks,
+            })
+            parsedCode = self.safe_string(parsed, 'code')
+            if parsedCode is not None:
+                result[parsedCode] = parsed
+        return result
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -687,7 +681,8 @@ class digifinex(Exchange, ImplicitAPI):
             # const status = this.safeString (market, 'status');
             # const active = (status === 'TRADING');
             #
-            isAllowed = self.safe_integer(market, 'is_allow', 1)
+            isAllowedRaw = self.safe_integer(market, 'is_allow', 1)
+            isTradingSwap = False
             type = 'margin' if (defaultType == 'margin') else 'spot'
             spot = settle is None
             swap = not spot
@@ -700,10 +695,10 @@ class digifinex(Exchange, ImplicitAPI):
                 symbol = base + '/' + quote + ':' + settle
                 isInverse = self.safe_bool(market, 'is_inverse')
                 isLinear = True if (isInverse is not True) else False
-                isTrading = self.safe_bool(market, 'isTrading')
-                if isTrading is True:
-                    isAllowed = 1
-            isActive = (isAllowed != 0)
+                isTrading = self.safe_bool(market, 'isTrading', False)
+                if isTrading:
+                    isTradingSwap = True
+            isActive = isTradingSwap or (isAllowedRaw != 0)
             result.append({
                 'id': id,
                 'symbol': symbol,
@@ -779,7 +774,9 @@ class digifinex(Exchange, ImplicitAPI):
             id = self.safe_string(market, 'market')
             if id is None:
                 raise ExchangeError(self.id + ' fetchMarketsV1() missing id')
-            baseId, quoteId = id.split('_')
+            idParts = id.split('_')
+            baseId = self.safe_string(idParts, 0)
+            quoteId = self.safe_string(idParts, 1)
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
             if (base is None) or (quote is None):
@@ -834,7 +831,7 @@ class digifinex(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         #
         # spot and margin
         #
@@ -860,10 +857,10 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         result = {'info': response}
-        for i in range(0, len(response)):
-            balance = self.safe_dict(response, i)
-            currencyId = self.safe_string(balance, 'currency')
-            code = self.safe_currency_code(currencyId)
+        rows = self.to_array(response)
+        for i in range(0, len(rows)):
+            balance = self.safe_dict(rows, i)
+            code = self.safe_currency_code(self.safe_string(balance, 'currency'))
             account = self.account()
             free = self.safe_string_2(balance, 'free', 'avail_balance')
             total = self.safe_string_2(balance, 'total', 'equity')
@@ -892,8 +889,8 @@ class digifinex(Exchange, ImplicitAPI):
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         marginMode, query = self.handle_margin_mode_and_params('fetchBalance', paramsMarketType)
         response = None
-        if marginMode is not None or marketType == 'margin':
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotGetMarginAssets(query)
         elif marketType == 'spot':
             response = await self.privateSpotGetSpotAssets(query)
@@ -938,10 +935,10 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         balanceRequest = 'list'
-        if marketType == 'swap':
+        if not isMargin and marketType == 'swap':
             balanceRequest = 'data'
         balances = self.safe_list(response, balanceRequest, [])
-        return self.parse_balance(balances)
+        return self.parse_balance_list(balances)
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -1096,9 +1093,9 @@ class digifinex(Exchange, ImplicitAPI):
         for i in range(0, len(tickers)):
             rawTicker = self.extend({
                 'date': date,
-            }, tickers[i])
+            }, self.safe_dict(tickers, i))
             ticker = self.parse_ticker(rawTicker)
-            symbol = ticker['symbol']
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
@@ -1119,7 +1116,7 @@ class digifinex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {}
         response = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             request['instrument_id'] = market['id']
             response = await self.publicSwapGetPublicTicker(self.extend(request, params))
         else:
@@ -1172,16 +1169,10 @@ class digifinex(Exchange, ImplicitAPI):
         #
         date = self.safe_integer(response, 'date')
         tickers = self.safe_list(response, 'ticker', [])
-        data = self.safe_dict(response, 'data', {})
         firstTicker = self.safe_dict(tickers, 0, {})
-        result = None
-        if market['swap'] is True:
-            result = data
-        else:
-            result = self.extend({'date': date}, firstTicker)
-        if result is None:
-            raise NullResponse(self.id + ' fetchTicker() returned empty response')
-        return self.parse_ticker(result, market)
+        if not self.safe_bool(market, 'swap', False):
+            return self.parse_ticker(self.extend({'date': date}, firstTicker), market)
+        return self.parse_ticker(self.safe_dict(response, 'data', {}), market)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1231,11 +1222,11 @@ class digifinex(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(marketId, market, None, marketType)
         marketResolved = self.safe_market(marketId, market, None, marketType)
         timestamp = self.safe_timestamp(ticker, 'date')
-        if marketResolved['swap'] is True:
+        if self.safe_bool(marketResolved, 'swap', False):
             timestamp = self.safe_integer(ticker, 'timestamp')
         last = self.safe_string(ticker, 'last')
         percentage = self.safe_string_2(ticker, 'change', 'price_change_percent')
-        if marketResolved['swap'] is True:
+        if self.safe_bool(marketResolved, 'swap', False):
             # swap endpoints return a raw ratio, spot already returns a percent
             percentage = Precise.string_mul(percentage, '100')
         return self.safe_ticker({
@@ -1325,7 +1316,10 @@ class digifinex(Exchange, ImplicitAPI):
         amountString = self.safe_string_n(trade, ['amount', 'volume', 'size'])
         marketId = self.safe_string_upper_2(trade, 'symbol', 'instrument_id')
         symbol = self.safe_symbol(marketId, market)
-        marketResolved = self.safe_market(marketId if (market is None) else None, market)
+        marketIdResolved = None
+        if market is None:
+            marketIdResolved = marketId
+        marketResolved = self.safe_market(marketIdResolved, market)
         timestamp = self.safe_timestamp_2(trade, 'date', 'timestamp')
         side = self.safe_string_2(trade, 'type', 'side')
         type = None
@@ -1364,8 +1358,8 @@ class digifinex(Exchange, ImplicitAPI):
             type = self.safe_string(parts, 1)
             if type is None:
                 type = 'limit'
-            isMaker = self.safe_bool(trade, 'is_maker')
-            takerOrMaker = 'maker' if (isMaker is True) else 'taker'
+            isMaker = self.safe_bool(trade, 'is_maker', False)
+            takerOrMaker = 'maker' if isMaker else 'taker'
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
         if feeCostString is not None:
@@ -1457,9 +1451,12 @@ class digifinex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {}
         if limit is not None:
-            request['limit'] = min(limit, 100) if (market['swap'] is True) else limit
+            if self.safe_bool(market, 'swap', False):
+                request['limit'] = min(limit, 100)
+            else:
+                request['limit'] = limit
         response = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             request['instrument_id'] = market['id']
             response = await self.publicSwapGetPublicTrades(self.extend(request, params))
         else:
@@ -1559,7 +1556,7 @@ class digifinex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {}
         response = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             request['instrument_id'] = market['id']
             request['granularity'] = timeframe
             if limit is not None:
@@ -1569,22 +1566,18 @@ class digifinex(Exchange, ImplicitAPI):
             until = self.safe_integer(params, 'until')
             request['symbol'] = market['id']
             request['period'] = self.safe_string(self.timeframes, timeframe, timeframe)
-            startTime = since
             duration = self.parse_timeframe(timeframe)
-            if startTime is None:
-                if (limit is not None) or (until is not None):
-                    endTime = until if (until is not None) else self.milliseconds()
-                    startLimit = limit if (limit is not None) else 200
-                    startTime = endTime - (startLimit * duration * 1000)
-            if startTime is not None:
-                startTime = self.parse_to_int(startTime / 1000)
+            if (since is not None) or (limit is not None) or (until is not None):
+                endTime = until if (until is not None) else self.milliseconds()
+                startLimit = limit if (limit is not None) else 200
+                startTime = self.parse_to_int(since / 1000) if (since is not None) else self.parse_to_int((endTime - (startLimit * duration * 1000)) / 1000)
                 request['start_time'] = startTime
                 if (limit is not None) or (until is not None):
                     if until is not None:
                         endByUntil = self.parse_to_int(until / 1000)
                         if limit is not None:
-                            endByLimit = self.sum(startTime, limit * duration)
-                            request['end_time'] = min(endByLimit, endByUntil)
+                            endByLimit = self.parse_to_int(self.sum(startTime, limit * duration))
+                            request['end_time'] = endByLimit if (endByLimit < endByUntil) else endByUntil
                         else:
                             request['end_time'] = endByUntil
                     else:
@@ -1621,7 +1614,7 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         candles = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             data = self.safe_dict(response, 'data', {})
             candles = self.safe_list(data, 'candles', [])
         else:
@@ -1655,7 +1648,7 @@ class digifinex(Exchange, ImplicitAPI):
         marginMode = marginResult[0]
         request = self.create_order_request(symbol, type, side, amount, price, params)
         response = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             response = await self.privateSwapPostTradeOrderPlace(request)
         else:
             if marginMode is not None:
@@ -1713,8 +1706,8 @@ class digifinex(Exchange, ImplicitAPI):
                     raise BadRequest(self.id + ' createOrders() requires all orders to have the same symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             marginResult = self.handle_margin_mode_and_params('createOrders', orderParams)
             currentMarginMode = marginResult[0]
@@ -1729,7 +1722,7 @@ class digifinex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {}
         response = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             response = await self.privateSwapPostTradeBatchOrder(ordersRequests)
         else:
             request['market'] = 'margin' if (marginMode is not None) else 'spot'
@@ -1758,7 +1751,7 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         data = []
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             data = self.safe_list(response, 'data', [])
         else:
             data = self.safe_list(response, 'order_ids', [])
@@ -1766,7 +1759,7 @@ class digifinex(Exchange, ImplicitAPI):
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
             individualOrder = {}
-            individualOrder['order_id'] = data[i]
+            individualOrder['order_id'] = self.safe_string(data, i)
             individualOrder['instrument_id'] = market['id']
             individualOrder['amount'] = self.safe_number(rawOrder, 'amount')
             individualOrder['price'] = self.safe_number(rawOrder, 'price')
@@ -1792,9 +1785,8 @@ class digifinex(Exchange, ImplicitAPI):
         market = self.market(symbol)
         marketTypeRaw, paramsMarketType = self.handle_market_type_and_params('createOrderRequest', market, params)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrderRequest', paramsMarketType)
-        marketType = 'margin' if (marginMode is not None) else marketTypeRaw
         request = {}
-        swap = (marketType == 'swap')
+        swap = ((marginMode is None) and (marketTypeRaw == 'swap'))
         isMarketOrder = (type == 'market')
         isLimitOrder = (type == 'limit')
         marketIdRequest = 'symbol'
@@ -1802,17 +1794,17 @@ class digifinex(Exchange, ImplicitAPI):
             marketIdRequest = 'instrument_id'
         request[marketIdRequest] = market['id']
         postOnly = self.is_post_only(isMarketOrder, False, paramsMarginMode)
-        postOnlyParsed = None
+        postOnlyParsed = 0
         paramsRequest = None
         if swap:
             reduceOnly = self.safe_bool(paramsMarginMode, 'reduceOnly', False)
             timeInForce = self.safe_string(paramsMarginMode, 'timeInForce')
             orderType = None
             if side == 'buy':
-                requestType = 4 if (reduceOnly is True) else 1
+                requestType = 4 if (reduceOnly) else 1
                 request['type'] = requestType
             else:
-                requestType = 3 if (reduceOnly is True) else 2
+                requestType = 3 if (reduceOnly) else 2
                 request['type'] = requestType
             if isLimitOrder:
                 orderType = 0
@@ -1830,8 +1822,8 @@ class digifinex(Exchange, ImplicitAPI):
             request['size'] = amount  # swap orders require the amount to be the number of contracts
             paramsRequest = self.omit(paramsMarginMode, ['reduceOnly', 'timeInForce', 'postOnly'])
         else:
-            postOnlyParsed = 1 if (postOnly is True) else 2
-            request['market'] = marketType
+            postOnlyParsed = 1 if (postOnly) else 2
+            request['market'] = 'margin' if (marginMode is not None) else marketTypeRaw
             suffix = ''
             if type == 'market':
                 suffix = '_market'
@@ -1842,11 +1834,9 @@ class digifinex(Exchange, ImplicitAPI):
             quantity = None
             createMarketBuyOrderRequiresPrice, paramsRequiresPrice = self.handle_option_bool_and_params(paramsMarginMode, 'createOrderRequest', 'createMarketBuyOrderRequiresPrice', True)
             isMarketBuy = isMarketOrder and (side == 'buy')
-            keysToOmit = None
+            keysToOmit = ['postOnly']
             if isMarketBuy:
-                keysToOmit = ['cost', 'postOnly']
-            else:
-                keysToOmit = ['postOnly']
+                keysToOmit.append('cost')
             paramsRequest = self.omit(paramsRequiresPrice, keysToOmit)
             if isMarketBuy:
                 cost = self.safe_number(paramsRequiresPrice, 'cost')
@@ -1866,7 +1856,7 @@ class digifinex(Exchange, ImplicitAPI):
                 quantity = self.amount_to_precision(symbol, amount)
             request['amount'] = quantity
         if postOnly:
-            if (postOnlyParsed is not None) and (postOnlyParsed != 0):
+            if postOnlyParsed != 0:
                 request['post_only'] = postOnlyParsed
             else:
                 request['post_only'] = postOnly
@@ -1886,7 +1876,7 @@ class digifinex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return await self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1908,7 +1898,7 @@ class digifinex(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        idValue = str(id)
+        idValue = self.number_to_string(id)
         marketType = None
         paramsMarketType = None
         marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
@@ -1923,8 +1913,8 @@ class digifinex(Exchange, ImplicitAPI):
             request['market'] = marketType
         marginMode, query = self.handle_margin_mode_and_params('cancelOrder', paramsMarketType)
         response = None
-        if marginMode is not None or marketType == 'margin':
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotPostMarginOrderCancel(self.extend(request, query))
         elif marketType == 'spot':
             response = await self.privateSpotPostSpotOrderCancel(self.extend(request, query))
@@ -1953,13 +1943,13 @@ class digifinex(Exchange, ImplicitAPI):
         #         "data": "1590923061186531328"
         #     }
         #
-        if (marketType == 'spot') or (marketType == 'margin'):
+        if isMargin or (marketType == 'spot'):
             canceledOrders = self.safe_list(response, 'success', [])
             numCanceledOrders = len(canceledOrders)
             if numCanceledOrders != 1:
                 raise OrderNotFound(self.id + ' cancelOrder() ' + idValue + ' not found')
             orders = self.parse_cancel_orders(response)
-            canceled = self.safe_dict(orders, 0)
+            canceled = self.safe_dict(orders, 0, {})
             return canceled
         else:
             return self.safe_order({
@@ -1972,7 +1962,7 @@ class digifinex(Exchange, ImplicitAPI):
         error = self.safe_list(response, 'error', [])
         result = []
         for i in range(0, len(success)):
-            order = success[i]
+            order = self.safe_string(success, i)
             result.append(self.safe_order({
                 'info': order,
                 'id': order,
@@ -1980,7 +1970,7 @@ class digifinex(Exchange, ImplicitAPI):
                 'status': 'canceled',
             }))
         for i in range(0, len(error)):
-            order = error[i]
+            order = self.safe_string(error, i)
             result.append(self.safe_order({
                 'info': order,
                 'id': order,
@@ -2011,12 +2001,11 @@ class digifinex(Exchange, ImplicitAPI):
         if marketType == 'swap':
             if market is None:
                 raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument for swap markets')
-            marketSymbol = market['symbol']
+            marketSymbol = self.safe_string(market, 'symbol', '')
             orders = []
             for i in range(0, len(ids)):
-                orderId = ids[i]
                 orderItem = {
-                    'id': orderId,
+                    'id': self.safe_string(ids, i, ''),
                     'symbol': marketSymbol,
                 }
                 orders.append(orderItem)
@@ -2059,15 +2048,14 @@ class digifinex(Exchange, ImplicitAPI):
         symbolsById = {}
         marketType = None
         for i in range(0, len(orders)):
-            order = orders[i]
-            id = self.safe_string(order, 'id')
+            id = self.safe_string(orders[i], 'id')
             if id is None:
                 raise ArgumentsRequired(self.id + ' cancelOrdersForSymbols() requires an id for each order')
-            symbol = self.safe_string(order, 'symbol')
+            symbol = self.safe_string(orders[i], 'symbol')
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelOrdersForSymbols() requires a symbol for each order')
             market = self.market(symbol)
-            orderMarketType = market['type']
+            orderMarketType = self.safe_string(market, 'type')
             if marketType is None:
                 marketType = orderMarketType
             elif marketType != orderMarketType:
@@ -2081,8 +2069,8 @@ class digifinex(Exchange, ImplicitAPI):
                 raise BadRequest(self.id + ' cancelOrdersForSymbols() accepts up to 20 orders for swap markets')
             ordersRequests = []
             for i in range(0, len(ids)):
-                market = self.market(symbols[i])
-                marketId = market['id']
+                market = self.market(self.safe_string(symbols, i))
+                marketId = self.safe_string(market, 'id')
                 orderId = ids[i]
                 ordersRequests.append({
                     'instrument_id': marketId,
@@ -2108,7 +2096,7 @@ class digifinex(Exchange, ImplicitAPI):
                 result.append(self.safe_order({
                     'info': orderId,
                     'id': orderId,
-                    'symbol': symbols[i],
+                    'symbol': self.safe_string(symbols, i),
                     'status': status,
                 }))
             return result
@@ -2132,7 +2120,7 @@ class digifinex(Exchange, ImplicitAPI):
         #
         return self.parse_cancel_orders(response, symbolsById)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             '-1': 'canceled',  # swap
             '0': 'open',
@@ -2213,6 +2201,7 @@ class digifinex(Exchange, ImplicitAPI):
         type = None
         reduceOnly = None
         side = self.safe_string(order, 'type')
+        sideRaw = self.safe_string(order, 'type')
         marketId = self.safe_string_2(order, 'symbol', 'instrument_id')
         symbol = self.safe_symbol(marketId, market)
         marketResolved = self.market(symbol)
@@ -2230,16 +2219,16 @@ class digifinex(Exchange, ImplicitAPI):
                 else:
                     type = 'market'
             # 1 open long, 2 open short, 3 close long, 4 close short
-            if side == '1':
+            if sideRaw == '1':
                 side = 'buy'
                 reduceOnly = False
-            elif side == '2':
+            elif sideRaw == '2':
                 side = 'sell'
                 reduceOnly = False
-            elif side == '3':
+            elif sideRaw == '3':
                 side = 'sell'
                 reduceOnly = True
-            elif side == '4':
+            elif sideRaw == '4':
                 side = 'buy'
                 reduceOnly = True
             timestamp = self.safe_integer(order, 'insert_time')
@@ -2247,8 +2236,8 @@ class digifinex(Exchange, ImplicitAPI):
         else:
             timestamp = self.safe_timestamp(order, 'created_date')
             lastTradeTimestamp = self.safe_timestamp(order, 'finished_date')
-            if side is not None:
-                parts = side.split('_')
+            if sideRaw is not None:
+                parts = sideRaw.split('_')
                 numParts = len(parts)
                 if numParts > 1:
                     side = parts[0]
@@ -2319,8 +2308,8 @@ class digifinex(Exchange, ImplicitAPI):
                 marketIdRequest = 'instrument_id'
             request[marketIdRequest] = market['id']
         response = None
-        if marginMode is not None or marketType == 'margin':
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotGetMarginOrderCurrent(self.extend(request, query))
         elif marketType == 'spot':
             response = await self.privateSpotGetSpotOrderCurrent(self.extend(request, query))
@@ -2420,8 +2409,8 @@ class digifinex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         response = None
-        if marginMode is not None or marketType == 'margin':
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotGetMarginOrderHistory(self.extend(request, query))
         elif marketType == 'spot':
             response = await self.privateSpotGetSpotOrderHistory(self.extend(request, query))
@@ -2504,8 +2493,9 @@ class digifinex(Exchange, ImplicitAPI):
         paramsMarketType = None
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
         marginMode, query = self.handle_margin_mode_and_params('fetchOrder', paramsMarketType)
+        idValue = self.number_to_string(id)
         request = {
-            'order_id': id,
+            'order_id': idValue,
         }
         if marketType == 'swap':
             if market is not None:
@@ -2513,8 +2503,8 @@ class digifinex(Exchange, ImplicitAPI):
         else:
             request['market'] = marketType
         response = None
-        if (marginMode is not None) or (marketType == 'margin'):
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotGetMarginOrder(self.extend(request, query))
         elif marketType == 'spot':
             response = await self.privateSpotGetSpotOrder(self.extend(request, query))
@@ -2571,10 +2561,10 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_value(response, 'data')
-        order = data if (marketType == 'swap') else self.safe_value(data, 0)
+        order = data if (not isMargin and (marketType == 'swap')) else self.safe_value(data, 0)
         if order is None:
-            raise OrderNotFound(self.id + ' fetchOrder() order ' + str(id) + ' not found')
-        return self.parse_order(order, market)
+            raise OrderNotFound(self.id + ' fetchOrder() order ' + idValue + ' not found')
+        return self.parse_order(self.extend({}, order), market)
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2614,8 +2604,8 @@ class digifinex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         response = None
-        if marginMode is not None or marketType == 'margin':
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotGetMarginMytrades(self.extend(request, query))
         elif marketType == 'spot':
             response = await self.privateSpotGetSpotMytrades(self.extend(request, query))
@@ -2669,12 +2659,12 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         responseRequest = 'list'
-        if marketType == 'swap':
+        if not isMargin and (marketType == 'swap'):
             responseRequest = 'data'
         data = self.safe_list(response, responseRequest, [])
         return self.parse_trades(data, market, since, limit)
 
-    def parse_ledger_entry_type(self, type: Str):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {}
         return self.safe_string(types, type, type)
 
@@ -2763,8 +2753,8 @@ class digifinex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         response = None
-        if marginMode is not None or marketType == 'margin':
-            marketType = 'margin'
+        isMargin = (marginMode is not None) or (marketType == 'margin')
+        if isMargin:
             response = await self.privateSpotGetMarginFinancelog(self.extend(request, query))
         elif marketType == 'spot':
             response = await self.privateSpotGetSpotFinancelog(self.extend(request, query))
@@ -2806,7 +2796,7 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         ledger = None
-        if marketType == 'swap':
+        if not isMargin and (marketType == 'swap'):
             ledger = self.safe_list(response, 'data', [])
         else:
             data = self.safe_dict(response, 'data', {})
@@ -2865,7 +2855,7 @@ class digifinex(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        addresses = self.parse_deposit_addresses(data, [currency['code']])
+        addresses = self.index_by(self.parse_deposit_addresses(data, [self.safe_string(currency, 'code', '')], False), 'currency')
         address = self.safe_dict(addresses, code)
         if address is None:
             raise InvalidAddress(self.id + ' fetchDepositAddress() did not return an address for ' + code + ' - create the deposit address in the user settings on the exchange website first.')
@@ -2942,7 +2932,7 @@ class digifinex(Exchange, ImplicitAPI):
         """
         return await self.fetch_transactions_by_type('withdrawal', code, since, limit, params)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         # deposit state includes: 1 (in deposit), 2 (to be confirmed), 3 (successfully deposited), 4 (stopped)
         # withdrawal state includes: 1 (application in progress), 2 (to be confirmed), 3 (completed), 4 (rejected)
         statuses = {
@@ -2992,7 +2982,7 @@ class digifinex(Exchange, ImplicitAPI):
         fee = None
         if feeCost is not None:
             fee = {'currency': code, 'cost': feeCost}
-        network = self.safe_string(transaction, 'chain')
+        network = self.network_id_to_code(self.safe_string(transaction, 'chain'), code)
         return {
             'info': transaction,
             'id': id,
@@ -3091,7 +3081,7 @@ class digifinex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        currencyId = currency['id']
+        currencyId = self.safe_string(currency, 'id')
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
@@ -3132,18 +3122,18 @@ class digifinex(Exchange, ImplicitAPI):
             raise NullResponse(self.id + ' transfer() returned empty response')
         return self.parse_transfer(response, currency)
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tagWithdrawTag, paramsWithdrawTag = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
@@ -3194,7 +3184,7 @@ class digifinex(Exchange, ImplicitAPI):
         #         "unrealized_pnl": "-0.049158102631998504"
         #     }
         #
-        rows = self.safe_list(response, 'positions')
+        rows = self.safe_list(response, 'positions', [])
         interest = self.parse_borrow_interests(rows, market)
         return self.filter_by_currency_since_limit(interest, code, since, limit)
 
@@ -3265,9 +3255,9 @@ class digifinex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'list', [])
         result = None
         for i in range(0, len(data)):
-            entry = data[i]
-            if self.safe_string(entry, 'currency') == code:
-                result = entry
+            entryCurrency = self.safe_string(data[i], 'currency', '')
+            if entryCurrency == code:
+                result = data[i]
         currency = self.currency(code)
         return self.parse_borrow_rate(result, currency)
 
@@ -3322,7 +3312,7 @@ class digifinex(Exchange, ImplicitAPI):
             'info': info,
         }
 
-    def parse_borrow_rates(self, info: list[object], codeKey: Str) -> dict:
+    def parse_borrow_rates(self, info: list[object], codeKey: str) -> dict:
         #
         #     {
         #         "valuation_rate": 1,
@@ -3354,7 +3344,7 @@ class digifinex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'instrument_id': market['id'],
@@ -3387,7 +3377,7 @@ class digifinex(Exchange, ImplicitAPI):
         """
         return await self.fetch_funding_rate(symbol, params)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "instrument_id": "BTCUSDTPERP",
@@ -3451,7 +3441,7 @@ class digifinex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         request = {
             'instrument_id': market['id'],
@@ -3507,7 +3497,7 @@ class digifinex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadRequest(self.id + ' fetchTradingFee() supports swap markets only')
         request = {
             'instrument_id': market['id'],
@@ -3563,14 +3553,10 @@ class digifinex(Exchange, ImplicitAPI):
         market = None
         marketType = None
         if symbolsNormalized is not None:
-            symbol = None
-            if isinstance(symbolsNormalized, list):
-                symbolsLength = len(symbolsNormalized)
-                if symbolsLength > 1:
-                    raise BadRequest(self.id + ' fetchPositions() symbols argument cannot contain more than 1 symbol')
-                symbol = symbolsNormalized[0]
-            else:
-                symbol = symbolsNormalized
+            symbolsLength = len(symbolsNormalized)
+            if symbolsLength > 1:
+                raise BadRequest(self.id + ' fetchPositions() symbols argument cannot contain more than 1 symbol')
+            symbol = self.safe_string(symbolsNormalized, 0)
             market = self.market(symbol)
         paramsMarketType = None
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchPositions', market, params)
@@ -3648,7 +3634,8 @@ class digifinex(Exchange, ImplicitAPI):
         positions = self.safe_list(response, positionRequest, [])
         result = []
         for i in range(0, len(positions)):
-            result.append(self.parse_position(positions[i], market))
+            parsedPosition = self.parse_position(self.safe_dict(positions, i, {}), market)
+            result.append(parsedPosition)
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
@@ -3738,7 +3725,7 @@ class digifinex(Exchange, ImplicitAPI):
         if marketType == 'swap':
             dataRequest = 'data'
         data = self.safe_list(response, dataRequest, [])
-        position = self.parse_position(data[0], market)
+        position = self.parse_position(self.safe_dict(data, 0, {}), market)
         if marketType == 'swap':
             return position
         else:
@@ -3787,18 +3774,31 @@ class digifinex(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string_2(position, 'instrument_id', 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         marginMode = self.safe_string(position, 'margin_mode')
         if marginMode is not None:
             marginMode = 'cross' if (marginMode == 'crossed') else 'isolated'
         else:
-            marginMode = 'crossed'
+            marginMode = 'cross'
         timestamp = self.safe_integer(position, 'timestamp')
         side = self.safe_string(position, 'side')
         if side == 'go_long':
             side = 'long'
         elif side == 'go_short':
             side = 'short'
+        positionMargin = self.safe_string(position, 'margin')
+        unrealizedPnl = self.safe_string(position, 'unrealized_pnl')
+        collateralString = None
+        marginString = None
+        if marginMode == 'isolated':
+            isolatedMargin = self.safe_string(position, 'posi_balance')
+            if isolatedMargin is not None:
+                marginString = isolatedMargin
+                collateralString = Precise.string_add(isolatedMargin, unrealizedPnl) if (unrealizedPnl is not None) else isolatedMargin
+        maintenanceMarginString = self.safe_string(position, 'maintain_margin')
+        forceCloseFee = self.omit_zero(self.safe_string(position, 'force_close_fee'))
+        if (maintenanceMarginString is not None) and (forceCloseFee is not None):
+            maintenanceMarginString = Precise.string_add(maintenanceMarginString, forceCloseFee)
         return self.safe_position({
             'info': position,
             'id': None,
@@ -3807,18 +3807,19 @@ class digifinex(Exchange, ImplicitAPI):
             'marginMode': marginMode,
             'liquidationPrice': self.safe_number(position, 'liquidation_price'),
             'entryPrice': self.safe_number_2(position, 'avg_cost', 'entry_price'),
-            'unrealizedPnl': self.safe_number(position, 'unrealized_pnl'),
-            'contracts': self.safe_number(position, 'avail_position'),
+            'unrealizedPnl': self.parse_number(unrealizedPnl),
+            'contracts': self.safe_number_2(position, 'position', 'avail_position'),
             'contractSize': self.safe_number(marketResolved, 'contractSize'),
-            'markPrice': self.safe_number(position, 'last'),
+            'markPrice': self.safe_number_2(position, 'mark_price', 'last'),
             'side': side,
             'hedged': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'maintenanceMargin': self.safe_number(position, 'margin'),
+            'maintenanceMargin': self.parse_number(maintenanceMarginString),
             'maintenanceMarginPercentage': self.safe_number(position, 'maint_margin_ratio'),
-            'collateral': None,
-            'initialMargin': None,
+            'positionMargin': self.parse_number(marginString),
+            'collateral': self.parse_number(collateralString),
+            'initialMargin': self.parse_number(positionMargin),
             'initialMarginPercentage': None,
             'leverage': self.safe_number_2(position, 'leverage', 'leverage_ratio'),
             'marginRatio': self.safe_number(position, 'margin_ratio'),
@@ -3988,7 +3989,7 @@ class digifinex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() supports swap markets only')
         request = {
             'instrument_id': market['id'],
@@ -4054,7 +4055,7 @@ class digifinex(Exchange, ImplicitAPI):
         marketId = self.safe_string(info, 'instrument_id')
         marketResolved = self.safe_market(marketId, market)
         for i in range(0, len(brackets)):
-            tier = self.safe_dict(brackets, i)
+            tier = self.safe_dict(brackets, i, {})
             tiers.append({
                 'tier': self.sum(i, 1),
                 'symbol': self.safe_symbol(marketId, marketResolved, None, 'swap'),
@@ -4080,7 +4081,7 @@ class digifinex(Exchange, ImplicitAPI):
         if marginMode is not None:
             if marginMode != 'cross':
                 raise NotSupported(self.id + ' only cross margin is supported')
-        elif (defaultType == 'margin') or (isMargin is True):
+        elif (defaultType == 'margin') or (isMargin):
             return ['cross', paramsMarginMode]
         return [marginMode, paramsMarginMode]
 
@@ -4158,19 +4159,20 @@ class digifinex(Exchange, ImplicitAPI):
         #
         depositWithdrawFees = {}
         codesValue = self.market_codes(codes)
-        for i in range(0, len(response)):
-            entry = self.safe_dict(response, i)
-            currencyId = self.safe_string(entry, 'currency')
-            code = self.safe_currency_code(currencyId)
+        rows = self.to_array(response)
+        for i in range(0, len(rows)):
+            entry = self.safe_dict(rows, i, {})
+            code = self.safe_currency_code(self.safe_string(entry, 'currency'))
             if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
-                depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
-                if depositWithdrawFee is None:
-                    depositWithdrawFees[code] = self.deposit_withdraw_fee({})
-                    depositWithdrawFees[code]['info'] = []
-                depositWithdrawInfo = depositWithdrawFees[code]['info']
+                if not (code in depositWithdrawFees):
+                    feeStructure = self.deposit_withdraw_fee({})
+                    feeStructure['info'] = []
+                    depositWithdrawFees[code] = feeStructure
+                depositWithdrawFee = depositWithdrawFees[code]
+                depositWithdrawInfo = depositWithdrawFee['info']
                 depositWithdrawInfo.append(entry)
                 networkId = self.safe_string(entry, 'chain')
-                withdrawFee = self.safe_value(entry, 'min_withdraw_fee')
+                withdrawFee = self.safe_number(entry, 'min_withdraw_fee')
                 withdrawResult = {
                     'fee': withdrawFee,
                     'percentage': False if (withdrawFee is not None) else None,
@@ -4182,13 +4184,19 @@ class digifinex(Exchange, ImplicitAPI):
                 if networkId is not None:
                     networkCode = self.network_id_to_code(networkId, code)
                     if networkCode is not None:
-                        depositWithdrawFees[code]['networks'][networkCode] = {
+                        networks = {}
+                        networks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult,
                         }
+                        depositWithdrawFees[code] = self.extend(depositWithdrawFee, {
+                            'networks': self.extend(depositWithdrawFee['networks'], networks),
+                        })
                 else:
-                    depositWithdrawFees[code]['withdraw'] = withdrawResult
-                    depositWithdrawFees[code]['deposit'] = depositResult
+                    depositWithdrawFees[code] = self.extend(depositWithdrawFee, {
+                        'withdraw': withdrawResult,
+                        'deposit': depositResult,
+                    })
         depositWithdrawCodes = list(depositWithdrawFees.keys())
         for i in range(0, len(depositWithdrawCodes)):
             code = depositWithdrawCodes[i]
@@ -4228,7 +4236,7 @@ class digifinex(Exchange, ImplicitAPI):
         self.check_required_argument('reduceMargin', side, 'side', ['long', 'short'])
         return await self.modify_margin_helper(symbol, amount, 2, params)
 
-    async def modify_margin_helper(self, symbol: str, amount: Num, type: object, params: dict = {}) -> MarginModification:
+    async def modify_margin_helper(self, symbol: str, amount: Num, type: Int, params: dict = {}) -> MarginModification:
         if self.markets is None:
             await self.load_markets()
         side = self.safe_string(params, 'side')
@@ -4372,9 +4380,9 @@ class digifinex(Exchange, ImplicitAPI):
         }
         return await self.privateSwapPostAccountPositionMode(self.extend(request, params))
 
-    def sign(self, path: str, api: object = [], method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        signed = self.safe_string(api, 0) == 'private'
-        endpoint = self.safe_string(api, 1)
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
+        signed = api[0] == 'private'
+        endpoint = api[1]
         pathPart = '/swap/v2'
         if endpoint == 'spot':
             pathPart = '/v3'
@@ -4385,31 +4393,31 @@ class digifinex(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
         url = apiUrl + payload
         query = self.omit(params, self.extract_params(path))
-        urlencoded = None
+        urlencoded = ''
         if signed and (pathPart == '/swap/v2') and (method == 'POST'):
-            urlencoded = json.dumps(params)
+            urlencoded = self.json(params)
         else:
             urlencoded = self.urlencode(self.keysort(query))
         if signed:
-            auth = None
-            nonce = None
+            auth = ''
+            nonce = ''
             if pathPart == '/swap/v2':
                 nonce = str(self.milliseconds())
                 auth = nonce + method + payload
                 if method == 'GET':
-                    if (urlencoded is not None) and (urlencoded != ''):
+                    if (urlencoded != ''):
                         auth += '?' + urlencoded
                 elif method == 'POST':
                     auth += urlencoded
             else:
-                nonce = str(self.nonce())
+                nonce = str(self.seconds())
                 auth = urlencoded
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
             if method == 'GET':
-                if (urlencoded is not None) and (urlencoded != ''):
+                if (urlencoded != ''):
                     url += '?' + urlencoded
-            hasPostBody = (method == 'POST') and (urlencoded is not None) and (urlencoded != '')
-            requestBody = body
+            hasPostBody = (method == 'POST') and (urlencoded != '')
+            requestBody = None
             if hasPostBody:
                 requestBody = urlencoded
             privateHeaders = {
@@ -4419,19 +4427,68 @@ class digifinex(Exchange, ImplicitAPI):
             }
             return {'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders}
         else:
-            if (urlencoded is not None) and (urlencoded != ''):
+            if (urlencoded != ''):
                 url += '?' + urlencoded
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, statusCode: int, statusText: str, url: str, method: str, responseHeaders: dict, responseBody: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fall back to default error handler
-        code = self.safe_string(response, 'code')
-        if (code == '0') or (code == '200'):
+        codeError = self.safe_string(response, 'code')
+        if (codeError == '0') or (codeError == '200'):
             return None  # no error
-        feedback = self.id + ' ' + responseBody
-        if code is None:
+        feedback = self.id + ' ' + body
+        if codeError is None:
             raise BadResponse(feedback)
-        unknownError = [ExchangeError, feedback]
-        ExceptionClass, message = self.safe_value(self.exceptions['exact'], code, unknownError)
-        raise ExceptionClass(message)
+        message = self.safe_string({
+            '10001': "Wrong request method, please check it's a GET ot POST request",
+            '10002': 'Invalid ApiKey',
+            '10003': "Sign doesn't match",
+            '10004': 'Illegal request parameters',
+            '10005': 'Request frequency exceeds the limit',
+            '10006': 'Unauthorized to execute self request',
+            '10007': 'IP address Unauthorized',
+            '10008': 'Timestamp for self request is invalid, timestamp must within 1 minute',
+            '10009': 'Unexist endpoint, please check endpoint URL',
+            '10011': 'ApiKey expired. Please go to client side to re-create an ApiKey',
+            '20001': 'Trade is not open for self trading pair',
+            '20002': 'Trade of self trading pair is suspended',
+            '20003': 'Invalid price or amount',
+            '20007': 'Price precision error',
+            '20008': 'Amount precision error',
+            '20009': 'Amount is less than the minimum requirement',
+            '20010': 'Cash Amount is less than the minimum requirement',
+            '20011': 'Insufficient balance',
+            '20012': 'Invalid trade type, valid value: buy/sell)',
+            '20013': 'No order info found',
+            '20014': 'Invalid date, Valid format: 2018-07-25)',
+            '20015': 'Date exceeds the limit',
+            '20018': 'Your trading rights have been banned by the system',
+            '20019': 'Wrong trading pair symbol. Correct format:"usdt_btc". Quote asset is in the front',
+            '20020': "You have violated the API operation trading rules and temporarily forbid trading. At present, we have certain restrictions on the user's transaction rate and withdrawal rate.",
+            '50000': 'Exception error',
+            '20021': 'Invalid currency',
+            '20022': 'The ending timestamp must be larger than the starting timestamp',
+            '20023': 'Invalid transfer type',
+            '20024': 'Invalid amount',
+            '20025': 'This currency is not transferable at the moment',
+            '20026': 'Transfer amount exceed your balance',
+            '20027': 'Abnormal account status',
+            '20028': 'Blacklist for transfer',
+            '20029': 'Transfer amount exceed your daily limit',
+            '20030': 'You have no position on self trading pair',
+            '20032': 'Withdrawal limited',
+            '20033': 'Wrong Withdrawal ID',
+            '20034': 'Withdrawal service of self crypto has been closed',
+            '20035': 'Withdrawal limit',
+            '20036': 'Withdrawal cancellation failed',
+            '20037': 'The withdrawal address, Tag or chain type is not included in the withdrawal management list',
+            '20038': 'The withdrawal address is not on the white list',
+            '20039': "Can't be canceled in current status",
+            '20040': 'Withdraw too frequently; limitation: 3 times a minute, 100 times a day',
+            '20041': 'Beyond the daily withdrawal limit',
+            '20042': 'Current trading pair does not support API trading',
+            '400002': 'Invalid Parameter',
+        }, codeError, feedback)
+        self.throw_exactly_matched_exception(self.exceptions, codeError, message)
+        raise ExchangeError(message)

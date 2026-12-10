@@ -247,7 +247,8 @@ class btcbox extends btcbox$1["default"] {
         const [response1, response2] = await Promise.all([promise1, promise2]);
         //
         const result2Data = this.safeDict(response2, 'data', {});
-        const marketIds = Object.keys(response1);
+        const tickersById = this.extend({}, response1);
+        const marketIds = Object.keys(tickersById);
         const markets = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
@@ -256,7 +257,7 @@ class btcbox extends btcbox$1["default"] {
             const quote = this.safeString(symbolParts, 1, '');
             const quoteId = quote.toLowerCase();
             const id = baseCurr.toLowerCase();
-            const res = this.safeDict(response1, marketId, {});
+            const res = this.safeDict(tickersById, marketId, {});
             const symbol = baseCurr + '/' + quote;
             const fee = (id === 'BTC') ? this.parseNumber('0.0005') : this.parseNumber('0.0010');
             const details = this.safeDict(result2Data, id, {});
@@ -382,12 +383,13 @@ class btcbox extends btcbox$1["default"] {
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
             const currency = this.currency(code);
-            const currencyId = currency['id'];
+            const currencyId = this.safeString(currency, 'id', '');
             const free = currencyId + '_balance';
-            if (free in response) {
+            const freeValue = this.safeString(response, free);
+            if (freeValue !== undefined) {
                 const account = this.account();
                 const used = currencyId + '_lock';
-                account['free'] = this.safeString(response, free);
+                account['free'] = freeValue;
                 account['used'] = this.safeString(response, used);
                 result[code] = account;
             }
@@ -512,7 +514,6 @@ class btcbox extends btcbox$1["default"] {
         const id = this.safeString(trade, 'tid');
         const priceString = this.safeString(trade, 'price');
         const amountString = this.safeString(trade, 'amount');
-        const type = undefined;
         const side = this.safeString(trade, 'type');
         return this.safeTrade({
             'info': trade,
@@ -521,7 +522,7 @@ class btcbox extends btcbox$1["default"] {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
-            'type': type,
+            'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
             'price': priceString,
@@ -756,15 +757,13 @@ class btcbox extends btcbox$1["default"] {
         //      },
         // ]
         //
-        const orders = this.parseOrders(response, market, since, limit);
         // status (open/closed/canceled) is undefined
         // btcbox does not return status, but we know it's 'open' as we queried for open orders
+        const extra = {};
         if (type === 'open') {
-            for (let i = 0; i < orders.length; i++) {
-                orders[i]['status'] = 'open';
-            }
+            extra['status'] = 'open';
         }
-        return orders;
+        return this.parseOrders(response, market, since, limit, extra);
     }
     /**
      * @method
@@ -797,23 +796,24 @@ class btcbox extends btcbox$1["default"] {
     nonce() {
         return this.milliseconds();
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
         const apiUrl = this.safeString(this.urls['api'], 'rest');
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
         let url = apiUrl + '/' + this.version + '/' + path;
-        if (api === 'public') {
+        if (apiName === 'public') {
             if (Object.keys(params).length > 0) {
-                url += '?' + this.urlencode(params);
+                url = apiUrl + '/' + this.version + '/' + path + '?' + this.urlencode(params);
             }
         }
-        else if (api === 'webApi') {
-            url = this.urls['www'] + '/' + path;
+        else if (apiName === 'webApi') {
+            url = this.safeString(this.urls, 'www', '') + '/' + path;
         }
         else {
             this.checkRequiredCredentials();
-            const nonce = this.nonce().toString();
+            const nonce = this.numberToString(this.nonce());
             const query = this.extend({
                 'key': this.apiKey,
                 'nonce': nonce,
@@ -827,34 +827,34 @@ class btcbox extends btcbox$1["default"] {
             };
             return { 'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // resort to defaultErrorHandler
         }
         // typical error response: {"result":false,"code":"401"}
-        if (httpCode >= 400) {
+        if (code >= 400) {
             return undefined; // resort to defaultErrorHandler
         }
         const result = this.safeBool(response, 'result');
-        if (result === undefined || result === true) {
+        if (result === undefined || result) {
             return undefined; // either public API (no error codes expected) or success
         }
-        const code = this.safeString(response, 'code');
+        const codeError = this.safeString(response, 'code');
         const feedback = this.id + ' ' + body;
-        this.throwExactlyMatchedException(this.exceptions, code, feedback);
+        this.throwExactlyMatchedException(this.exceptions, codeError, feedback);
         throw new errors.ExchangeError(feedback); // unknown message
     }
-    async request(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined, config = {}) {
-        let response = await this.fetch2(path, api, method, params, headers, body, config);
+    async request(path, api = ['public'], method = 'GET', params = {}, config = {}) {
+        let response = await this.fetch2(path, api, method, params, config);
         if (typeof response === 'string') {
             // sometimes the exchange returns whitespace prepended to json
-            response = this.strip(response);
-            if (!this.isJsonEncodedObject(response)) {
-                throw new errors.ExchangeError(this.id + ' ' + response);
+            const strippedResponse = this.strip(response);
+            if (!this.isJsonEncodedObject(strippedResponse)) {
+                throw new errors.ExchangeError(this.id + ' ' + strippedResponse);
             }
-            response = JSON.parse(response);
+            response = JSON.parse(strippedResponse);
         }
         return response;
     }

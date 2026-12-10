@@ -9,16 +9,14 @@ import "strings"
 
 type Hyperliquid struct {
 	Exchange
-	exchangeTyped *ExchangeTyped
 }
 
 func newHyperliquid() *Hyperliquid {
 	p := &Hyperliquid{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Hyperliquid) Describe() any {
+func (this *Hyperliquid) Describe() map[string]any {
 	return this.DeepExtend(this.Exchange.Describe(), map[string]any{
 		"id":        "hyperliquid",
 		"name":      "Hyperliquid",
@@ -56,16 +54,16 @@ func (this *Hyperliquid) Describe() any {
 			"createTriggerOrder":                   true,
 			"editOrder":                            true,
 			"editOrders":                           true,
-			"fetchAccounts":                        false,
+			"fetchAccounts":                        true,
 			"fetchBalance":                         true,
-			"fetchBorrowInterest":                  false,
+			"fetchBorrowInterest":                  true,
 			"fetchBorrowRateHistories":             false,
 			"fetchBorrowRateHistory":               false,
 			"fetchCanceledAndClosedOrders":         true,
 			"fetchCanceledOrders":                  true,
 			"fetchClosedOrders":                    true,
-			"fetchCrossBorrowRate":                 false,
-			"fetchCrossBorrowRates":                false,
+			"fetchCrossBorrowRate":                 true,
+			"fetchCrossBorrowRates":                true,
 			"fetchCurrencies":                      true,
 			"fetchDepositAddress":                  false,
 			"fetchDepositAddresses":                false,
@@ -80,11 +78,11 @@ func (this *Hyperliquid) Describe() any {
 			"fetchIsolatedBorrowRate":              false,
 			"fetchIsolatedBorrowRates":             false,
 			"fetchLedger":                          true,
-			"fetchLeverage":                        false,
-			"fetchLeverageTiers":                   false,
+			"fetchLeverage":                        true,
+			"fetchLeverageTiers":                   true,
 			"fetchLiquidations":                    false,
 			"fetchMarginMode":                      nil,
-			"fetchMarketLeverageTiers":             false,
+			"fetchMarketLeverageTiers":             "emulated",
 			"fetchMarkets":                         true,
 			"fetchMarkOHLCV":                       false,
 			"fetchMyLiquidations":                  true,
@@ -216,6 +214,7 @@ func (this *Hyperliquid) Describe() any {
 				"Insufficient spot balance asset":                                    InsufficientFunds,
 				"Insufficient balance for withdrawal":                                InsufficientFunds,
 				"Insufficient balance for token transfer":                            InsufficientFunds,
+				"Insufficient delegatable balance for priority order":                InsufficientFunds,
 				"TWAP order value too small. Min is $1200, which is $10 per minute.": InvalidOrder,
 				"TWAP was never placed, already canceled, or filled.":                OrderNotFound,
 				"Too many cumulative requests sent":                                  RateLimitExceeded,
@@ -341,6 +340,7 @@ func (this *Hyperliquid) Describe() any {
 					"stopLossPrice":              true,
 					"takeProfitPrice":            true,
 					"attachedStopLossTakeProfit": nil,
+					"trailing":                   true,
 				},
 			},
 			"swap": map[string]any{
@@ -363,36 +363,42 @@ func (this *Hyperliquid) Describe() any {
 		"rollingWindowSize": 0,
 	})
 }
-func (this *Hyperliquid) SetSandboxMode(enabled any) {
+func (this *Hyperliquid) SetSandboxMode(enabled bool) {
 	this.Exchange.SetSandboxMode(enabled)
 	this.Options.Store("sandboxMode", enabled)
 }
-func (this *Hyperliquid) Nonce() any {
+func (this *Hyperliquid) Nonce() int64 {
 	// the venue nonce is a millisecond timestamp and must be strictly increasing per signer
 	// incrementingNonce () reads this and bumps past the previous value when two signed actions share a millisecond
 	return this.Milliseconds()
 }
-func (this *Hyperliquid) Market(symbol any) map[string]any {
-	if IsEqual(symbol, nil) {
+func (this *Hyperliquid) Market(symbol *string) map[string]any {
+	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " market() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 		panic(ExchangeError(this.Id + " markets not loaded"))
 	}
-	if (!IsEqual(symbol, nil)) && !(InOp(this.Markets, symbol)) {
-		var symbolParts []string = Split(symbol, "/")
+	if _, ok := this.Markets.Load(*symbol); !ok {
+		var symbolParts []string = strings.Split(*symbol, "/")
 		var baseName *string = this.SafeString(symbolParts, 0)
-		var spotCurrencyMapping map[string]any = SafeMapTyped(this.Options, "spotCurrencyMapping")
-		if InOp(spotCurrencyMapping, baseName) {
-			var unifiedBaseName *string = this.SafeString(spotCurrencyMapping, baseName)
-			var quote *string = this.SafeString(symbolParts, 1)
-			var newSymbol any = Add(Add(this.SafeCurrencyCode(unifiedBaseName), "/"), quote)
-			if InOp(this.Markets, newSymbol) {
-				return MarketTyped(GetValue(this.Markets, newSymbol))
+		var spotCurrencyMapping, _ = SafeMapGet(this.Options, "spotCurrencyMapping").(map[string]any)
+		if baseName != nil {
+			if _, ok := spotCurrencyMapping[*baseName]; ok {
+				var unifiedBaseName *string = this.SafeString(spotCurrencyMapping, baseName)
+				var quote *string = this.SafeString(symbolParts, 1)
+				var unifiedBase *string = this.SafeCurrencyCode(unifiedBaseName)
+				if (unifiedBase != nil) && (quote != nil) {
+					var newSymbol string = *unifiedBase + "/" + *quote
+					if _, ok := this.Markets.Load(newSymbol); ok {
+						var foundMarket, _ = SafeMapGet(this.Markets, newSymbol).(map[string]any)
+						return foundMarket
+					}
+				}
 			}
 		}
 	}
-	return MarketTyped(this.Exchange.Market(symbol))
+	return this.Exchange.Market(symbol)
 }
 
 /**
@@ -402,14 +408,14 @@ func (this *Hyperliquid) Market(symbol any) map[string]any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
  */
-func (this *Hyperliquid) FetchStatusAsync(optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Hyperliquid) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Status] {
+	ch := make(chan AsyncResult[Status], 1)
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchStatusBody(ch chan EndpointResult[map[string]any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var request map[string]any = map[string]any{
@@ -427,20 +433,17 @@ func (this *Hyperliquid) fetchStatusBody(ch chan EndpointResult[map[string]any],
 	//     }
 	//
 	var status *string = this.SafeString(response, "specialStatuses")
-
-	chValue := map[string]any{
-		"status": func() string {
-			if status == nil {
-				return "ok"
-			}
-			return "maintenance"
-		}(),
+	var ternaryStr42322 string = "maintenance"
+	if status == nil {
+		ternaryStr42322 = "ok"
+	}
+	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
+		"status":  ternaryStr42322,
 		"updated": this.SafeInteger(response, "time"),
 		"eta":     nil,
 		"url":     nil,
 		"info":    response,
-	}
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	})}
 	return nil
 }
 
@@ -486,12 +489,12 @@ func (this *Hyperliquid) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an associative dictionary of currencies
  */
-func (this *Hyperliquid) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchCurrenciesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -527,11 +530,17 @@ func (this *Hyperliquid) fetchCurrenciesBody(ch chan AsyncResult[any], optionalA
 	//     ]
 	//
 	// const spotMeta = await this.publicPostInfo ({ 'type': 'spotMeta' });
-	var tokens []any = SafeListTypedDefault(response, "tokens", []any{})
+	var tokens []any
+	if tokensMap, ok := response.(map[string]any); ok {
+		tokens, _ = tokensMap["tokens"].([]any)
+	}
+	if tokens == nil {
+		tokens = []any{}
+	}
 	// const meta = this.safeList (response, 'universe', []);
 	this.Options.Store("cachedCurrenciesById", map[string]any{}) // used to map hip3 markets
 
-	ch <- AsyncResult[any]{Value: this.ParseCurrencies(tokens)}
+	ch <- AsyncResult[map[string]any]{Value: this.ParseCurrencies(tokens)}
 	return nil
 }
 func (this *Hyperliquid) ParseCurrency(rawCurrency any) map[string]any {
@@ -539,7 +548,19 @@ func (this *Hyperliquid) ParseCurrency(rawCurrency any) map[string]any {
 	var id *string = this.SafeString(rawCurrency, "index")
 	var name *string = this.SafeString(rawCurrency, "name")
 	var code *string = this.SafeCurrencyCode(name)
-	AddElementToObject(GetValue(this.Options, "cachedCurrenciesById"), id, name)
+	var cachedCurrenciesByIdDict1 map[string]any
+	cachedCurrenciesByIdDict1, _ = SafeMapGet(this.Options, "cachedCurrenciesById").(map[string]any)
+	if cachedCurrenciesByIdDict1 == nil {
+		cachedCurrenciesByIdDict1 = map[string]any{}
+	}
+	if id != nil {
+		if name != nil {
+			cachedCurrenciesByIdDict1[*id] = *name
+		} else {
+			cachedCurrenciesByIdDict1[*id] = nil
+		}
+	}
+	this.Options.Store("cachedCurrenciesById", cachedCurrenciesByIdDict1)
 	var result map[string]any = this.SafeCurrencyStructure(map[string]any{
 		"id":        id,
 		"name":      name,
@@ -569,13 +590,24 @@ func (this *Hyperliquid) ParseCurrency(rawCurrency any) map[string]any {
 		var isWrapped bool = strings.HasPrefix(*fullName, "Unit ") && strings.HasPrefix(*name, "U")
 		if isWrapped {
 			var parts []string = strings.Split(*name, "U")
-			var nameWithoutU any = ""
+			var nameWithoutU string = ""
 			for j := 0; j < len(parts); j++ {
-				nameWithoutU = Add(nameWithoutU, parts[j])
+				nameWithoutU = nameWithoutU + parts[j]
 			}
-			var baseCode *string = this.SafeCurrencyCode(nameWithoutU)
+			nameWithoutUStr := nameWithoutU
+			var baseCode *string = this.SafeCurrencyCode(&nameWithoutUStr)
 			if code != nil {
-				AddElementToObject(GetValue(this.Options, "spotCurrencyMapping"), code, baseCode)
+				var spotCurrencyMappingDict2 map[string]any
+				spotCurrencyMappingDict2, _ = SafeMapGet(this.Options, "spotCurrencyMapping").(map[string]any)
+				if spotCurrencyMappingDict2 == nil {
+					spotCurrencyMappingDict2 = map[string]any{}
+				}
+				if baseCode != nil {
+					spotCurrencyMappingDict2[*code] = *baseCode
+				} else {
+					spotCurrencyMappingDict2[*code] = nil
+				}
+				this.Options.Store("spotCurrencyMapping", spotCurrencyMappingDict2)
 			}
 		}
 	}
@@ -591,19 +623,19 @@ func (this *Hyperliquid) ParseCurrency(rawCurrency any) map[string]any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Hyperliquid) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var options map[string]any = SafeMapTyped(this.Options, "fetchMarkets")
-	var types []any = SafeListTyped(options, "types")
-	var rawPromises []any = []any{}
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
+	var types, _ = options["types"].([]any)
+	var rawPromises []<-chan AsyncResult[[]MarketInterface]
 	for i := 0; i < len(types); i++ {
 		var marketType *string = this.SafeString(types, i)
 		if marketType != nil && *marketType == "swap" {
@@ -615,17 +647,17 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs
 		}
 	}
 
-	r := <-promiseAll(rawPromises)
+	r := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](rawPromises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promises []any = ListTyped(r.Value)
+	var promises [][]any = StructListsToLists(r.Value, MarketInterfaceToMap)
 	var result []any = []any{}
 	for i := 0; i < len(promises); i++ {
-		result = this.ArrayConcat(result, GetValue(promises, i))
+		result = this.ArrayConcat(result, this.SafeList(promises, i, []any{}))
 	}
 
-	ch <- AsyncResult[any]{Value: result}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
 	return nil
 }
 
@@ -638,14 +670,14 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Hyperliquid) FetchHip3MarketsAsync(optionalArgs ...any) <-chan EndpointResult[[]any] {
-	ch := make(chan EndpointResult[[]any], 1)
+func (this *Hyperliquid) FetchHip3MarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchHip3MarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
@@ -655,7 +687,8 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], opt
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	fetchDexes := r.Value
+	fetchDexesResponse := r.Value
+	var fetchDexes []any = this.InfoList(fetchDexesResponse)
 	//
 	//     [
 	//         null,
@@ -675,45 +708,44 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], opt
 	//     ]
 	//
 	var perpDexesOffset map[string]any = map[string]any{}
-	for i := 1; i < GetArrayLength(fetchDexes); i++ {
+	var dexesCount int = len(fetchDexes)
+	for i := 1; i < dexesCount; i++ {
 		// builder-deployed perp dexs start at 110000
-		var dex map[string]any = SafeMapTyped(fetchDexes, i)
-		var secondPart any = Multiply((Subtract(i, 1)), 10000)
-		var offset any = this.Sum(110000, secondPart)
-		AddElementToObject(perpDexesOffset, dex["name"], offset)
+		var secondPart int64 = (int64(i) * 10000) - 10000
+		var offset int64 = 110000 + secondPart
+		var dexKey string = *this.SafeString(this.SafeDict(fetchDexes, i), "name", "")
+		perpDexesOffset[dexKey] = offset
 	}
-	var fetchDexesList any = []any{}
-	var options map[string]any = SafeMapTyped(this.Options, "fetchMarkets")
-	var hip3 map[string]any = SafeMapTyped(options, "hip3")
-	var dexesProvided any = this.SafeList(hip3, "dexes", []any{}) // let users provide their own list of dexes to load
-	var maxLimit *int64 = this.SafeInteger(hip3, "limit", 10)
-	var userProvidedDexesLength int = GetArrayLength(dexesProvided)
-	if userProvidedDexesLength > 0 {
-		if userProvidedDexesLength > 0 {
-			fetchDexesList = dexesProvided
+	var fetchDexesList []any = []any{}
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
+	var hip3, _ = options["hip3"].(map[string]any)
+	var dexesProvided []string = this.SafeStringList(hip3, []any{"dexes"}) // let users provide their own list of dexes to load
+	var maxLimit int64 = *this.SafeInteger(hip3, "limit", 10)
+	var userProvidedDexesLength int = 0
+	if dexesProvided != nil {
+		userProvidedDexesLength = len(dexesProvided)
+		for i := 0; i < len(dexesProvided); i++ {
+			fetchDexesList = append(fetchDexesList, this.SafeString(dexesProvided, i))
 		}
-	} else {
-		var fetchDexesLength int = GetArrayLength(fetchDexes)
+	}
+	if userProvidedDexesLength == 0 {
+		var fetchDexesLength int = len(fetchDexes)
 		// index 0 is the null main dex, so the loop runs 1..maxLimit to load
 		// exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
 		// python transpiler collapses every for-loop bound to an exclusive
 		// range(), so `<=` silently emits range(1, maxLimit) and loads one dex
 		// too few (build/transpile.ts treats <, <=, > and >= identically)
-		var maxIteration int64 = this.Sum(maxLimit, 1).(int64)
-		for i := 1; IsLessThan(i, maxIteration); i++ {
+		var maxIteration int64 = maxLimit + 1
+		for i := 1; int64(i) < maxIteration; i++ {
 			if i >= fetchDexesLength {
 				break
 			}
-			var dex map[string]any = this.SafeDictMap(fetchDexes, i, map[string]any{})
-			if IsEqual(dex, nil) {
-				continue
-			}
-			var dexName *string = this.SafeString(dex, "name")
-			AppendToArray(&fetchDexesList, dexName)
+			var dexName *string = this.SafeString(this.SafeDict(fetchDexes, i), "name")
+			fetchDexesList = append(fetchDexesList, dexName)
 		}
 	}
-	var rawPromises []any = []any{}
-	for i := 0; i < GetArrayLength(fetchDexesList); i++ {
+	var rawPromises []<-chan AsyncResult[any]
+	for i := 0; i < len(fetchDexesList); i++ {
 		var request map[string]any = map[string]any{
 			"type": "metaAndAssetCtxs",
 			"dex":  this.SafeString(fetchDexesList, i),
@@ -721,21 +753,27 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], opt
 		rawPromises = append(rawPromises, this.PublicPostInfo(this.Extend(request, params)))
 	}
 
-	r1 := <-promiseAll(rawPromises)
+	r1 := <-PromiseAllTyped[any, AsyncResult[any]](rawPromises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var promises []any = ListTyped(r1.Value)
+	var promises []any = r1.Value
 	this.Options.Store("hip3TokensByName", map[string]any{})
 	var markets []any = []any{}
 	for i := 0; i < len(promises); i++ {
-		var dexName any = GetValue(fetchDexesList, i)
-		var offset any = GetValue(perpDexesOffset, dexName)
-		var response []any = SafeListTyped(promises, i)
-		var meta map[string]any = SafeMapTyped(response, 0)
+		var dexName *string = this.SafeString(fetchDexesList, i)
+		var offset *int64 = this.SafeInteger(perpDexesOffset, dexName)
+		var response, _ = promises[i].([]any)
+		var meta map[string]any
+		if 0 < len(response) {
+			meta, _ = response[0].(map[string]any)
+		}
 		var collateralToken *string = this.SafeString(meta, "collateralToken")
-		var universe []any = SafeListTyped(meta, "universe")
-		var assetCtxs []any = SafeListTyped(response, 1)
+		var universe, _ = meta["universe"].([]any)
+		var assetCtxs []any
+		if 1 < len(response) {
+			assetCtxs, _ = response[1].([]any)
+		}
 		var result []any = []any{}
 		// helper because some endpoints return just the coin name like: flx:crcl
 		// and we don't have the base/settle information and we can't assume it's USDC for hip3 markets
@@ -745,24 +783,35 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], opt
 			data["collateralToken"] = collateralToken
 			data["hip3"] = true
 			data["dex"] = dexName
-			var cachedCurrencies map[string]any = SafeMapTyped(this.Options, "cachedCurrenciesById")
+			var cachedCurrencies, _ = SafeMapGet(this.Options, "cachedCurrenciesById").(map[string]any)
 			// injecting collateral token name for further usage in parseMarket, already converted from like '0' to 'USDC', etc
-			if InOp(cachedCurrencies, collateralToken) {
-				var name *string = this.SafeString(data, "name")
-				var collateralTokenCode *string = this.SafeString(cachedCurrencies, collateralToken)
-				data["collateralTokenName"] = collateralTokenCode
-				// eg: 'flx:crcl' => {'quote': 'USDC', 'code': 'FLX-CRCL'}
-				var safeCode *string = this.SafeCurrencyCode(name)
-				var hip3Code *string = func() *string {
+			if collateralToken != nil {
+				if _, ok := cachedCurrencies[*collateralToken]; ok {
+					var name *string = this.SafeString(data, "name")
+					var collateralTokenCode *string = this.SafeString(cachedCurrencies, collateralToken)
+					data["collateralTokenName"] = collateralTokenCode
+					// eg: 'flx:crcl' => {'quote': 'USDC', 'code': 'FLX-CRCL'}
+					var safeCode *string = this.SafeCurrencyCode(name)
+					var hip3Code *string
 					if safeCode == nil {
-						return name
+						hip3Code = name
+					} else {
+						retStr := strings.Replace(*safeCode, ":", "-", 1)
+						hip3Code = &retStr
 					}
-					return SafeStringPtr(strings.Replace(*safeCode, ":", "-", 1))
-				}()
-				AddElementToObject(GetValue(this.Options, "hip3TokensByName"), name, map[string]any{
-					"quote": collateralTokenCode,
-					"code":  hip3Code,
-				})
+					var hip3TokensByName map[string]any
+					hip3TokensByName, _ = SafeMapGet(this.Options, "hip3TokensByName").(map[string]any)
+					if hip3TokensByName == nil {
+						hip3TokensByName = map[string]any{}
+					}
+					if name != nil {
+						hip3TokensByName[*name] = map[string]any{
+							"quote": collateralTokenCode,
+							"code":  hip3Code,
+						}
+					}
+					this.Options.Store("hip3TokensByName", hip3TokensByName)
+				}
 			}
 			result = append(result, data)
 		}
@@ -800,7 +849,7 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], opt
 	//     ]
 	//
 	//
-	ch <- EndpointResult[[]any]{Value: markets, Raw: markets}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(markets)}
 	return nil
 }
 
@@ -812,12 +861,12 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan EndpointResult[[]any], opt
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Hyperliquid) FetchSwapMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Hyperliquid) FetchSwapMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchSwapMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -862,9 +911,16 @@ func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]any], option
 	//     ]
 	//
 	//
-	var meta map[string]any = SafeMapTyped(response, 0)
-	var universe []any = SafeListTyped(meta, "universe")
-	var assetCtxs []any = SafeListTyped(response, 1)
+	var meta map[string]any
+	if responseList1, ok := response.([]any); ok && 0 < len(responseList1) {
+		meta, _ = responseList1[0].(map[string]any)
+	}
+	var universe []any
+	universe, _ = meta["universe"].([]any)
+	var assetCtxs []any
+	if responseList, ok := response.([]any); ok && 1 < len(responseList) {
+		assetCtxs, _ = responseList[1].([]any)
+	}
 	var result []any = []any{}
 	for i := 0; i < len(universe); i++ {
 		var data map[string]any = this.Extend(this.SafeDict(universe, i, map[string]any{}), this.SafeDict(assetCtxs, i, map[string]any{}))
@@ -872,7 +928,7 @@ func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]any], option
 		result = append(result, data)
 	}
 
-	ch <- AsyncResult[[]any]{Value: this.ParseMarkets(result)}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ParseMarkets(result))}
 	return nil
 }
 
@@ -885,43 +941,45 @@ func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]any], option
  * @param {int} maxDecimals the maxDecimals to use in the calculation
  * @returns {int} The calculated price precision
  */
-func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision any, maxDecimals any) any {
-	var pricePrecision any = 0
+func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision int64, maxDecimals int64) int64 {
+	var pricePrecision int64 = this.ParseToInt(0)
 	var priceStr *string = this.NumberToString(price)
 	if priceStr == nil {
 		return 0
 	}
 	var priceSplitted []string = strings.Split(*priceStr, ".")
+	var maxDecimalsInt int64 = this.ParseToInt(maxDecimals)
+	var amountPrecisionInt int64 = this.ParseToInt(amountPrecision)
+	var decimalsLeft int64 = maxDecimalsInt - amountPrecisionInt
 	if Precise.StringEq(priceStr, "0") {
 		// Significant digits is always 5 in this case
-		var significantDigits int = 5
-		// Integer digits is always 0 in this case (0 doesn't count)
-		var integerDigits int = 0
-		// Calculate the price precision
-		pricePrecision = mathMin(Subtract(maxDecimals, amountPrecision), significantDigits-integerDigits)
+		// and integer digits is always 0 (0 doesn't count), so the precision is capped at 5 - 0
+		pricePrecision = this.ParseToInt(5)
 	} else if Precise.StringGt(priceStr, "0") && Precise.StringLt(priceStr, "1") {
 		// Significant digits, always 5 in this case
 		var significantDigits int = 5
 		// Get the part after the decimal separator
 		var decimalPart *string = this.SafeString(priceSplitted, 1, "")
 		// Count the number of leading zeros in the decimal part
-		var leadingZeros any = 0
-		for (IsLessThanOrEqual(leadingZeros, len(*decimalPart))) && (GetValue(decimalPart, leadingZeros) == "0") {
-			leadingZeros = Add(leadingZeros, 1)
+		var leadingZeros int = 0
+		for (leadingZeros <= len(*decimalPart)) && (leadingZeros >= 0 && leadingZeros < len(*decimalPart) && (*decimalPart)[leadingZeros] == '0') {
+			leadingZeros = leadingZeros + 1
 		}
 		// Calculate price precision based on leading zeros and significant digits
-		pricePrecision = Add(leadingZeros, significantDigits)
-		// Calculate the price precision based on maxDecimals - szDecimals and the calculated price precision from the previous step
-		pricePrecision = mathMin(Subtract(maxDecimals, amountPrecision), pricePrecision)
+		pricePrecision = int64(leadingZeros + significantDigits)
 	} else {
 		// Count the numbers before the decimal separator
-		var integerPart *string = this.SafeString(priceSplitted, 0, "")
+		var integerPart string = *this.SafeString(priceSplitted, 0, "")
 		// Get significant digits, take the max() of 5 and the integer digits count
-		var significantDigits any = mathMax(5, len(*integerPart))
-		// Calculate price precision based on maxDecimals - szDecimals and significantDigits - integerPart.length
-		pricePrecision = mathMin(Subtract(maxDecimals, amountPrecision), Subtract(significantDigits, len(*integerPart)))
+		// significantDigits - integerPart.length, with significantDigits = max (5, integerPart.length)
+		var digitsLeft int = 0
+		if len(integerPart) <= 5 {
+			digitsLeft = 5 - (len(integerPart))
+		}
+		pricePrecision = this.ParseToInt(digitsLeft)
 	}
-	return this.ParseToInt(pricePrecision)
+	// cap by maxDecimals - szDecimals
+	return this.ParseToInt(min(decimalsLeft, pricePrecision))
 }
 
 /**
@@ -932,12 +990,12 @@ func (this *Hyperliquid) CalculatePricePrecision(price any, amountPrecision any,
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Hyperliquid) FetchSpotMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Hyperliquid) FetchSpotMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchSpotMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -995,15 +1053,47 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]any], option
 	//     ]
 	// ]
 	//
-	var first map[string]any = SafeMapTyped(response, 0)
-	var second []any = SafeListTypedDefault(response, 1, []any{})
-	var meta []any = SafeListTyped(first, "universe")
-	var tokens []any = SafeListTypedDefault(first, "tokens", []any{})
+	var first map[string]any
+	if responseList, ok := response.([]any); ok && 0 < len(responseList) {
+		first, _ = responseList[0].(map[string]any)
+	}
+	var second []any
+	if secondList, ok := response.([]any); ok && len(secondList) > 1 {
+		second, _ = secondList[1].([]any)
+	}
+	if second == nil {
+		second = []any{}
+	}
+	var meta []any
+	meta, _ = first["universe"].([]any)
+	var tokens []any
+	tokens, _ = first["tokens"].([]any)
+	// a pair names its tokens by their "index", which isn't their place in the list (the list has gaps)
+	var tokensByIndex map[string]any = map[string]any{}
+	for i := 0; i < len(tokens); i++ {
+		var token, _ = tokens[i].(map[string]any)
+		if token == nil {
+			token = map[string]any{}
+		}
+		var tokenIndex *string = this.SafeString(token, "index")
+		if tokenIndex != nil {
+			tokensByIndex[*tokenIndex] = token
+		}
+	}
 	var markets []any = []any{}
 	for i := 0; i < len(meta); i++ {
-		var market map[string]any = this.SafeDictMap(meta, i, map[string]any{})
+		var market, _ = meta[i].(map[string]any)
+		if market == nil {
+			market = map[string]any{}
+		}
 		var index *int64 = this.SafeInteger(market, "index")
-		var extraData map[string]any = this.SafeDictMap(second, index, map[string]any{})
+		var extraData map[string]any
+		if (index != nil) && (*index >= 0) && (*index < int64(len(second))) {
+			extraData, _ = second[*index].(map[string]any)
+		}
+		if extraData == nil {
+			extraData = map[string]any{}
+		}
 		var marketName *string = this.SafeString(market, "name")
 		// if (marketName.indexOf ('/') < 0) {
 		//     // there are some weird spot markets in testnet, eg @2
@@ -1012,38 +1102,57 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]any], option
 		// const marketParts = marketName.split ('/');
 		// const baseName = this.safeString (marketParts, 0);
 		// const quoteId = this.safeString (marketParts, 1);
-		var fees map[string]any = SafeMapTyped(this.Fees, "spot")
+		var fees map[string]any
+		fees, _ = this.Fees["spot"].(map[string]any)
 		var taker *float64 = this.SafeNumber(fees, "taker")
 		var maker *float64 = this.SafeNumber(fees, "maker")
-		var tokensPos []any = SafeListTyped(market, "tokens")
-		var baseTokenPos *int64 = this.SafeInteger(tokensPos, 0)
-		var quoteTokenPos *int64 = this.SafeInteger(tokensPos, 1)
-		var baseTokenInfo map[string]any = this.SafeDictMap(tokens, baseTokenPos, map[string]any{})
-		var quoteTokenInfo map[string]any = SafeMapTyped(tokens, quoteTokenPos)
+		var tokensPos, _ = market["tokens"].([]any)
+		var baseTokenIndex *string = this.SafeString(tokensPos, 0)
+		var quoteTokenIndex *string = this.SafeString(tokensPos, 1)
+		var baseTokenInfo map[string]any
+		if baseTokenIndex != nil {
+			baseTokenInfo, _ = tokensByIndex[*baseTokenIndex].(map[string]any)
+		}
+		if baseTokenInfo == nil {
+			baseTokenInfo = map[string]any{}
+		}
+		var quoteTokenInfo map[string]any
+		if quoteTokenIndex != nil {
+			quoteTokenInfo, _ = tokensByIndex[*quoteTokenIndex].(map[string]any)
+		}
 		var baseName *string = this.SafeString(baseTokenInfo, "name")
 		var quoteId *string = this.SafeString(quoteTokenInfo, "name")
 		if (baseName == nil) || (quoteId == nil) {
 			continue
 		}
 		// do spot currency mapping
-		var spotCurrencyMapping map[string]any = SafeMapTyped(this.Options, "spotCurrencyMapping")
+		var spotCurrencyMapping, _ = SafeMapGet(this.Options, "spotCurrencyMapping").(map[string]any)
 		var mappedBaseName *string = this.SafeString(spotCurrencyMapping, baseName, baseName)
 		var mappedQuoteId *string = this.SafeString(spotCurrencyMapping, quoteId, quoteId)
 		var mappedBase *string = this.SafeCurrencyCode(mappedBaseName)
 		var mappedQuote *string = this.SafeCurrencyCode(mappedQuoteId)
-		var mappedSymbol *string = SafeStringPtr(Add(Add(mappedBase, "/"), mappedQuote))
-		var innerBaseTokenInfo any = this.SafeDict(baseTokenInfo, "spec", baseTokenInfo)
+		var mappedSymbol *string = nil
+		if mappedBase != nil && mappedQuote != nil {
+			mappedSymbolValue := *mappedBase + "/" + *mappedQuote
+			mappedSymbol = &mappedSymbolValue
+		}
+		var innerBaseTokenInfo map[string]any
+		innerBaseTokenInfo, _ = baseTokenInfo["spec"].(map[string]any)
+		if innerBaseTokenInfo == nil {
+			innerBaseTokenInfo = baseTokenInfo
+		}
 		// const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
 		var amountPrecisionStr *string = this.SafeString(innerBaseTokenInfo, "szDecimals")
-		var amountPrecision int64 = ParseInt(amountPrecisionStr)
+		var amountPrecision int64 = this.ParseToInt(amountPrecisionStr)
 		var price *float64 = this.SafeNumber(extraData, "midPx")
-		var pricePrecision any = 0
+		var pricePrecision int64 = 0
 		if price != nil {
 			pricePrecision = this.CalculatePricePrecision(price, amountPrecision, 8)
 		}
 		var pricePrecisionStr *string = this.NumberToString(pricePrecision)
 		// const quotePrecision = this.parseNumber (this.parsePrecision (this.safeString (innerQuoteTokenInfo, 'szDecimals')));
-		var baseId *string = this.NumberToString(Add(index, 10000))
+		var indexInt int64 = *this.SafeInteger(market, "index", 0)
+		var baseId *string = this.NumberToString(indexInt + 10000)
 		var entry map[string]any = map[string]any{
 			"id":             marketName,
 			"symbol":         mappedSymbol,
@@ -1100,10 +1209,10 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]any], option
 		markets = append(markets, this.SafeMarketStructure(entry))
 	}
 
-	ch <- AsyncResult[[]any]{Value: markets}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(markets)}
 	return nil
 }
-func (this *Hyperliquid) ParseMarket(market any) any {
+func (this *Hyperliquid) ParseMarket(market any) map[string]any {
 	//
 	//     {
 	//         "maxLeverage": "50",
@@ -1128,39 +1237,48 @@ func (this *Hyperliquid) ParseMarket(market any) any {
 	var collateralTokenCode *string = this.SafeString(market, "collateralTokenName")
 	var quoteId *string = collateralTokenCode
 	if collateralTokenCode == nil {
-		quoteId = SafeStringPtr("USDC")
+		quoteIdStr := "USDC"
+		quoteId = &quoteIdStr
 	}
 	var settleId *string = collateralTokenCode
 	if collateralTokenCode == nil {
-		settleId = SafeStringPtr("USDC")
+		settleIdStr := "USDC"
+		settleId = &settleIdStr
 	}
 	var baseName *string = this.SafeString(market, "name")
 	var base *string = this.SafeCurrencyCode(baseName)
 	if base == nil {
 		panic(ExchangeError(this.Id + " parseMarket() missing base currency"))
 	}
-	base = SafeStringPtr(strings.Replace(*base, ":", "-", 1)) // handle hip3 tokens and converts from like flx:crcl to FLX-CRCL
+	baseStr := strings.Replace(*base, ":", "-", 1)
+	base = &baseStr // handle hip3 tokens and converts from like flx:crcl to FLX-CRCL
 	var quote *string = this.SafeCurrencyCode(quoteId)
 	if quote == nil {
 		return nil
 	}
 	var baseId *string = this.SafeString(market, "baseId")
 	var settle *string = this.SafeCurrencyCode(settleId)
-	var symbol any = *base + "/" + *quote
+	var symbolBase string = *base + "/" + *quote
+	var symbol any = symbolBase
 	var contract bool = true
 	var swap bool = true
 	if contract {
 		if swap {
-			symbol = Add(Add(symbol, ":"), settle)
+			if settle != nil {
+				symbol = symbolBase + ":" + *settle
+			} else {
+				symbol = nil
+			}
 		}
 	}
-	var fees map[string]any = SafeMapTyped(this.Fees, "swap")
+	var fees map[string]any
+	fees, _ = this.Fees["swap"].(map[string]any)
 	var taker *float64 = this.SafeNumber(fees, "taker")
 	var maker *float64 = this.SafeNumber(fees, "maker")
 	var amountPrecisionStr *string = this.SafeString(market, "szDecimals")
-	var amountPrecision int64 = ParseInt(amountPrecisionStr)
+	var amountPrecision int64 = this.ParseToInt(amountPrecisionStr)
 	var price *float64 = this.SafeNumber(market, "markPx", 0)
-	var pricePrecision any = 0
+	var pricePrecision int64 = 0
 	if price != nil {
 		pricePrecision = this.CalculatePricePrecision(price, amountPrecision, 6)
 	}
@@ -1223,11 +1341,11 @@ func (this *Hyperliquid) ParseMarket(market any) any {
 		"info":    market,
 	})
 }
-func (this *Hyperliquid) UpdateSpotCurrencyCode(code any) any {
-	if IsEqual(code, nil) {
+func (this *Hyperliquid) UpdateSpotCurrencyCode(code *string) *string {
+	if code == nil {
 		return code
 	}
-	var spotCurrencyMapping map[string]any = SafeMapTyped(this.Options, "spotCurrencyMapping")
+	var spotCurrencyMapping, _ = SafeMapGet(this.Options, "spotCurrencyMapping").(map[string]any)
 	return this.SafeString(spotCurrencyMapping, code, code)
 }
 
@@ -1246,48 +1364,43 @@ func (this *Hyperliquid) UpdateSpotCurrencyCode(code any) any {
  * @param {boolean} [params.enableUnifiedMargin] enable unified margin, CCXT tries to auto-detects this value but you can override it
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
-func (this *Hyperliquid) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
+	ch := make(chan AsyncResult[Balances], 1)
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// if user provides a different address in params and does not provide the enableUnifiedMargin we assume we need to request the info again
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var shouldRefresh bool = (this.SafeString2(params, "user", "address") != nil) && (this.SafeBool(params, "enableUnifiedMargin") == nil)
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchBalance", params)
-	userAddress := GetValue(userAddressparamsPublicAddressVariable, 0)
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchBalance", params)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchBalance", nil, paramsPublicAddress)
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("fetchBalance", paramsMarketType)
-	r := <-this.IsUnifiedEnabledAsync("fetchBalance", userAddress, shouldRefresh, paramsMarginMode)
-	if r.Err != nil {
-		panic(r.Err)
+	isUnifiedEnabledparamsValuePair := <-this.IsUnifiedEnabledAsync("fetchBalance", userAddress, shouldRefresh, paramsMarginMode)
+	if isUnifiedEnabledparamsValuePair.Err != nil {
+		panic(isUnifiedEnabledparamsValuePair.Err)
 	}
-	listRecv1233 := r.Value
-	var isUnifiedEnabledparamsValueVariable []any = listRecv1233
-	isUnifiedEnabled := GetValue(isUnifiedEnabledparamsValueVariable, 0)
-	var paramsValue map[string]any = MapTyped(isUnifiedEnabledparamsValueVariable[1])
+	var isUnifiedEnabled any = isUnifiedEnabledparamsValuePair.Value.V
+	var paramsValue map[string]any = isUnifiedEnabledparamsValuePair.Value.P
 	var dex *string = this.SafeString(paramsValue, "dex")
 	var isSpot bool = ((typeVar != nil && *typeVar == "spot") || (isUnifiedEnabled == true)) && (dex == nil)
+	var ternaryStr117520 string = "clearinghouseState"
+	if isSpot {
+		ternaryStr117520 = "spotClearinghouseState"
+	}
 	var request map[string]any = map[string]any{
-		"type": func() string {
-			if isSpot == true {
-				return "spotClearinghouseState"
-			}
-			return "clearinghouseState"
-		}(),
+		"type": ternaryStr117520,
 		"user": userAddress,
 	}
 
-	r1 := <-this.PublicPostInfo(this.Extend(request, paramsValue))
-	if r1.Err != nil {
-		panic(r1.Err)
+	r := <-this.PublicPostInfo(this.Extend(request, paramsValue))
+	if r.Err != nil {
+		panic(r.Err)
 	}
-	response := r1.Value
+	response := r.Value
 	//
 	//     {
 	//         "assetPositions": [],
@@ -1323,34 +1436,40 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs
 	//            }
 	//     }
 	//
-	var balances []any = SafeListTyped(response, "balances")
+	var balances []any
+	if responseMap, ok := response.(map[string]any); ok {
+		balances, _ = responseMap["balances"].([]any)
+	}
 	if balances != nil {
 		var spotBalances map[string]any = map[string]any{
 			"info": response,
 		}
 		for i := 0; i < len(balances); i++ {
-			var balance map[string]any = SafeMapTyped(balances, i)
+			var balance, _ = balances[i].(map[string]any)
 			var unifiedCode *string = this.SafeCurrencyCode(this.SafeString(balance, "coin"))
-			var code any = func() any {
-				if isSpot == true {
-					return this.UpdateSpotCurrencyCode(unifiedCode)
-				}
-				return unifiedCode
-			}()
+			var code *string
+			if isSpot {
+				code = this.UpdateSpotCurrencyCode(unifiedCode)
+			} else {
+				code = unifiedCode
+			}
 			var account map[string]any = this.Account()
 			var total *string = this.SafeString(balance, "total")
 			var used *string = this.SafeString(balance, "hold")
 			account["total"] = total
 			account["used"] = used
 			if code != nil {
-				AddElementToObject(spotBalances, code, account)
+				spotBalances[*code] = account
 			}
 		}
 
-		ch <- AsyncResult[any]{Value: this.SafeBalance(spotBalances)}
+		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(spotBalances).(map[string]any))}
 		return nil
 	}
-	var data map[string]any = SafeMapTyped(response, "marginSummary")
+	var data map[string]any
+	if responseMap1, ok := response.(map[string]any); ok {
+		data, _ = responseMap1["marginSummary"].(map[string]any)
+	}
 	var usdcBalance map[string]any = map[string]any{
 		"total": this.SafeNumber(data, "accountValue"),
 	}
@@ -1367,7 +1486,7 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs
 	result["timestamp"] = timestamp
 	result["datetime"] = this.Iso8601(timestamp)
 
-	ch <- AsyncResult[any]{Value: this.SafeBalance(result)}
+	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(result).(map[string]any))}
 	return nil
 }
 
@@ -1381,34 +1500,33 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
-func (this *Hyperliquid) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
+	ch := make(chan AsyncResult[OrderBook], 1)
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"type": "l2Book",
-		"coin": func() any {
-			if market["swap"] == true {
-				return this.SafeString(market, "baseName")
-			}
-			return market["id"]
-		}(),
+	}
+	if *this.SafeBool(market, "swap", false) {
+		request["coin"] = this.SafeString(market, "baseName")
+	} else {
+		request["coin"] = market["id"]
 	}
 
 	r1 := <-this.PublicPostInfo(this.Extend(request, params))
@@ -1438,14 +1556,17 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan AsyncResult[map[string]any],
 	//         "time": "1704290104840"
 	//     }
 	//
-	var data []any = SafeListTyped(response, "levels")
+	var data []any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["levels"].([]any)
+	}
 	var result map[string]any = map[string]any{
 		"bids": this.SafeList(data, 0, []any{}),
 		"asks": this.SafeList(data, 1, []any{}),
 	}
 	var timestamp *int64 = this.SafeInteger(response, "time")
 
-	ch <- AsyncResult[map[string]any]{Value: this.ParseOrderBook(result, market["symbol"], timestamp, "bids", "asks", "px", "sz")}
+	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(result, market["symbol"], timestamp, "bids", "asks", "px", "sz"))}
 	return nil
 }
 
@@ -1461,28 +1582,28 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan AsyncResult[map[string]any],
  * @param {boolean} [params.hip3] set to true to fetch hip3 markets only
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Hyperliquid) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
+	ch := make(chan AsyncResult[map[string]Ticker], 1)
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	// at this stage, to get tickers data, we use fetchMarkets endpoints
-	var response any = []any{}
+	var response []any = []any{}
 	var typeVar *string = this.SafeString(params, "type")
 	var paramsOmitted map[string]any = this.OmitDict(params, "type")
 	hip3Option, paramsHip3 := this.HandleOptionBoolAndParams(paramsOmitted, "fetchTickers", "hip3", false)
@@ -1503,7 +1624,11 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[any], optionalArgs
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		if r1.Value == nil {
+			response = nil
+		} else {
+			response = MarketInterfacesToList(r1.Value)
+		}
 	} else if typeVar != nil && *typeVar == "spot" {
 
 		r2 := <-this.FetchSpotMarketsAsync(paramsHip3)
@@ -1513,7 +1638,7 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[any], optionalArgs
 		if r2.Value == nil {
 			response = nil
 		} else {
-			response = r2.Value
+			response = MarketInterfacesToList(r2.Value)
 		}
 	} else if typeVar != nil && *typeVar == "swap" {
 
@@ -1524,7 +1649,7 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[any], optionalArgs
 		if r3.Value == nil {
 			response = nil
 		} else {
-			response = r3.Value
+			response = MarketInterfacesToList(r3.Value)
 		}
 	} else {
 
@@ -1532,19 +1657,30 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[any], optionalArgs
 		if r4.Err != nil {
 			panic(r4.Err)
 		}
-		response = r4.Value
+		if r4.Value == nil {
+			response = nil
+		} else {
+			response = MarketInterfacesToList(r4.Value)
+		}
 	}
 	// same response as under "fetchMarkets"
 	var result map[string]any = map[string]any{}
-	for i := 0; i < GetArrayLength(response); i++ {
-		var market any = GetValue(response, i)
-		var info any = GetValue(market, "info")
-		var ticker map[string]any = TickerToMap(this.ParseTicker(info, market))
+	for i := 0; i < len(response); i++ {
+		var info map[string]any
+		if infoDict, ok := response[i].(map[string]any); ok {
+			info, _ = infoDict["info"].(map[string]any)
+		}
+		if info == nil {
+			info = map[string]any{}
+		}
+		var ticker map[string]any = TickerToMap(this.ParseTicker(info, this.Extend(map[string]any{}, response[i])))
 		var symbol *string = this.SafeString(ticker, "symbol")
-		AddElementToObject(result, symbol, ticker)
+		if symbol != nil {
+			result[*symbol] = ticker
+		}
 	}
 
-	ch <- AsyncResult[any]{Value: this.FilterByArrayTickers(result, "symbol", symbolsNormalized)}
+	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
 	return nil
 }
 
@@ -1557,34 +1693,35 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[any], optionalArgs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/#/?id=funding-rate-structure}
  */
-func (this *Hyperliquid) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[FundingRate] {
+	ch := make(chan AsyncResult[FundingRate], 1)
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchFundingRateBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
+	var marketSymbol string = market.Symbol
 
-	r1 := <-this.FetchFundingRatesAsync([]any{market["symbol"]}, params)
+	r1 := <-this.FetchFundingRatesAsync([]any{marketSymbol}, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var rates map[string]any = MapTyped(r1.Value)
-	var rate map[string]any = SafeMapTyped(rates, market["symbol"])
-	if rate == nil {
+	var rates map[string]FundingRate = r1.Value
+	rate, rateOk := rates[market.Symbol]
+	if !rateOk {
 		panic(BadSymbol(this.Id + " fetchFundingRate() could not find a funding rate for " + symbol))
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: rate}
+	ch <- AsyncResult[FundingRate]{Value: rate}
 	return nil
 }
 
@@ -1595,29 +1732,94 @@ func (this *Hyperliquid) fetchFundingRateBody(ch chan AsyncResult[map[string]any
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
  * @param {string[]} [symbols] list of unified market symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues
+ * @param {string} [params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
+ * @param {string} [params.method] 'metaAndAssetCtxs' (default) for the current funding rates, or 'predictedFundings' for the predicted rate and time of the next funding, only available for the main dex, the predictions for other venues are in info
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Hyperliquid) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
+	ch := make(chan AsyncResult[map[string]FundingRate], 1)
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
+	var method *string = this.SafeString(TupleSlice(this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")), 0)
+	var paramsMethod map[string]any
+	_, paramsMethod = this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")
+	if paramsMethod == nil {
+		paramsMethod = map[string]any{}
+	}
+	if method != nil && *method == "predictedFundings" {
+
+		r1 := <-this.PublicPostInfo(this.Extend(map[string]any{
+			"type": "predictedFundings",
+		}, paramsMethod))
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		predictedResponse := r1.Value
+		//
+		//     [
+		//         [
+		//             "BTC",
+		//             [
+		//                 [ "BinPerp", { "fundingRate": "0.00007851", "nextFundingTime": 1795708800000, "fundingIntervalHours": 8 } ],
+		//                 [ "HlPerp", { "fundingRate": "-0.0000054226", "nextFundingTime": 1795690800000, "fundingIntervalHours": 1 } ],
+		//                 [ "BybitPerp", null ]
+		//             ]
+		//         ]
+		//     ]
+		//
+		var predictedRows []any = this.InfoList(predictedResponse)
+		var predicted []any = []any{}
+		for i := 0; i < len(predictedRows); i++ {
+			var coinEntry, _ = predictedRows[i].([]any)
+			var venues []any
+			if 1 < len(coinEntry) {
+				venues, _ = coinEntry[1].([]any)
+			}
+			var venuesByName map[string]any = map[string]any{}
+			for j := 0; j < len(venues); j++ {
+				var venue, _ = venues[j].([]any)
+				var venueName string = *this.SafeString(venue, 0, "")
+				venuesByName[venueName] = this.SafeDict(venue, 1)
+			}
+			predicted = append(predicted, map[string]any{
+				"name":              this.SafeString(coinEntry, 0),
+				"predictedFundings": venuesByName,
+			})
+		}
+
+		ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(predicted, symbolsNormalized))}
+		return nil
+	}
 	var request map[string]any = map[string]any{
 		"type": "metaAndAssetCtxs",
 	}
-
-	r := <-this.PublicPostInfo(this.Extend(request, params))
-	if r.Err != nil {
-		panic(r.Err)
+	var dexName *string = this.GetDexFromSymbols("fetchFundingRates", symbolsNormalized)
+	if dexName != nil {
+		request["dex"] = dexName
 	}
-	response := r.Value
+
+	r2 := <-this.PublicPostInfo(this.Extend(request, paramsMethod))
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	response := r2.Value
 	//
 	//     [
 	//         {
@@ -1649,19 +1851,26 @@ func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[any], optiona
 	//     ]
 	//
 	//
-	var meta map[string]any = SafeMapTyped(response, 0)
-	var universe []any = SafeListTyped(meta, "universe")
-	var assetCtxs []any = SafeListTyped(response, 1)
+	var meta map[string]any
+	if responseList1, ok := response.([]any); ok && 0 < len(responseList1) {
+		meta, _ = responseList1[0].(map[string]any)
+	}
+	var universe []any
+	universe, _ = meta["universe"].([]any)
+	var assetCtxs []any
+	if responseList, ok := response.([]any); ok && 1 < len(responseList) {
+		assetCtxs, _ = responseList[1].([]any)
+	}
 	var result []any = []any{}
 	for i := 0; i < len(universe); i++ {
 		var data map[string]any = this.Extend(this.SafeDict(universe, i, map[string]any{}), this.SafeDict(assetCtxs, i, map[string]any{}))
 		result = append(result, data)
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseFundingRates(result, symbols)}
+	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(result, symbolsNormalized))}
 	return nil
 }
-func (this *Hyperliquid) ParseFundingRate(info any, optionalArgs ...any) map[string]any {
+func (this *Hyperliquid) ParseFundingRate(info map[string]any, optionalArgs ...any) FundingRate {
 	//
 	//     {
 	//         "maxLeverage": "50",
@@ -1685,13 +1894,50 @@ func (this *Hyperliquid) ParseFundingRate(info any, optionalArgs ...any) map[str
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var base *string = this.SafeString(info, "name")
-	var marketId any = this.CoinToMarketId(base)
+	var marketId *string = this.CoinToMarketId(base)
 	var symbol *string = this.SafeSymbol(marketId, market)
+	var predictedFundings, _ = info["predictedFundings"].(map[string]any)
+	if predictedFundings != nil {
+		//
+		//     {
+		//         "name": "BTC",
+		//         "predictedFundings": {
+		//             "BinPerp": { "fundingRate": "0.00007851", "nextFundingTime": 1795708800000, "fundingIntervalHours": 8 },
+		//             "HlPerp": { "fundingRate": "-0.0000054226", "nextFundingTime": 1795690800000, "fundingIntervalHours": 1 },
+		//             "BybitPerp": null
+		//         }
+		//     }
+		//
+		var predictedFunding, _ = predictedFundings["HlPerp"].(map[string]any)
+		var nextFundingTimestamp *int64 = this.SafeInteger(predictedFunding, "nextFundingTime")
+		var intervalHours string = *this.SafeString(predictedFunding, "fundingIntervalHours", "1")
+		return FundingRateFromMap(map[string]any{
+			"info":                     info,
+			"symbol":                   symbol,
+			"markPrice":                nil,
+			"indexPrice":               nil,
+			"interestRate":             nil,
+			"estimatedSettlePrice":     nil,
+			"timestamp":                nil,
+			"datetime":                 nil,
+			"fundingRate":              nil,
+			"fundingTimestamp":         nil,
+			"fundingDatetime":          nil,
+			"nextFundingRate":          this.SafeNumber(predictedFunding, "fundingRate"),
+			"nextFundingTimestamp":     nextFundingTimestamp,
+			"nextFundingDatetime":      this.Iso8601(nextFundingTimestamp),
+			"previousFundingRate":      nil,
+			"previousFundingTimestamp": nil,
+			"previousFundingDatetime":  nil,
+			"interval":                 intervalHours + "h",
+		})
+	}
 	var funding *float64 = this.SafeNumber(info, "funding")
 	var markPx *float64 = this.SafeNumber(info, "markPx")
 	var oraclePx *float64 = this.SafeNumber(info, "oraclePx")
-	var fundingTimestamp any = Multiply(Multiply(Multiply((Add(math.Floor(((float64(this.Milliseconds())/60)/60)/1000), 1)), 60), 60), 1000)
-	return map[string]any{
+	var currentHour int64 = this.ParseToInt(((float64(this.Milliseconds()) / 60) / 60) / 1000)
+	var fundingTimestamp int64 = (currentHour + 1) * 60 * 60 * 1000
+	return FundingRateFromMap(map[string]any{
 		"info":                     info,
 		"symbol":                   symbol,
 		"markPrice":                markPx,
@@ -1710,9 +1956,9 @@ func (this *Hyperliquid) ParseFundingRate(info any, optionalArgs ...any) map[str
 		"previousFundingTimestamp": nil,
 		"previousFundingDatetime":  nil,
 		"interval":                 "1h",
-	}
+	})
 }
-func (this *Hyperliquid) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Hyperliquid) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	//
 	//     {
 	//         "prevDayPx": "3400.5",
@@ -1731,9 +1977,9 @@ func (this *Hyperliquid) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var name *string = this.SafeString(ticker, "name")
-	var marketId any = this.CoinToMarketId(name)
+	var marketId *string = this.CoinToMarketId(name)
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
-	var bidAsk []any = SafeListTyped(ticker, "impactPxs")
+	var bidAsk, _ = ticker["impactPxs"].([]any)
 	return this.SafeTicker(map[string]any{
 		"symbol":        marketResolved["symbol"],
 		"timestamp":     nil,
@@ -1761,68 +2007,74 @@ func (this *Hyperliquid) ParseTicker(ticker any, optionalArgs ...any) Ticker {
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Hyperliquid) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+func (this *Hyperliquid) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
+	ch := make(chan AsyncResult[[]OHLCV], 1)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Hyperliquid) fetchOHLCVBody(ch chan AsyncResult[any], symbol string, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	since := GetArg(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var until *int64 = this.SafeInteger(params, "until", this.Milliseconds())
 	var useTail bool = (since == nil)
-	var originalSince any = since
-	var startTime any = since
+	var originalSince *int64 = since
+	var startTime *int64 = since
 	if since == nil {
 		if limit != nil {
 			// optimization if limit is provided
 			var timeframeInMilliseconds int64 = this.ParseTimeframe(timeframe) * 1000
-			startTime = this.Sum(until, Multiply(timeframeInMilliseconds**limit, int64(-1)))
-			if IsLessThan(startTime, 0) {
-				startTime = 0
+			var calculatedStartTime int64 = *until - (timeframeInMilliseconds * *limit)
+			if calculatedStartTime < 0 {
+				startTimeVal := int64(0)
+				startTime = &startTimeVal
+			} else {
+				startTimeVal2 := calculatedStartTime
+				startTime = &startTimeVal2
 			}
 			useTail = false
 		} else {
-			startTime = 0
+			startTimeVal3 := int64(0)
+			startTime = &startTimeVal3
 		}
 	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"until"})
+	var req map[string]any = map[string]any{
+		"coin":      market["id"],
+		"interval":  this.SafeString(this.Timeframes, timeframe, timeframe),
+		"startTime": startTime,
+		"endTime":   until,
+	}
+	if *this.SafeBool(market, "swap", false) {
+		req["coin"] = this.SafeString(market, "baseName")
+	}
 	var request map[string]any = map[string]any{
 		"type": "candleSnapshot",
-		"req": map[string]any{
-			"coin": func() any {
-				if market["swap"] == true {
-					return this.SafeString(market, "baseName")
-				}
-				return market["id"]
-			}(),
-			"interval":  this.SafeString(this.Timeframes, timeframe, timeframe),
-			"startTime": startTime,
-			"endTime":   until,
-		},
+		"req":  req,
 	}
 
 	r1 := <-this.PublicPostInfo(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	candlesResponse := r1.Value
+	var candles []any = this.InfoList(candlesResponse)
+
 	//
 	//     [
 	//         {
@@ -1839,12 +2091,7 @@ func (this *Hyperliquid) fetchOHLCVBody(ch chan AsyncResult[any], symbol string,
 	//         }
 	//     ]
 	//
-	var candles []any = []any{}
-	if IsArray(response) {
-		candles = ArrayTyped(response)
-	}
-
-	ch <- AsyncResult[any]{Value: this.ParseOHLCVs(candles, market, timeframe, originalSince, limit, useTail)}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, originalSince, limit, useTail))}
 	return nil
 }
 func (this *Hyperliquid) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1883,40 +2130,35 @@ func (this *Hyperliquid) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @param {string} [params.subAccountAddress] sub account user address
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Hyperliquid) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+func (this *Hyperliquid) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[any], symbol any, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchTrades", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchTrades", params)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var market map[string]any = nil
-	if !IsEqual(symbol, nil) {
-		market = this.Market(symbol)
+	if true {
+		market = this.Market(&symbol)
 	}
 	var request map[string]any = map[string]any{
 		"user": userAddress,
 	}
 	if since != nil {
 		request["type"] = "userFillsByTime"
-		request["startTime"] = since
+		request["startTime"] = *since
 	} else {
 		request["type"] = "userFills"
 	}
@@ -1930,7 +2172,9 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[any], symbol any, o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	fillsResponse := r1.Value
+	var fills []any = this.InfoList(fillsResponse)
+
 	//
 	//     [
 	//         {
@@ -1951,95 +2195,87 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[any], symbol any, o
 	//         }
 	//     ]
 	//
-	var fills []any = []any{}
-	if IsArray(response) {
-		fills = ArrayTyped(response)
-	}
-
-	ch <- AsyncResult[any]{Value: this.ParseTrades(fills, market, since, limit)}
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(fills, market, since, limit))}
 	return nil
 }
-func (this *Hyperliquid) AmountToPrecision(symbol any, amount any) *string {
+func (this *Hyperliquid) AmountToPrecision(symbol *string, amount any) *string {
 	var market map[string]any = this.Market(symbol)
-	var result string = this.DecimalToPrecision(amount, ROUND, GetValue(market["precision"], "amount"), this.PrecisionMode, this.PaddingMode)
+	var result string = this.DecimalToPrecision(amount, ROUND, this.SafeNumber(market["precision"], "amount"), this.PrecisionMode, this.PaddingMode)
 	// a size of zero is meaningful to hyperliquid, a whole position tp/sl order is sent
 	// with grouping positionTpsl and size 0, so only reject a positive amount that
 	// became zero after rounding, never an explicitly requested zero
 	if Precise.StringEq(result, "0") && Precise.StringGt(this.NumberToString(amount), "0") {
-		panic(InvalidOrder(Add(Add(Add(this.Id+" amount of ", market["symbol"]), " must be greater than minimum amount precision of "), this.NumberToString(GetValue(market["precision"], "amount")))))
+		var minPrecision string = *this.SafeString(market["precision"], "amount", "")
+		panic(InvalidOrder(this.Id + " amount of " + market["symbol"].(string) + " must be greater than minimum amount precision of " + minPrecision))
 	}
-	return SafeStringPtr(result)
+	return &result
 }
-func (this *Hyperliquid) PriceToPrecision(symbol any, price any) *string {
+func (this *Hyperliquid) PriceToPrecision(symbol *string, price any) *string {
 	var market map[string]any = this.Market(symbol)
 	var priceStr *string = this.NumberToString(price)
-	var integerPart *string = SafeStringPtr(GetValue(Split(priceStr, "."), 0))
-	var significantDigits any = mathMax(5, GetLength(integerPart))
+	var priceStrParts []string = strings.Split(*priceStr, ".")
+	var integerPart string = priceStrParts[0]
+	var significantDigits any = math.Max(5, float64(len(integerPart)))
 	var result string = this.DecimalToPrecision(price, ROUND, significantDigits, SIGNIFICANT_DIGITS, this.PaddingMode)
-	var maxDecimals int = func() int {
-		if market["spot"] == true {
-			return 8
-		}
-		return 6
-	}()
-	var subtractedValue int64 = Subtract(maxDecimals, this.PrecisionFromString(this.SafeString(market["precision"], "amount"))).(int64)
-	return SafeStringPtr(this.DecimalToPrecision(result, ROUND, subtractedValue, DECIMAL_PLACES, this.PaddingMode))
+	var maxDecimals int = 6
+	if *this.SafeBool(market, "spot", false) {
+		maxDecimals = 8
+	}
+	var subtractedValue int64 = int64(maxDecimals) - int64(this.PrecisionFromString(this.SafeString(market["precision"], "amount")))
+	retStrVal := this.DecimalToPrecision(result, ROUND, subtractedValue, DECIMAL_PLACES, this.PaddingMode)
+	return &retStrVal
 }
-func (this *Hyperliquid) HashMessage(message any) any {
-	return Add("0x", this.Hash(message, keccak, "hex"))
+func (this *Hyperliquid) HashMessage(message any) string {
+	return "0x" + this.HashString(message, keccak, "hex")
 }
-func (this *Hyperliquid) SignHash(hash any, privateKey any) map[string]any {
-	var signature map[string]any = Ecdsa(Slice(hash, int64(-64), nil), Slice(privateKey, int64(-64), nil), secp256k1, nil)
+func (this *Hyperliquid) SignHash(hash string, privateKey string) map[string]any {
+	var signature map[string]any = Ecdsa(hash[max(len(hash)-64, 0):], privateKey[max(len(privateKey)-64, 0):], secp256k1, nil)
 	return map[string]any{
-		"r": Add("0x", signature["r"]),
-		"s": Add("0x", signature["s"]),
+		"r": "0x" + *this.SafeString(signature, "r", ""),
+		"s": "0x" + *this.SafeString(signature, "s", ""),
 		"v": this.Sum(27, signature["v"]),
 	}
 }
-func (this *Hyperliquid) SignMessage(message any, privateKey any) any {
-	return this.SignHash(this.HashMessage(message), Slice(privateKey, int64(-64), nil))
+func (this *Hyperliquid) SignMessage(message any, privateKey string) map[string]any {
+	return this.SignHash(this.HashMessage(message), privateKey[max(len(privateKey)-64, 0):])
 }
-func (this *Hyperliquid) ConstructPhantomAgent(hash any, optionalArgs ...any) any {
-	var isTestnet bool = GetArgBool(optionalArgs, 0, true)
-	_ = isTestnet
-	var source string = func() string {
-		if isTestnet == true {
-			return "b"
-		}
-		return "a"
-	}()
+func (this *Hyperliquid) ConstructPhantomAgent(hash any, isTestnet bool) map[string]any {
+	var source string
+	if isTestnet {
+		source = "b"
+	} else {
+		source = "a"
+	}
 	return map[string]any{
 		"source":       source,
 		"connectionId": hash,
 	}
 }
-func (this *Hyperliquid) ActionHash(action any, vaultAddress any, nonce any, optionalArgs ...any) any {
+func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string, nonce any, optionalArgs ...any) []byte {
 	expiresAfter := GetArg(optionalArgs, 0, nil)
 	_ = expiresAfter
-	var dataBinary any = this.Packb(action)
+	var dataBinary []uint8 = this.Packb(action)
 	var dataHex string = this.BinaryToBase16(dataBinary)
-	var data any = dataHex
-	data = Add(data, "00000"+this.IntToBase16(nonce))
-	if IsEqual(vaultAddress, nil) {
-		data = Add(data, "00")
+	var data string = dataHex + "00000" + this.IntToBase16(nonce)
+	if vaultAddress == nil {
+		data += "00"
 	} else {
-		data = Add(data, "01")
-		data = Add(data, vaultAddress)
+		data += "01"
+		data += *vaultAddress
 	}
 	if expiresAfter != nil {
-		data = Add(data, "00")
-		data = Add(data, "00000"+this.IntToBase16(expiresAfter))
+		data += "0000000" + this.IntToBase16(expiresAfter)
 	}
-	return this.Hash(this.Base16ToBinary(data), keccak, "binary")
+	return this.HashBinary(this.Base16ToBinary(data), keccak)
 }
-func (this *Hyperliquid) SignL1Action(action any, nonce any, optionalArgs ...any) any {
-	vaultAdress := GetArg(optionalArgs, 0, nil)
+func (this *Hyperliquid) SignL1Action(action map[string]any, nonce any, optionalArgs ...any) map[string]any {
+	var vaultAdress *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = vaultAdress
 	var expiresAfter *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
 	_ = expiresAfter
-	var hash any = this.ActionHash(action, vaultAdress, nonce, expiresAfter)
+	var hash []byte = this.ActionHash(action, vaultAdress, nonce, expiresAfter)
 	var isTestnet *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var phantomAgent any = this.ConstructPhantomAgent(hash, isTestnet)
+	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, *isTestnet)
 	// const data: Dict = {
 	//     'domain': {
 	//         'chainId': 1337,
@@ -2079,11 +2315,11 @@ func (this *Hyperliquid) SignL1Action(action any, nonce any, optionalArgs ...any
 			"type": "bytes32",
 		}},
 	}
-	var msg any = this.EthEncodeStructuredData(domain, messageTypes, phantomAgent)
-	var signature any = this.SignMessage(msg, this.PrivateKey)
+	var msg []uint8 = this.EthEncodeStructuredData(domain, messageTypes, phantomAgent)
+	var signature map[string]any = this.SignMessage(msg, this.PrivateKey)
 	return signature
 }
-func (this *Hyperliquid) SignUserSignedAction(messageTypes any, message any) any {
+func (this *Hyperliquid) SignUserSignedAction(messageTypes map[string]any, message any) map[string]any {
 	var zeroAddress *string = this.SafeString(this.Options, "zeroAddress")
 	var chainId int = 421614 // check this out
 	var domain map[string]any = map[string]any{
@@ -2092,11 +2328,11 @@ func (this *Hyperliquid) SignUserSignedAction(messageTypes any, message any) any
 		"verifyingContract": zeroAddress,
 		"version":           "1",
 	}
-	var msg any = this.EthEncodeStructuredData(domain, messageTypes, message)
-	var signature any = this.SignMessage(msg, this.PrivateKey)
+	var msg []uint8 = this.EthEncodeStructuredData(domain, messageTypes, message)
+	var signature map[string]any = this.SignMessage(msg, this.PrivateKey)
 	return signature
 }
-func (this *Hyperliquid) BuildUsdSendSig(message any) any {
+func (this *Hyperliquid) BuildUsdSendSig(message any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:UsdSend": []any{map[string]any{
 			"name": "hyperliquidChain",
@@ -2114,7 +2350,7 @@ func (this *Hyperliquid) BuildUsdSendSig(message any) any {
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) BuildUsdClassSendSig(message any) any {
+func (this *Hyperliquid) BuildUsdClassSendSig(message map[string]any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:UsdClassTransfer": []any{map[string]any{
 			"name": "hyperliquidChain",
@@ -2132,7 +2368,37 @@ func (this *Hyperliquid) BuildUsdClassSendSig(message any) any {
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) BuildWithdrawSig(message any) any {
+func (this *Hyperliquid) BuildSendAssetSig(message map[string]any) map[string]any {
+	var messageTypes map[string]any = map[string]any{
+		"HyperliquidTransaction:SendAsset": []any{map[string]any{
+			"name": "hyperliquidChain",
+			"type": "string",
+		}, map[string]any{
+			"name": "destination",
+			"type": "string",
+		}, map[string]any{
+			"name": "sourceDex",
+			"type": "string",
+		}, map[string]any{
+			"name": "destinationDex",
+			"type": "string",
+		}, map[string]any{
+			"name": "token",
+			"type": "string",
+		}, map[string]any{
+			"name": "amount",
+			"type": "string",
+		}, map[string]any{
+			"name": "fromSubAccount",
+			"type": "string",
+		}, map[string]any{
+			"name": "nonce",
+			"type": "uint64",
+		}},
+	}
+	return this.SignUserSignedAction(messageTypes, message)
+}
+func (this *Hyperliquid) BuildWithdrawSig(message map[string]any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:Withdraw": []any{map[string]any{
 			"name": "hyperliquidChain",
@@ -2150,7 +2416,7 @@ func (this *Hyperliquid) BuildWithdrawSig(message any) any {
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) BuildUserDexAbstractionSig(message any) any {
+func (this *Hyperliquid) BuildUserDexAbstractionSig(message map[string]any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:UserDexAbstraction": []any{map[string]any{
 			"name": "hyperliquidChain",
@@ -2168,7 +2434,7 @@ func (this *Hyperliquid) BuildUserDexAbstractionSig(message any) any {
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) BuildUserAbstractionSig(message any) any {
+func (this *Hyperliquid) BuildUserAbstractionSig(message map[string]any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:UserSetAbstraction": []any{map[string]any{
 			"name": "hyperliquidChain",
@@ -2186,7 +2452,7 @@ func (this *Hyperliquid) BuildUserAbstractionSig(message any) any {
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) BuildApproveBuilderFeeSig(message any) any {
+func (this *Hyperliquid) BuildApproveBuilderFeeSig(message map[string]any) map[string]any {
 	var messageTypes map[string]any = map[string]any{
 		"HyperliquidTransaction:ApproveBuilderFee": []any{map[string]any{
 			"name": "hyperliquidChain",
@@ -2204,34 +2470,31 @@ func (this *Hyperliquid) BuildApproveBuilderFeeSig(message any) any {
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) SetRefAsync() <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.setRefBody(ch)
+func (this *Hyperliquid) SetRefAsync(alreadySet bool) <-chan AsyncResult[bool] {
+	ch := make(chan AsyncResult[bool], 1)
+	go this.setRefBody(ch, alreadySet)
 	return ch
 }
-func (this *Hyperliquid) setRefBody(ch chan AsyncResult[any]) any {
+func (this *Hyperliquid) setRefBody(ch chan AsyncResult[bool], alreadySet bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	chSent := false
-	_ = chSent
-	if *this.SafeBool(this.Options, "refSet", false) {
+	if alreadySet {
 
-		ch <- AsyncResult[any]{Value: true}
+		ch <- AsyncResult[bool]{Value: true}
 		return nil
 	}
-	this.Options.Store("refSet", true)
 	var action map[string]any = map[string]any{
 		"type": "setReferrer",
 		"code": this.SafeString(this.Options, "ref", "CCXT1"),
 	}
-	var nonce any = this.IncrementingNonce()
-	var signature any = this.SignL1Action(action, nonce)
+	var nonce int64 = this.IncrementingNonce()
+	var signature map[string]any = this.SignL1Action(action, nonce)
 	var request map[string]any = map[string]any{
 		"action":    action,
 		"nonce":     nonce,
 		"signature": signature,
 	}
-	var response any = nil
+	var success bool = false
 
 	{
 		func(this *Hyperliquid) (ret_ any) {
@@ -2242,7 +2505,7 @@ func (this *Hyperliquid) setRefBody(ch chan AsyncResult[any]) any {
 					}
 					ret_ = func(this *Hyperliquid) any {
 						// catch block:
-						response = nil // ignore this
+						success = false // ignore this
 						return nil
 					}(this)
 				}
@@ -2253,44 +2516,36 @@ func (this *Hyperliquid) setRefBody(ch chan AsyncResult[any]) any {
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			response = r.Raw
-
-			ch <- AsyncResult[any]{Value: response}
-			chSent = true
+			success = true
 			return nil
-
 		}(this)
-		if chSent {
-			return nil
-		}
 
 	}
 
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[bool]{Value: success}
 	return nil
 }
-func (this *Hyperliquid) ApproveBuilderFeeAsync(builder any, maxFeeRate any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) ApproveBuilderFeeAsync(builder string, maxFeeRate string) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.approveBuilderFeeBody(ch, builder, maxFeeRate)
 	return ch
 }
-func (this *Hyperliquid) approveBuilderFeeBody(ch chan AsyncResult[any], builder any, maxFeeRate any) any {
+func (this *Hyperliquid) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], builder string, maxFeeRate string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var payload map[string]any = map[string]any{
-		"hyperliquidChain": func() string {
-			if isSandboxMode != nil && *isSandboxMode == true {
-				return "Testnet"
-			}
-			return "Mainnet"
-		}(),
-		"maxFeeRate": maxFeeRate,
-		"builder":    builder,
-		"nonce":      nonce,
+	var ternaryStr200032 string = "Mainnet"
+	if isSandboxMode != nil && *isSandboxMode {
+		ternaryStr200032 = "Testnet"
 	}
-	var sig any = this.BuildApproveBuilderFeeSig(payload)
+	var payload map[string]any = map[string]any{
+		"hyperliquidChain": ternaryStr200032,
+		"maxFeeRate":       maxFeeRate,
+		"builder":          builder,
+		"nonce":            nonce,
+	}
+	var sig map[string]any = this.BuildApproveBuilderFeeSig(payload)
 	var action map[string]any = map[string]any{
 		"hyperliquidChain": payload["hyperliquidChain"],
 		"signatureChainId": "0x66eee",
@@ -2318,15 +2573,15 @@ func (this *Hyperliquid) approveBuilderFeeBody(ch chan AsyncResult[any], builder
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- AsyncResult[any]{Value: r.Raw}
+	ch <- AsyncResult[map[string]any]{Value: r.Value}
 	return nil
 }
-func (this *Hyperliquid) InitializeClientAsync() <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) InitializeClientAsync() <-chan AsyncResult[bool] {
+	ch := make(chan AsyncResult[bool], 1)
 	go this.initializeClientBody(ch)
 	return ch
 }
-func (this *Hyperliquid) initializeClientBody(ch chan AsyncResult[any]) any {
+func (this *Hyperliquid) initializeClientBody(ch chan AsyncResult[bool]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	chSent := false
@@ -2342,7 +2597,7 @@ func (this *Hyperliquid) initializeClientBody(ch chan AsyncResult[any]) any {
 					ret_ = func(this *Hyperliquid) any {
 						// catch block:
 
-						ch <- AsyncResult[any]{Value: false}
+						ch <- AsyncResult[bool]{Value: false}
 						chSent = true
 						return nil
 
@@ -2350,10 +2605,29 @@ func (this *Hyperliquid) initializeClientBody(ch chan AsyncResult[any]) any {
 				}
 			}()
 			// try block:
+			// each call settles before the next: they write this.options, which a parallel Promise.all would race on in Go
+			var refSet *bool = this.SafeBool(this.Options, "refSet", false)
+			this.Options.Store("refSet", true)
 
-			r := <-promiseAll([]any{this.HandleBuilderFeeApprovalAsync(), this.SetRefAsync(), this.IsUnifiedEnabledAsync("fetchBalance", nil, false, map[string]any{})}) // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
+			r := <-this.HandleBuilderFeeApprovalAsync()
 			if r.Err != nil {
 				panic(r.Err)
+			}
+			var feeApproved bool = r.Value
+			if feeApproved == true {
+				this.Options.Store("approvedBuilderFee", true)
+			} else {
+				this.Options.Store("builderFee", false) // disable builder fee if an error occurs
+			}
+
+			r1 := <-this.SetRefAsync(*refSet)
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+
+			r2 := <-this.IsUnifiedEnabledAsync("fetchBalance", nil, false, map[string]any{}) // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
+			if r2.Err != nil {
+				panic(r2.Err)
 			}
 			return nil
 		}(this)
@@ -2363,22 +2637,24 @@ func (this *Hyperliquid) initializeClientBody(ch chan AsyncResult[any]) any {
 
 	}
 
-	ch <- AsyncResult[any]{Value: true}
+	ch <- AsyncResult[bool]{Value: true}
 	return nil
 }
-func (this *Hyperliquid) HandleBuilderFeeApprovalAsync() <-chan EndpointResult[bool] {
-	ch := make(chan EndpointResult[bool], 1)
+func (this *Hyperliquid) HandleBuilderFeeApprovalAsync() <-chan AsyncResult[bool] {
+	ch := make(chan AsyncResult[bool], 1)
 	go this.handleBuilderFeeApprovalBody(ch)
 	return ch
 }
-func (this *Hyperliquid) handleBuilderFeeApprovalBody(ch chan EndpointResult[bool]) any {
+func (this *Hyperliquid) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool]) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
+	chSent := false
+	_ = chSent
 	var buildFee *bool = this.SafeBool(this.Options, "builderFee", true)
 	var approvedBuilderFee *bool = this.SafeBool(this.Options, "approvedBuilderFee", false)
-	if approvedBuilderFee != nil && *approvedBuilderFee == true {
+	if approvedBuilderFee != nil && *approvedBuilderFee {
 
-		ch <- EndpointResult[bool]{Value: true, Raw: true} // skip if builder fee is already approved
+		ch <- AsyncResult[bool]{Value: true} // skip if builder fee is already approved
 		return nil
 	}
 
@@ -2391,31 +2667,36 @@ func (this *Hyperliquid) handleBuilderFeeApprovalBody(ch chan EndpointResult[boo
 					}
 					ret_ = func(this *Hyperliquid) any {
 						// catch block:
-						this.Options.Store("builderFee", false) // disable builder fee if an error occurs
+
+						ch <- AsyncResult[bool]{Value: false}
+						chSent = true
 						return nil
+
 					}(this)
 				}
 			}()
 			// try block:
-			var builder *string = this.SafeString(this.Options, "builder", "0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6")
+			var builder string = *this.SafeString(this.Options, "builder", "0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6")
 			// when the user disables the builder fee (builderFee = false) we still approve and attach the builder,
 			// but with a 0% fee rate, so orders remain attributed to the builder for statistics purposes only and the user is not charged
-			var maxFeeRate *string = this.SafeString(this.Options, "feeRate", "0.01%")
-			if buildFee == nil || *buildFee != true {
-				maxFeeRate = SafeStringPtr("0%")
+			var maxFeeRate string = *this.SafeString(this.Options, "feeRate", "0.01%")
+			if !(buildFee != nil && *buildFee) {
+				maxFeeRate = "0%"
 			}
 
 			r := <-this.ApproveBuilderFeeAsync(builder, maxFeeRate)
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			this.Options.Store("approvedBuilderFee", true)
 			return nil
 		}(this)
+		if chSent {
+			return nil
+		}
 
 	}
 
-	ch <- EndpointResult[bool]{Value: true, Raw: true}
+	ch <- AsyncResult[bool]{Value: true}
 	return nil
 }
 
@@ -2430,49 +2711,46 @@ func (this *Hyperliquid) handleBuilderFeeApprovalBody(ch chan EndpointResult[boo
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {bool} enableUnifiedMargin
  */
-func (this *Hyperliquid) IsUnifiedEnabledAsync(method string, optionalArgs ...any) <-chan EndpointResult[[]any] {
-	ch := make(chan EndpointResult[[]any], 1)
-	go this.isUnifiedEnabledBody(ch, method, optionalArgs...)
+func (this *Hyperliquid) IsUnifiedEnabledAsync(method string, address *string, shouldRefresh bool, params map[string]any) <-chan AsyncResult[MapPair[any]] {
+	ch := make(chan AsyncResult[MapPair[any]], 1)
+	go this.isUnifiedEnabledBody(ch, method, address, shouldRefresh, params)
 	return ch
 }
-func (this *Hyperliquid) isUnifiedEnabledBody(ch chan EndpointResult[[]any], method string, optionalArgs ...any) any {
+func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]], method string, address *string, shouldRefresh bool, params map[string]any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
-	var address *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = address
-	var shouldRefresh bool = GetArgBool(optionalArgs, 1, false)
-	_ = shouldRefresh
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	defer ReturnPanicError(ch)
 	var publicAddress any = nil
-	var paramsPublicAddress any = map[string]any{}
+	var paramsPublicAddress map[string]any = map[string]any{}
 	if address == nil {
-		publicAddressparamsPublicAddressVariable := this.HandlePublicAddress("isUnifiedEnabled", params)
-		publicAddress = GetValue(publicAddressparamsPublicAddressVariable, 0)
-		paramsPublicAddress = GetValue(publicAddressparamsPublicAddressVariable, 1)
+		var publicAddressPtr *string = nil
+		publicAddressPtr, paramsPublicAddress = this.HandlePublicAddress("isUnifiedEnabled", params)
+		if publicAddressPtr != nil {
+			publicAddress = *publicAddressPtr
+		}
 	}
-	var userAddress any = func() any {
-		if address != nil {
-			return address
-		}
-		return publicAddress
-	}()
-	var paramsAddress any = func() any {
-		if address != nil {
-			return params
-		}
-		return paramsPublicAddress
-	}()
-	var enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable []any = this.HandleOptionBoolAndParamsNullable(paramsAddress, method, "enableUnifiedMargin")
-	enableUnifiedMarginOption := GetValue(enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable, 0)
-	var paramsEnableUnifiedMargin map[string]any = MapTyped(enableUnifiedMarginOptionparamsEnableUnifiedMarginVariable[1])
-	var enableUnifiedMargin any = enableUnifiedMarginOption
-	if IsEqual(enableUnifiedMargin, nil) || (shouldRefresh == true) {
+	var userAddress any
+	if address != nil {
+		userAddress = address
+	} else {
+		userAddress = publicAddress
+	}
+	var paramsAddress map[string]any
+	if address != nil {
+		paramsAddress = params
+	} else {
+		paramsAddress = paramsPublicAddress
+	}
+	enableUnifiedMarginOptionPtr, paramsEnableUnifiedMargin := this.HandleOptionBoolAndParamsNullable(paramsAddress, method, "enableUnifiedMargin", nil)
+	var enableUnifiedMargin any = nil
+	if enableUnifiedMarginOptionPtr != nil {
+		enableUnifiedMargin = *enableUnifiedMarginOptionPtr
+	}
+	if (enableUnifiedMargin == nil) || shouldRefresh {
 		var request map[string]any = map[string]any{
 			"type": "userAbstraction",
 			"user": userAddress,
 		}
-		var response any = nil
+		var response *string = nil
 
 		{
 			func(this *Hyperliquid) (ret_ any) {
@@ -2483,7 +2761,8 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan EndpointResult[[]any], met
 						}
 						ret_ = func(this *Hyperliquid) any {
 							// catch block:
-							if IsInstance(e, InvalidProxySettings) {
+							eErr, _ := e.(*Error)
+							if eErr != nil && InvalidProxySettingsFamily[eErr.Type] {
 								panic(e)
 							}
 							response = nil // ignore this error and assume unified margin is not enabled
@@ -2492,14 +2771,16 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan EndpointResult[[]any], met
 					}
 				}()
 				// try block:
+				// the request keys win: a caller's own 'type' or 'user' params (e.g. transfer's
+				// type 'swap') must not overwrite the info query, which would silently fail here
 
-				r := <-this.PublicPostInfo(this.Extend(request, paramsEnableUnifiedMargin))
+				r := <-this.PublicPostInfo(this.Extend(paramsEnableUnifiedMargin, request))
 				if r.Err != nil {
 					panic(r.Err)
 				}
 				rawResponse := r.Value
-				if IsString(rawResponse) {
-					response = rawResponse
+				if rawResponseStr, ok := rawResponse.(string); ok {
+					response = &rawResponseStr
 				}
 				return nil
 			}(this)
@@ -2509,16 +2790,13 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan EndpointResult[[]any], met
 		// "unifiedAccount" | "portfolioMargin" | "disabled" | "default" | "dexAbstraction"
 		//
 		if response != nil {
-			response = Replace(response, "\"", "")
-			response = Replace(response, "\"", "")
-			enableUnifiedMargin = (IsEqual(response, "unifiedAccount"))
+			enableUnifiedMargin = (strings.ReplaceAll(*response, "\"", "") == "unifiedAccount")
 		}
 		// don't cache this result if this is a different addresss
 		this.Options.Store("enableUnifiedMargin", enableUnifiedMargin) // cache this for future calls
 	}
 
-	chValue := []any{enableUnifiedMargin, paramsEnableUnifiedMargin}
-	ch <- EndpointResult[[]any]{Value: chValue, Raw: chValue}
+	ch <- AsyncResult[MapPair[any]]{Value: MapPair[any]{V: enableUnifiedMargin, P: paramsEnableUnifiedMargin}}
 	return nil
 }
 
@@ -2532,34 +2810,31 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan EndpointResult[[]any], met
  * @param {string} [params.type] 'userSetAbstraction' or 'agentSetAbstraction' default is 'userSetAbstraction'
  * @returns dictionary response from the exchange
  */
-func (this *Hyperliquid) SetUserAbstractionAsync(abstraction any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) SetUserAbstractionAsync(abstraction any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.setUserAbstractionBody(ch, abstraction, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) setUserAbstractionBody(ch chan AsyncResult[any], abstraction any, optionalArgs ...any) any {
+func (this *Hyperliquid) setUserAbstractionBody(ch chan AsyncResult[map[string]any], abstraction any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("setUserAbstraction", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	var nonce any = this.IncrementingNonce()
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("setUserAbstraction", params)
+	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var typeVar *string = this.SafeString(paramsPublicAddress, "type", "userSetAbstraction")
-	var payload map[string]any = map[string]any{
-		"hyperliquidChain": func() string {
-			if isSandboxMode != nil && *isSandboxMode == true {
-				return "Testnet"
-			}
-			return "Mainnet"
-		}(),
-		"user":        userAddress,
-		"abstraction": abstraction,
-		"nonce":       nonce,
+	var ternaryStr213932 string = "Mainnet"
+	if isSandboxMode != nil && *isSandboxMode {
+		ternaryStr213932 = "Testnet"
 	}
-	var sig any = this.BuildUserAbstractionSig(payload)
+	var payload map[string]any = map[string]any{
+		"hyperliquidChain": ternaryStr213932,
+		"user":             userAddress,
+		"abstraction":      abstraction,
+		"nonce":            nonce,
+	}
+	var sig map[string]any = this.BuildUserAbstractionSig(payload)
 	var action map[string]any = map[string]any{
 		"hyperliquidChain": payload["hyperliquidChain"],
 		"signatureChainId": "0x66eee",
@@ -2587,7 +2862,7 @@ func (this *Hyperliquid) setUserAbstractionBody(ch chan AsyncResult[any], abstra
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- AsyncResult[any]{Value: r.Raw}
+	ch <- AsyncResult[map[string]any]{Value: r.Value}
 	return nil
 }
 
@@ -2600,34 +2875,31 @@ func (this *Hyperliquid) setUserAbstractionBody(ch chan AsyncResult[any], abstra
  * @param {string} [params.type] 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction'
  * @returns dictionary response from the exchange
  */
-func (this *Hyperliquid) EnableUserDexAbstractionAsync(enabled any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) EnableUserDexAbstractionAsync(enabled any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.enableUserDexAbstractionBody(ch, enabled, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) enableUserDexAbstractionBody(ch chan AsyncResult[any], enabled any, optionalArgs ...any) any {
+func (this *Hyperliquid) enableUserDexAbstractionBody(ch chan AsyncResult[map[string]any], enabled any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("enableUserDexAbstraction", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	var nonce any = this.IncrementingNonce()
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("enableUserDexAbstraction", params)
+	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
 	var typeVar *string = this.SafeString(paramsPublicAddress, "type", "userDexAbstraction")
-	var payload map[string]any = map[string]any{
-		"hyperliquidChain": func() string {
-			if isSandboxMode != nil && *isSandboxMode == true {
-				return "Testnet"
-			}
-			return "Mainnet"
-		}(),
-		"user":    userAddress,
-		"enabled": enabled,
-		"nonce":   nonce,
+	var ternaryStr218532 string = "Mainnet"
+	if isSandboxMode != nil && *isSandboxMode {
+		ternaryStr218532 = "Testnet"
 	}
-	var sig any = this.BuildUserDexAbstractionSig(payload)
+	var payload map[string]any = map[string]any{
+		"hyperliquidChain": ternaryStr218532,
+		"user":             userAddress,
+		"enabled":          enabled,
+		"nonce":            nonce,
+	}
+	var sig map[string]any = this.BuildUserDexAbstractionSig(payload)
 	var action map[string]any = map[string]any{
 		"hyperliquidChain": payload["hyperliquidChain"],
 		"signatureChainId": "0x66eee",
@@ -2655,7 +2927,7 @@ func (this *Hyperliquid) enableUserDexAbstractionBody(ch chan AsyncResult[any], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	ch <- AsyncResult[any]{Value: r.Raw}
+	ch <- AsyncResult[map[string]any]{Value: r.Value}
 	return nil
 }
 
@@ -2667,17 +2939,17 @@ func (this *Hyperliquid) enableUserDexAbstractionBody(ch chan AsyncResult[any], 
  * @param {object} [params]
  * @returns dictionary response from the exchange
  */
-func (this *Hyperliquid) SetAgentAbstractionAsync(abstraction any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) SetAgentAbstractionAsync(abstraction any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.setAgentAbstractionBody(ch, abstraction, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[any], abstraction any, optionalArgs ...any) any {
+func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[map[string]any], abstraction any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
@@ -2685,7 +2957,7 @@ func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[any], abstr
 		"type":        "agentSetAbstraction",
 		"abstraction": abstraction,
 	}
-	var signature any = this.SignL1Action(action, nonce)
+	var signature map[string]any = this.SignL1Action(action, nonce)
 	request["action"] = action
 	request["signature"] = signature
 
@@ -2693,9 +2965,9 @@ func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[any], abstr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	response := r.Raw
+	var response map[string]any = r.Value
 
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
 }
 
@@ -2704,6 +2976,7 @@ func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[any], abstr
  * @name hyperliquid#createOrder
  * @description create a trade order
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
@@ -2718,40 +2991,149 @@ func (this *Hyperliquid) setAgentAbstractionBody(ch chan AsyncResult[any], abstr
  * @param {string} [params.slippage] the slippage for market order
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp), only for IOC orders (market orders included) or post-only orders that are not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+ * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+ * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) createOrderBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Hyperliquid) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	orderglobalParamsVariable := this.ParseCreateEditOrderArgs(nil, symbol, typeVar, side, amount, price, params)
-	var order map[string]any = MapTyped(GetValue(orderglobalParamsVariable, 0))
-	var globalParams map[string]any = MapTyped(GetValue(orderglobalParamsVariable, 1))
+	var isTrailing bool = (this.SafeString2(params, "trailingPercent", "trailingAmount") != nil)
+	if isTrailing {
 
-	r1 := <-this.CreateOrdersAsync([]any{order}, globalParams)
-	if r1.Err != nil {
-		panic(r1.Err)
+		r1 := <-this.InitializeClientAsync()
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var trailingMarket map[string]any = this.Market(&symbol)
+		var trailingRequest map[string]any = this.CreateTrailingStopRequest(symbol, side, amount, params)
+
+		r2 := <-this.PrivatePostExchange(trailingRequest)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var trailingResponse map[string]any = r2.Value
+		//
+		//     {
+		//         "status": "ok",
+		//         "response": {
+		//             "type": "trailingStop",
+		//             "data": {
+		//                 "oid": 77738308
+		//             }
+		//         }
+		//     }
+		//
+		var trailingResponseObj, _ = trailingResponse["response"].(map[string]any)
+		var trailingData map[string]any
+		trailingData, _ = trailingResponseObj["data"].(map[string]any)
+		if trailingData == nil {
+			trailingData = map[string]any{}
+		}
+
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(trailingData, map[string]any{
+			"status": "open",
+		}), trailingMarket)}
+		return nil
 	}
-	var orders []any = ListTyped(r1.Value)
-	var created map[string]any = SafeMapTyped(orders, 0)
+	order, globalParams := this.ParseCreateEditOrderArgs(nil, &symbol, &typeVar, &side, amount, price, params)
 
-	ch <- AsyncResult[map[string]any]{Value: created}
+	r3 := <-this.CreateOrdersAsync([]map[string]any{order}, globalParams)
+	if r3.Err != nil {
+		panic(r3.Err)
+	}
+	var orders []any = OrdersToList(r3.Value)
+	var created map[string]any
+	if 0 < len(orders) {
+		created, _ = orders[0].(map[string]any)
+	}
+
+	ch <- AsyncResult[Order]{Value: OrderFromMap(created)}
 	return nil
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#createTrailingStopRequest
+ * @description builds the signed request of a native trailing stop order, which executes as a market order once the mark price retraces from its best level, used by createOrder when trailingPercent or trailingAmount is set
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order
+ * @param {string} symbol unified symbol of the swap market to create an order in
+ * @param {string} side 'buy' or 'sell'
+ * @param {float} amount how much of currency you want to trade in units of base currency
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.trailingPercent] the percent to trail away from the best mark price
+ * @param {float} [params.trailingAmount] the quote amount to trail away from the best mark price
+ * @param {float} [params.trailingTriggerPrice] the mark price at which the order starts tracking, tracking starts immediately if omitted
+ * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
+ * @param {string} [params.vaultAddress] the vault address for order
+ * @returns {object} the request to be sent to the exchange endpoint
+ */
+func (this *Hyperliquid) CreateTrailingStopRequest(symbol string, side string, amount float64, optionalArgs ...any) map[string]any {
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var market map[string]any = this.Market(&symbol)
+	if !(market["swap"] == true) {
+		panic(NotSupported(this.Id + " createOrder() supports trailing orders for swap markets only"))
+	}
+	var trailingPercent *string = this.SafeString(params, "trailingPercent")
+	var trailingAmount *string = this.SafeString(params, "trailingAmount")
+	var trailingTriggerPrice *string = this.SafeString(params, "trailingTriggerPrice")
+	var retracement map[string]any = map[string]any{}
+	if trailingPercent != nil {
+		retracement["pct"] = *trailingPercent + "%"
+	} else {
+		retracement["px"] = this.PriceToPrecision(&symbol, trailingAmount)
+	}
+	vaultAddressOption, paramsVault := this.HandleOptionStringAndParams(params, "createOrder", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var nonce int64 = this.IncrementingNonce()
+	// the action is hashed and signed, so the order of the keys must match the exchange's
+	var action map[string]any = map[string]any{
+		"type":         "trailingStop",
+		"asset":        this.ParseToInt(market["baseId"]),
+		"isBuy":        (strings.ToUpper(side) == "BUY"),
+		"sz":           this.AmountToPrecision(&symbol, amount),
+		"reduceOnly":   this.SafeBool(paramsVault, "reduceOnly", false),
+		"retracement":  retracement,
+		"activationPx": nil,
+	}
+	if trailingTriggerPrice != nil {
+		action["activationPx"] = this.PriceToPrecision(&symbol, trailingTriggerPrice)
+	}
+	var expiresAfter *int64 = this.SafeInteger(paramsVault, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(action, nonce, vaultAddress, expiresAfter)
+	var request map[string]any = map[string]any{
+		"action":    action,
+		"nonce":     nonce,
+		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
+	if vaultAddress != nil {
+		request["vaultAddress"] = vaultAddress
+	}
+	return request
 }
 
 /**
@@ -2765,23 +3147,23 @@ func (this *Hyperliquid) createOrderBody(ch chan AsyncResult[map[string]any], sy
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
  * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CreateTwapOrderAsync(symbol string, side string, amount any, duration any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Hyperliquid) CreateTwapOrderAsync(symbol string, side string, amount float64, duration float64, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.createTwapOrderBody(ch, symbol, side, amount, duration, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) createTwapOrderBody(ch chan EndpointResult[map[string]any], symbol string, side string, amount any, duration any, optionalArgs ...any) any {
+func (this *Hyperliquid) createTwapOrderBody(ch chan AsyncResult[Order], symbol string, side string, amount float64, duration float64, optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2791,18 +3173,18 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan EndpointResult[map[string]a
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var market map[string]any = this.Market(symbol)
-	var nonce any = this.IncrementingNonce()
+	var market map[string]any = this.Market(&symbol)
+	var nonce int64 = this.IncrementingNonce()
 	var isBuy bool = (strings.ToUpper(side) == "BUY")
 	var randomize *bool = this.SafeBool(params, "randomize", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, "randomize")
 	vaultAddressOption, paramsVault := this.HandleOptionStringAndParams(paramsOmitted, "createOrder", "vaultAddress")
-	var vaultAddress any = this.FormatVaultAddress(vaultAddressOption)
-	var durationMins float64 = MathFloor(Divide(Divide(duration, 1000), 60)) // convert from ms to minutes
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var durationMins float64 = math.Floor((float64(this.ParseToInt(duration)) / 1000) / 60) // convert from ms to minutes
 	var orderObj map[string]any = map[string]any{
 		"a": this.ParseToInt(market["baseId"]),
 		"b": isBuy,
-		"s": this.AmountToPrecision(symbol, amount),
+		"s": this.AmountToPrecision(&symbol, amount),
 		"r": this.SafeBool(paramsVault, "reduceOnly", false),
 		"m": durationMins,
 		"t": randomize,
@@ -2811,18 +3193,18 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan EndpointResult[map[string]a
 		"type": "twapOrder",
 		"twap": orderObj,
 	}
-	var signature any = this.SignL1Action(orderAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(paramsVault, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(orderAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    orderAction,
 		"nonce":     nonce,
 		"signature": signature,
 	}
-	if vaultAddress != nil {
-		request["vaultAddress"] = vaultAddress
-	}
-	var expiresAfter *int64 = this.SafeInteger(paramsVault, "expiresAfter")
 	if expiresAfter != nil {
 		request["expiresAfter"] = expiresAfter
+	}
+	if vaultAddress != nil {
+		request["vaultAddress"] = vaultAddress
 	}
 
 	r3 := <-this.PrivatePostExchange(request)
@@ -2843,17 +3225,16 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan EndpointResult[map[string]a
 	//         }
 	//     }
 	// }
-	var responseObj map[string]any = SafeMapTyped(response, "response")
-	var data map[string]any = SafeMapTyped(responseObj, "data")
-	var status map[string]any = SafeMapTyped(data, "status")
-	var running map[string]any = SafeMapTyped(status, "running")
+	var responseObj, _ = response["response"].(map[string]any)
+	var data, _ = responseObj["data"].(map[string]any)
+	var status, _ = data["status"].(map[string]any)
+	var running, _ = status["running"].(map[string]any)
 	var orderId *string = this.SafeString(running, "twapId")
 
-	chValue := OrderToMap(this.ParseOrder(map[string]any{
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(map[string]any{
 		"status": "running",
 		"oid":    orderId,
-	}, market))
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	}, market)}
 	return nil
 }
 
@@ -2862,23 +3243,26 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan EndpointResult[map[string]a
  * @name hyperliquid#createOrders
  * @description create a list of trade orders
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CreateOrdersAsync(orders any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.createOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) createOrdersBody(ch chan AsyncResult[any], orders any, optionalArgs ...any) any {
+func (this *Hyperliquid) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2888,7 +3272,7 @@ func (this *Hyperliquid) createOrdersBody(ch chan AsyncResult[any], orders any, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var request any = this.CreateOrdersRequest(orders, params)
+	var request map[string]any = this.CreateOrdersRequest(orders, params)
 
 	r2 := <-this.PrivatePostExchange(request)
 	if r2.Err != nil {
@@ -2912,18 +3296,14 @@ func (this *Hyperliquid) createOrdersBody(ch chan AsyncResult[any], orders any, 
 	//         }
 	//     }
 	//
-	var responseObj map[string]any = SafeMapTyped(response, "response")
-	var data map[string]any = SafeMapTyped(responseObj, "data")
-	var statuses []any = SafeListTyped(data, "statuses")
+	var responseObj, _ = response["response"].(map[string]any)
+	var data, _ = responseObj["data"].(map[string]any)
+	var statuses []any
+	statuses, _ = data["statuses"].([]any)
 	var ordersToBeParsed []any = []any{}
 	for i := 0; i < len(statuses); i++ {
-		var order any = func() any {
-			if i >= 0 && i < len(statuses) {
-				return DerefScalar(statuses[i])
-			}
-			return nil
-		}()
-		if IsEqual(order, "waitingForTrigger") {
+		var order any = statuses[i]
+		if this.SafeString(statuses, i) != nil && *this.SafeString(statuses, i) == "waitingForTrigger" {
 			ordersToBeParsed = append(ordersToBeParsed, map[string]any{
 				"status": order,
 			}) // tp/sl orders can return a string like "waitingForTrigger",
@@ -2932,23 +3312,23 @@ func (this *Hyperliquid) createOrdersBody(ch chan AsyncResult[any], orders any, 
 		}
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOrders(ordersToBeParsed)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(ordersToBeParsed))}
 	return nil
 }
-func (this *Hyperliquid) CreateOrderRequest(symbol any, typeVar any, side any, amount any, optionalArgs ...any) any {
-	price := GetArg(optionalArgs, 0, nil)
+func (this *Hyperliquid) CreateOrderRequest(symbol string, typeVar *string, side *string, amount *string, optionalArgs ...any) map[string]any {
+	var price *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if IsEqual(typeVar, nil) {
+	if typeVar == nil {
 		panic(ArgumentsRequired(this.Id + " requires a type argument"))
 	}
-	if IsEqual(side, nil) {
+	if side == nil {
 		panic(ArgumentsRequired(this.Id + " requires a side argument"))
 	}
-	var market map[string]any = this.Market(symbol)
-	var typeValue string = ToUpper(typeVar)
-	var sideValue string = ToUpper(side)
+	var market map[string]any = this.Market(&symbol)
+	var typeValue string = strings.ToUpper(*typeVar)
+	var sideValue string = strings.ToUpper(*side)
 	var isMarket bool = (typeValue == "MARKET")
 	var isBuy bool = (sideValue == "BUY")
 	var clientOrderId *string = this.SafeString2(params, "clientOrderId", "client_id")
@@ -2958,44 +3338,51 @@ func (this *Hyperliquid) CreateOrderRequest(symbol any, typeVar any, side any, a
 		defaultTimeInForce = "ioc"
 	}
 	var postOnly *bool = this.SafeBool(params, "postOnly", false)
-	if postOnly != nil && *postOnly == true {
+	if postOnly != nil && *postOnly {
 		defaultTimeInForce = "alo"
 	}
-	var timeInForce *string = this.SafeStringLower(params, "timeInForce", defaultTimeInForce)
-	timeInForce = SafeStringPtr(this.Capitalize(timeInForce))
+	var timeInForceLower *string = this.SafeStringLower(params, "timeInForce", defaultTimeInForce)
+	if timeInForceLower != nil && *timeInForceLower == "po" {
+		timeInForceLowerStr := "alo"
+		timeInForceLower = &timeInForceLowerStr // the unified post-only time in force is called Alo on hyperliquid
+	}
+	var timeInForce string = this.Capitalize(timeInForceLower)
 	var triggerPrice *string = this.SafeString2(params, "triggerPrice", "stopPrice")
 	var stopLossPrice *string = this.SafeString(params, "stopLossPrice", triggerPrice)
 	var takeProfitPrice *string = this.SafeString(params, "takeProfitPrice")
 	var isTrigger bool = ((stopLossPrice != nil) || (takeProfitPrice != nil))
-	var px any = nil
+	var px *string = nil
 	if isMarket {
 		if price == nil {
 			panic(ArgumentsRequired(this.Id + "  market orders require price to calculate the max slippage price. Default slippage can be set in options (default is 5%)."))
 		}
-		px = func() any {
-			if isBuy {
-				return Precise.StringMul(price, Precise.StringAdd("1", slippage))
-			}
-			return Precise.StringMul(price, Precise.StringSub("1", slippage))
-		}()
-		px = DerefScalar(this.PriceToPrecision(symbol, px)) // round after adding slippage
+		if isBuy {
+			px = Precise.StringMul(price, Precise.StringAdd("1", slippage))
+		} else {
+			px = Precise.StringMul(price, Precise.StringSub("1", slippage))
+		}
+		if derefPtr := this.PriceToPrecision(&symbol, px); derefPtr != nil {
+			px = derefPtr
+		} else {
+			px = nil
+		} // round after adding slippage
 	} else {
-		if derefPtr := this.PriceToPrecision(symbol, price); derefPtr != nil {
-			px = *derefPtr
+		if derefPtr := this.PriceToPrecision(&symbol, price); derefPtr != nil {
+			px = derefPtr
 		} else {
 			px = nil
 		}
 	}
-	var sz *string = this.AmountToPrecision(symbol, amount)
+	var sz *string = this.AmountToPrecision(&symbol, amount)
 	var reduceOnly *bool = this.SafeBool(params, "reduceOnly", false)
 	var orderType map[string]any = map[string]any{}
 	if isTrigger {
 		var isTp bool = false
 		if takeProfitPrice != nil {
-			triggerPrice = this.PriceToPrecision(symbol, takeProfitPrice)
+			triggerPrice = this.PriceToPrecision(&symbol, takeProfitPrice)
 			isTp = true
 		} else {
-			triggerPrice = this.PriceToPrecision(symbol, stopLossPrice)
+			triggerPrice = this.PriceToPrecision(&symbol, stopLossPrice)
 		}
 		var tpSlType string = "sl"
 		if isTp {
@@ -3024,7 +3411,7 @@ func (this *Hyperliquid) CreateOrderRequest(symbol any, typeVar any, side any, a
 	}
 	return orderObj
 }
-func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) any {
+func (this *Hyperliquid) CreateOrdersRequest(orders []map[string]any, optionalArgs ...any) map[string]any {
 	/**
 	 * @method
 	 * @name hyperliquid#createOrdersRequest
@@ -3035,50 +3422,67 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) an
 	 */
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var defaultSlippage *string = this.SafeString(this.Options, "defaultSlippage")
 	defaultSlippage = this.SafeString(params, "slippage", defaultSlippage)
 	var hasClientOrderId bool = false
-	for i := 0; i < GetArrayLength(orders); i++ {
-		var rawOrder map[string]any = SafeMapTyped(orders, i)
-		var orderParams map[string]any = SafeMapTyped(rawOrder, "params")
+	var ordersLength int = len(orders)
+	for i := 0; i < ordersLength; i++ {
+		var rawOrder map[string]any = orders[i]
+		var orderParams, _ = rawOrder["params"].(map[string]any)
 		var clientOrderId *string = this.SafeString2(orderParams, "clientOrderId", "client_id")
 		if clientOrderId != nil {
 			hasClientOrderId = true
 		}
 	}
 	if hasClientOrderId {
-		for i := 0; i < GetArrayLength(orders); i++ {
-			var rawOrder map[string]any = SafeMapTyped(orders, i)
-			var orderParams map[string]any = SafeMapTyped(rawOrder, "params")
+		for i := 0; i < ordersLength; i++ {
+			var rawOrder map[string]any = orders[i]
+			var orderParams, _ = rawOrder["params"].(map[string]any)
 			var clientOrderId *string = this.SafeString2(orderParams, "clientOrderId", "client_id")
 			if clientOrderId == nil {
 				panic(ArgumentsRequired(this.Id + " createOrders() all orders must have clientOrderId if at least one has a clientOrderId"))
 			}
 		}
 	}
-	var params2 any = this.Omit(params, []any{"slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce"})
-	var nonce any = this.IncrementingNonce()
+	var params2 map[string]any = this.OmitDict(params, []any{"slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce", "priorityFee"})
+	var nonce int64 = this.IncrementingNonce()
 	var orderReq []any = []any{}
-	var grouping any = "na"
-	for i := 0; i < GetArrayLength(orders); i++ {
-		var rawOrder map[string]any = SafeMapTyped(orders, i)
+	var grouping string = "na"
+	var priorityFee *int64 = this.SafeInteger(params, "priorityFee")
+	for i := 0; i < ordersLength; i++ {
+		var rawOrder map[string]any = orders[i]
 		var marketId *string = this.SafeString(rawOrder, "symbol")
-		var market map[string]any = this.Market(marketId)
-		var symbol *string = SafeStringPtr(market["symbol"])
+		var market MarketInterface = MarketInterfaceFromMap(this.Market(marketId))
+		var symbol string = market.Symbol
 		var typeVar *string = this.SafeStringUpper(rawOrder, "type")
 		var side *string = this.SafeStringUpper(rawOrder, "side")
 		var amount *string = this.SafeString(rawOrder, "amount")
 		var price *string = this.SafeString(rawOrder, "price")
-		var orderParams any = this.SafeDict(rawOrder, "params", map[string]any{})
+		var orderParams map[string]any
+		orderParams, _ = rawOrder["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
+		}
+		var orderPriorityFee *int64 = this.SafeInteger(orderParams, "priorityFee")
+		if orderPriorityFee != nil {
+			if (priorityFee != nil) && (*priorityFee != *orderPriorityFee) {
+				panic(BadRequest(this.Id + " createOrders() all orders must use the same priorityFee, it is applied to the whole request"))
+			}
+			priorityFee = orderPriorityFee
+		}
 		var slippage *string = this.SafeString(orderParams, "slippage", defaultSlippage)
-		AddElementToObject(orderParams, "slippage", slippage)
-		var stopLoss map[string]any = SafeMapTyped(orderParams, "stopLoss")
-		var takeProfit map[string]any = SafeMapTyped(orderParams, "takeProfit")
+		orderParams = this.Extend(orderParams, map[string]any{
+			"slippage": slippage,
+		})
+		var stopLoss map[string]any
+		stopLoss, _ = orderParams["stopLoss"].(map[string]any)
+		var takeProfit map[string]any
+		takeProfit, _ = orderParams["takeProfit"].(map[string]any)
 		var hasStopLoss bool = (stopLoss != nil)
 		var hasTakeProfit bool = (takeProfit != nil)
-		orderParams = this.Omit(orderParams, []any{"stopLoss", "takeProfit"})
-		var mainOrderObj map[string]any = MapTyped(this.CreateOrderRequest(symbol, typeVar, side, amount, price, orderParams))
+		orderParams = this.OmitDict(orderParams, []any{"stopLoss", "takeProfit"})
+		var mainOrderObj map[string]any = this.CreateOrderRequest(symbol, typeVar, side, amount, price, orderParams)
 		if hasStopLoss || hasTakeProfit {
 			// grouping opposed orders for sl/tp
 			var stopLossOrderTriggerPrice *string = this.SafeString2(stopLoss, "triggerPrice", "stopPrice")
@@ -3087,17 +3491,20 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) an
 			var takeProfitOrderTriggerPrice *string = this.SafeString2(takeProfit, "triggerPrice", "stopPrice")
 			var takeProfitOrderType *string = this.SafeString(takeProfit, "type", "limit")
 			var takeProfitOrderLimitPrice *string = this.SafeString2(takeProfit, "price", "takeProfitPrice", takeProfitOrderTriggerPrice)
-			grouping = DerefScalar(this.SafeString(orderParams, "grouping", "normalTpsl"))
+			grouping = *this.SafeString(orderParams, "grouping", "normalTpsl")
 			if grouping == "positionTpsl" {
-				amount = SafeStringPtr("0")
-				stopLossOrderType = SafeStringPtr("market")
-				takeProfitOrderType = SafeStringPtr("market")
+				amountStr := "0"
+				amount = &amountStr
+				stopLossOrderTypeStr := "market"
+				stopLossOrderType = &stopLossOrderTypeStr
+				takeProfitOrderTypeStr := "market"
+				takeProfitOrderType = &takeProfitOrderTypeStr
 			} else if grouping == "normalTpsl" {
 				orderReq = append(orderReq, mainOrderObj)
 			} else {
 				panic(NotSupported(this.Id + " only support grouping normalTpsl and positionTpsl."))
 			}
-			orderParams = this.Omit(orderParams, []any{"stopLoss", "takeProfit", "grouping"})
+			orderParams = this.OmitDict(orderParams, []any{"stopLoss", "takeProfit", "grouping"})
 			var triggerOrderSide string = ""
 			if side != nil && *side == "BUY" {
 				triggerOrderSide = "sell"
@@ -3105,14 +3512,16 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) an
 				triggerOrderSide = "buy"
 			}
 			if hasTakeProfit {
-				var orderObj any = this.CreateOrderRequest(symbol, takeProfitOrderType, triggerOrderSide, amount, takeProfitOrderLimitPrice, this.Extend(orderParams, map[string]any{
+				triggerOrderSideStr := triggerOrderSide
+				var orderObj map[string]any = this.CreateOrderRequest(symbol, takeProfitOrderType, &triggerOrderSideStr, amount, takeProfitOrderLimitPrice, this.Extend(orderParams, map[string]any{
 					"takeProfitPrice": takeProfitOrderTriggerPrice,
 					"reduceOnly":      true,
 				}))
 				orderReq = append(orderReq, orderObj)
 			}
 			if hasStopLoss {
-				var orderObj any = this.CreateOrderRequest(symbol, stopLossOrderType, triggerOrderSide, amount, stopLossOrderLimitPrice, this.Extend(orderParams, map[string]any{
+				triggerOrderSideStr2 := triggerOrderSide
+				var orderObj map[string]any = this.CreateOrderRequest(symbol, stopLossOrderType, &triggerOrderSideStr2, amount, stopLossOrderLimitPrice, this.Extend(orderParams, map[string]any{
 					"stopLossPrice": stopLossOrderTriggerPrice,
 					"reduceOnly":    true,
 				}))
@@ -3122,21 +3531,45 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) an
 			orderReq = append(orderReq, mainOrderObj)
 		}
 	}
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams(params2, "createOrder", "vaultAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
+	vaultAddressOption, _ := this.HandleOptionStringAndParams(params2, "createOrder", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var groupingValue any = grouping
+	if priorityFee != nil {
+		// the priority fee replaces the grouping, so it can't be combined with attached stopLoss/takeProfit orders
+		if grouping != "na" {
+			panic(NotSupported(this.Id + " createOrders() priorityFee can not be combined with attached stopLoss / takeProfit orders"))
+		}
+		var allIoc bool = true
+		var allPostOnly bool = true
+		for i := 0; i < len(orderReq); i++ {
+			var builtOrder, _ = orderReq[i].(map[string]any)
+			var builtOrderType, _ = builtOrder["t"].(map[string]any)
+			var builtOrderLimit, _ = builtOrderType["limit"].(map[string]any)
+			var builtOrderTif *string = this.SafeString(builtOrderLimit, "tif")
+			if builtOrderTif == nil || *builtOrderTif != "Ioc" {
+				allIoc = false
+			}
+			if (builtOrderTif == nil || *builtOrderTif != "Alo") || (*this.SafeBool(builtOrder, "r", false)) {
+				allPostOnly = false
+			}
+		}
+		if !allIoc && !allPostOnly {
+			panic(InvalidOrder(this.Id + " createOrders() priorityFee requires every order to be IOC (market orders included) or every order to be post-only and not reduce-only"))
+		}
+		groupingValue = map[string]any{
+			"p": priorityFee,
+		}
+	}
 	var orderAction map[string]any = map[string]any{
 		"type":     "order",
 		"orders":   orderReq,
-		"grouping": grouping,
+		"grouping": groupingValue,
 	}
 	if *this.SafeBool(this.Options, "approvedBuilderFee", false) {
 		var builder string = "0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6"
 		var wallet *string = this.SafeStringLower(this.Options, "builder", strings.ToLower(builder))
 		// when builderFee is disabled the builder is still attached but with a 0% fee (f = 0), for statistics purposes only
-		var feeInt any = DerefScalar(this.SafeInteger(this.Options, "feeInt", 10))
+		var feeInt int64 = *this.SafeInteger(this.Options, "feeInt", 10)
 		if !(*this.SafeBool(this.Options, "builderFee", true)) {
 			feeInt = 0
 		}
@@ -3145,14 +3578,18 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) an
 			"f": feeInt,
 		}
 	}
-	var signature any = this.SignL1Action(orderAction, nonce, vaultAddress)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(orderAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    orderAction,
 		"nonce":     nonce,
 		"signature": signature,
 	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
-		params2 = this.Omit(params2, "vaultAddress")
+		params2 = this.OmitDict(params2, "vaultAddress")
 		request["vaultAddress"] = vaultAddress
 	}
 	return request
@@ -3171,14 +3608,16 @@ func (this *Hyperliquid) CreateOrdersRequest(orders any, optionalArgs ...any) an
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
+ * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CancelOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) cancelOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Hyperliquid) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3191,24 +3630,22 @@ func (this *Hyperliquid) cancelOrderBody(ch chan AsyncResult[map[string]any], id
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes249219 map[string]any = r.Value
-		if retRes249219 == nil {
-			ch <- AsyncResult[map[string]any]{Value: nil}
-		} else {
-			ch <- AsyncResult[map[string]any]{Value: retRes249219}
-		}
+		ch <- AsyncResult[Order]{Value: r.Value}
 		return nil
 	}
 
-	r1 := <-this.CancelOrdersAsync([]any{id}, symbol, params)
+	r1 := <-this.CancelOrdersAsync([]string{id}, symbol, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	listRecv3047, _ := r1.Value.([]any)
-	var orders []any = listRecv3047
-	var canceled map[string]any = SafeMapTyped(orders, 0)
+	ordersRecv, _ := OrdersToList(r1.Value), r1.Value != nil
+	var orders []any = ordersRecv
+	var canceled map[string]any
+	if 0 < len(orders) {
+		canceled, _ = orders[0].(map[string]any)
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: canceled}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
 	return nil
 }
 
@@ -3224,27 +3661,29 @@ func (this *Hyperliquid) cancelOrderBody(ch chan AsyncResult[map[string]any], id
  * @param {string|string[]} [params.clientOrderId] client order ids, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CancelOrdersAsync(ids any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[any], ids any, optionalArgs ...any) any {
+func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " cancelOrders() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3254,7 +3693,7 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[any], ids any, opt
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var request any = this.CancelOrdersRequest(ids, symbol, params)
+	var request map[string]any = this.CancelOrdersRequest(ids, symbol, params)
 
 	r2 := <-this.PrivatePostExchange(request)
 	if r2.Err != nil {
@@ -3274,24 +3713,20 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[any], ids any, opt
 	//         }
 	//     }
 	//
-	var innerResponse map[string]any = SafeMapTyped(response, "response")
-	var data map[string]any = SafeMapTyped(innerResponse, "data")
-	var statuses []any = SafeListTyped(data, "statuses")
+	var innerResponse, _ = response["response"].(map[string]any)
+	var data, _ = innerResponse["data"].(map[string]any)
+	var statuses []any
+	statuses, _ = data["statuses"].([]any)
 	var orders []any = []any{}
 	for i := 0; i < len(statuses); i++ {
-		var status any = func() any {
-			if i >= 0 && i < len(statuses) {
-				return DerefScalar(statuses[i])
-			}
-			return nil
-		}()
+		var status any = statuses[i]
 		orders = append(orders, OrderToMap(this.SafeOrder(map[string]any{
 			"info":   status,
 			"status": status,
 		})))
 	}
 
-	ch <- AsyncResult[any]{Value: orders}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(orders)}
 	return nil
 }
 
@@ -3303,25 +3738,25 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[any], ids any, opt
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CancelTwapOrderAsync(id any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Hyperliquid) CancelTwapOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelTwapOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) cancelTwapOrderBody(ch chan EndpointResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Hyperliquid) cancelTwapOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3330,32 +3765,28 @@ func (this *Hyperliquid) cancelTwapOrderBody(ch chan EndpointResult[map[string]a
 		panic(ArgumentsRequired(this.Id + " cancelTwapOrder() requires a symbol argument"))
 	}
 	var market map[string]any = this.Market(symbol)
-	var vaultAddress any = nil
-	var params2 any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams(params, "cancelTwapOrder", "vaultAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
+	vaultAddressOption, paramsUnwrapped := this.HandleOptionStringAndParams(params, "cancelTwapOrder", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var params2 map[string]any = paramsUnwrapped
 	var action map[string]any = map[string]any{
 		"type": "twapCancel",
 		"a":    this.ParseToInt(market["baseId"]),
 		"t":    this.ParseToNumeric(id),
 	}
-	var nonce any = this.IncrementingNonce()
-	var signature any = this.SignL1Action(action, nonce, vaultAddress)
+	var nonce int64 = this.IncrementingNonce()
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(action, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    action,
 		"nonce":     nonce,
 		"signature": signature,
 	}
-	if vaultAddress != nil {
-		params2 = this.Omit(params2, "vaultAddress")
-		request["vaultAddress"] = vaultAddress
-	}
-	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
 	if expiresAfter != nil {
 		request["expiresAfter"] = expiresAfter
-		params2 = this.Omit(params2, "expiresAfter")
+	}
+	if vaultAddress != nil {
+		params2 = this.OmitDict(params2, "vaultAddress")
+		request["vaultAddress"] = vaultAddress
 	}
 
 	r1 := <-this.PrivatePostExchange(request)
@@ -3374,18 +3805,17 @@ func (this *Hyperliquid) cancelTwapOrderBody(ch chan EndpointResult[map[string]a
 	//     }
 	//  }
 	//
-	var responseObj map[string]any = SafeMapTyped(response, "response")
-	var data map[string]any = SafeMapTyped(responseObj, "data")
+	var responseObj, _ = response["response"].(map[string]any)
+	var data, _ = responseObj["data"].(map[string]any)
 	var status *string = this.SafeString(data, "status")
 
-	chValue := OrderToMap(this.ParseOrder(map[string]any{
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(map[string]any{
 		"status": status,
 		"oid":    id,
-	}, market))
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	}, market)}
 	return nil
 }
-func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) any {
+func (this *Hyperliquid) CancelOrdersRequest(ids []string, optionalArgs ...any) map[string]any {
 	/**
 	 * @method
 	 * @name hyperliquid#cancelOrdersRequest
@@ -3395,6 +3825,7 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) any {
 	 * @param {string[]} ids order ids
 	 * @param {string} symbol unified market symbol
 	 * @param {object} [params]
+	 * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, (default is false)
 	 * @returns {object} the raw request object to be sent to the exchange
 	 */
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -3402,9 +3833,10 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) any {
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var market map[string]any = this.Market(symbol)
-	var clientOrderId any = this.SafeValue2(params, "clientOrderId", "client_id")
-	var params2 any = this.Omit(params, []any{"clientOrderId", "client_id"})
-	var nonce any = this.IncrementingNonce()
+	var clientOrderIds []string = this.SafeStringList(params, []any{"clientOrderId", "client_id"})
+	var fast *bool = this.SafeBool(params, "fast", false)
+	var params2 map[string]any = this.OmitDict(params, []any{"clientOrderId", "client_id", "fast"})
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
@@ -3414,21 +3846,18 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) any {
 		"cancels": []any{},
 	}
 	var baseId any = this.ParseToNumeric(market["baseId"])
-	if !IsEqual(clientOrderId, nil) {
-		if !IsArray(clientOrderId) {
-			clientOrderId = []any{clientOrderId}
-		}
+	if clientOrderIds != nil {
 		cancelAction["type"] = "cancelByCloid"
-		for i := 0; i < GetArrayLength(clientOrderId); i++ {
+		for i := 0; i < len(clientOrderIds); i++ {
 			cancelReq = append(cancelReq, map[string]any{
 				"asset": baseId,
-				"cloid": GetValue(clientOrderId, i),
+				"cloid": this.SafeString(clientOrderIds, i),
 			})
 		}
 	} else {
 		cancelAction["type"] = "cancel"
-		for i := 0; i < GetArrayLength(ids); i++ {
-			var o any = this.ParseToNumeric(GetValue(ids, i))
+		for i := 0; i < len(ids); i++ {
+			var o any = this.ParseToNumeric(this.SafeString(ids, i))
 			cancelReq = append(cancelReq, map[string]any{
 				"a": baseId,
 				"o": o,
@@ -3436,16 +3865,21 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) any {
 		}
 	}
 	cancelAction["cancels"] = cancelReq
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams2(params2, "cancelOrders", "vaultAddress", "subAccountAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress)
+	if fast != nil && *fast {
+		// "f" must be omitted when false, actions hashed with "f": false are rejected
+		cancelAction["f"] = true
+	}
+	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params2, "cancelOrders", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(cancelAction, nonce, vaultAddress, expiresAfter)
 	request["action"] = cancelAction
 	request["signature"] = signature
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
-		params2 = this.Omit(params2, "vaultAddress")
+		params2 = this.OmitDict(params2, "vaultAddress")
 		request["vaultAddress"] = vaultAddress
 	}
 	return request
@@ -3461,22 +3895,24 @@ func (this *Hyperliquid) CancelOrdersRequest(ids any, optionalArgs ...any) any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) CancelOrdersForSymbolsAsync(orders any, optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Hyperliquid) CancelOrdersForSymbolsAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelOrdersForSymbolsBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]any], orders any, optionalArgs ...any) any {
+func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
-	if this.Markets == nil {
+	this.CheckRequiredCredentials(true)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3486,7 +3922,7 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]any], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
@@ -3496,8 +3932,8 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]any], 
 		"cancels": []any{},
 	}
 	var cancelByCloid bool = false
-	for i := 0; i < GetArrayLength(orders); i++ {
-		var order map[string]any = SafeMapTyped(orders, i)
+	for i := 0; i < len(orders); i++ {
+		var order map[string]any = orders[i]
 		var clientOrderId *string = this.SafeString(order, "clientOrderId")
 		if clientOrderId != nil {
 			cancelByCloid = true
@@ -3510,41 +3946,48 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]any], 
 		if (id != nil) && cancelByCloid {
 			panic(BadRequest(this.Id + " cancelOrdersForSymbols() all orders must have either id or clientOrderId"))
 		}
-		var assetKey string = func() string {
-			if cancelByCloid {
-				return "asset"
-			}
-			return "a"
-		}()
-		var idKey string = func() string {
-			if cancelByCloid {
-				return "cloid"
-			}
-			return "o"
-		}()
+		var assetKey string
+		if cancelByCloid {
+			assetKey = "asset"
+		} else {
+			assetKey = "a"
+		}
+		var idKey string
+		if cancelByCloid {
+			idKey = "cloid"
+		} else {
+			idKey = "o"
+		}
 		var market map[string]any = this.Market(symbol)
 		var cancelObj map[string]any = map[string]any{}
 		cancelObj[assetKey] = this.ParseToNumeric(market["baseId"])
-		cancelObj[idKey] = func() any {
-			if cancelByCloid {
-				return clientOrderId
-			}
-			return this.ParseToNumeric(id)
-		}()
+		if cancelByCloid {
+			cancelObj[idKey] = clientOrderId
+		} else {
+			cancelObj[idKey] = this.ParseToNumeric(id)
+		}
 		cancelReq = append(cancelReq, cancelObj)
 	}
-	cancelAction["type"] = func() string {
-		if cancelByCloid {
-			return "cancelByCloid"
-		}
-		return "cancel"
-	}()
+	if cancelByCloid {
+		cancelAction["type"] = "cancelByCloid"
+	} else {
+		cancelAction["type"] = "cancel"
+	}
 	cancelAction["cancels"] = cancelReq
-	var vaultAddressOption *string = SafeStringPtr(GetValue(TupleSlice(this.HandleOptionStringAndParams2(params, "cancelOrdersForSymbols", "vaultAddress", "subAccountAddress")), 0))
-	var vaultAddress any = this.FormatVaultAddress(vaultAddressOption)
-	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress)
+	var fast *bool = this.SafeBool(params, "fast", false)
+	if fast != nil && *fast {
+		// "f" must be omitted when false, actions hashed with "f": false are rejected
+		cancelAction["f"] = true
+	}
+	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params, "cancelOrdersForSymbols", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(cancelAction, nonce, vaultAddress, expiresAfter)
 	request["action"] = cancelAction
 	request["signature"] = signature
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
 	}
@@ -3568,9 +4011,9 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]any], 
 	//         }
 	//     }
 	//
-	ch <- AsyncResult[[]any]{Value: []any{OrderToMap(this.SafeOrder(map[string]any{
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList([]any{OrderToMap(this.SafeOrder(map[string]any{
 		"info": response,
-	}))}}
+	}))})}
 	return nil
 }
 
@@ -3582,22 +4025,23 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]any], 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} the api result
  */
-func (this *Hyperliquid) CancelAllOrdersAfterAsync(timeout int64, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) CancelAllOrdersAfterAsync(timeout int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.cancelAllOrdersAfterBody(ch, timeout, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[any], timeout int64, optionalArgs ...any) any {
+func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any], timeout int64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
-	if this.Markets == nil {
+	this.CheckRequiredCredentials(true)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3607,25 +4051,26 @@ func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[any], time
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var params2 any = this.Omit(params, []any{"clientOrderId", "client_id"})
-	var nonce any = this.IncrementingNonce()
+	var params2 map[string]any = this.OmitDict(params, []any{"clientOrderId", "client_id"})
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
 	var cancelAction map[string]any = map[string]any{
 		"type": "scheduleCancel",
-		"time": Add(nonce, timeout),
+		"time": nonce + this.ParseToInt(timeout),
 	}
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams2(params2, "cancelAllOrdersAfter", "vaultAddress", "subAccountAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(cancelAction, nonce, vaultAddress)
+	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params2, "cancelAllOrdersAfter", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(cancelAction, nonce, vaultAddress, expiresAfter)
 	request["action"] = cancelAction
 	request["signature"] = signature
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
-		params2 = this.Omit(params2, "vaultAddress")
+		params2 = this.OmitDict(params2, "vaultAddress")
 		request["vaultAddress"] = vaultAddress
 	}
 
@@ -3633,7 +4078,7 @@ func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[any], time
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Raw
+	var response map[string]any = r2.Value
 
 	//
 	//     {
@@ -3641,26 +4086,27 @@ func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[any], time
 	//         "response":"Cannot set scheduled cancel time until enough volume traded. Required: $1000000. Traded: $373.47205."
 	//     }
 	//
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
 }
-func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) any {
+func (this *Hyperliquid) EditOrdersRequest(orders []map[string]any, optionalArgs ...any) map[string]any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var hasClientOrderId bool = false
-	for i := 0; i < GetArrayLength(orders); i++ {
-		var rawOrder map[string]any = SafeMapTyped(orders, i)
-		var orderParams map[string]any = SafeMapTyped(rawOrder, "params")
+	var ordersLength int = len(orders)
+	for i := 0; i < ordersLength; i++ {
+		var rawOrder map[string]any = orders[i]
+		var orderParams, _ = rawOrder["params"].(map[string]any)
 		var clientOrderId *string = this.SafeString2(orderParams, "clientOrderId", "client_id")
 		if clientOrderId != nil {
 			hasClientOrderId = true
 		}
 	}
 	if hasClientOrderId {
-		for i := 0; i < GetArrayLength(orders); i++ {
-			var rawOrder map[string]any = SafeMapTyped(orders, i)
-			var orderParams map[string]any = SafeMapTyped(rawOrder, "params")
+		for i := 0; i < ordersLength; i++ {
+			var rawOrder map[string]any = orders[i]
+			var orderParams, _ = rawOrder["params"].(map[string]any)
 			var clientOrderId *string = this.SafeString2(orderParams, "clientOrderId", "client_id")
 			if clientOrderId == nil {
 				panic(ArgumentsRequired(this.Id + " editOrders() all orders must have clientOrderId if at least one has a clientOrderId"))
@@ -3669,19 +4115,23 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) any 
 	}
 	var params2 map[string]any = this.OmitDict(params, []any{"slippage", "clientOrderId", "client_id", "slippage", "triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "timeInForce"})
 	var modifies []any = []any{}
-	for i := 0; i < GetArrayLength(orders); i++ {
-		var rawOrder map[string]any = SafeMapTyped(orders, i)
+	for i := 0; i < ordersLength; i++ {
+		var rawOrder map[string]any = orders[i]
 		var id *string = this.SafeString(rawOrder, "id")
 		var marketId *string = this.SafeString(rawOrder, "symbol")
 		var market map[string]any = this.Market(marketId)
-		var symbol *string = SafeStringPtr(market["symbol"])
+		var symbol string = *this.SafeString(market, "symbol", "")
 		var typeVar *string = this.SafeStringUpper(rawOrder, "type")
 		var isMarket bool = (typeVar != nil && *typeVar == "MARKET")
 		var side *string = this.SafeStringUpper(rawOrder, "side")
 		var isBuy bool = (side != nil && *side == "BUY")
 		var amount *string = this.SafeString(rawOrder, "amount")
 		var price *string = this.SafeString(rawOrder, "price")
-		var orderParams any = this.SafeDict(rawOrder, "params", map[string]any{})
+		var orderParams map[string]any
+		orderParams, _ = rawOrder["params"].(map[string]any)
+		if orderParams == nil {
+			orderParams = map[string]any{}
+		}
 		var defaultSlippage *string = this.SafeString(this.Options, "defaultSlippage")
 		var slippage *string = this.SafeString(orderParams, "slippage", defaultSlippage)
 		var defaultTimeInForce string = "gtc"
@@ -3689,42 +4139,53 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) any 
 			defaultTimeInForce = "ioc"
 		}
 		var postOnly *bool = this.SafeBool(orderParams, "postOnly", false)
-		if postOnly != nil && *postOnly == true {
+		if postOnly != nil && *postOnly {
 			defaultTimeInForce = "alo"
 		}
-		var timeInForce *string = this.SafeStringLower(orderParams, "timeInForce", defaultTimeInForce)
-		timeInForce = SafeStringPtr(this.Capitalize(timeInForce))
+		var timeInForceLower *string = this.SafeStringLower(orderParams, "timeInForce", defaultTimeInForce)
+		if timeInForceLower != nil && *timeInForceLower == "po" {
+			timeInForceLowerStr := "alo"
+			timeInForceLower = &timeInForceLowerStr // the unified post-only time in force is called Alo on hyperliquid
+		}
+		var timeInForce string = this.Capitalize(timeInForceLower)
 		var clientOrderId *string = this.SafeString2(orderParams, "clientOrderId", "client_id")
 		var triggerPrice *string = this.SafeString2(orderParams, "triggerPrice", "stopPrice")
 		var stopLossPrice *string = this.SafeString(orderParams, "stopLossPrice", triggerPrice)
 		var takeProfitPrice *string = this.SafeString(orderParams, "takeProfitPrice")
 		var isTrigger bool = ((stopLossPrice != nil) || (takeProfitPrice != nil))
 		var reduceOnly *bool = this.SafeBool(orderParams, "reduceOnly", false)
-		orderParams = this.Omit(orderParams, []any{"slippage", "timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice", "clientOrderId", "client_id", "postOnly", "reduceOnly"})
+		orderParams = this.OmitDict(orderParams, []any{"slippage", "timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice", "clientOrderId", "client_id", "postOnly", "reduceOnly"})
 		var px any
 		if derefPtr := this.NumberToString(price); derefPtr != nil {
 			px = *derefPtr
 		}
 		if isMarket {
-			px = func() any {
-				if isBuy {
-					return Precise.StringMul(px, Precise.StringAdd("1", slippage))
-				}
-				return Precise.StringMul(px, Precise.StringSub("1", slippage))
-			}()
-			px = DerefScalar(this.PriceToPrecision(symbol, px))
+			if isBuy {
+				px = Precise.StringMul(px, Precise.StringAdd("1", slippage))
+			} else {
+				px = Precise.StringMul(px, Precise.StringSub("1", slippage))
+			}
+			if derefPtr := this.PriceToPrecision(&symbol, px); derefPtr != nil {
+				px = *derefPtr
+			} else {
+				px = nil
+			}
 		} else {
-			px = DerefScalar(this.PriceToPrecision(symbol, px))
+			if derefPtr := this.PriceToPrecision(&symbol, px); derefPtr != nil {
+				px = *derefPtr
+			} else {
+				px = nil
+			}
 		}
-		var sz *string = this.AmountToPrecision(symbol, amount)
+		var sz *string = this.AmountToPrecision(&symbol, amount)
 		var orderType map[string]any = map[string]any{}
 		if isTrigger {
 			var isTp bool = false
 			if takeProfitPrice != nil {
-				triggerPrice = this.PriceToPrecision(symbol, takeProfitPrice)
+				triggerPrice = this.PriceToPrecision(&symbol, takeProfitPrice)
 				isTp = true
 			} else {
-				triggerPrice = this.PriceToPrecision(symbol, stopLossPrice)
+				triggerPrice = this.PriceToPrecision(&symbol, stopLossPrice)
 			}
 			var tpSlType string = "sl"
 			if isTp {
@@ -3741,7 +4202,8 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) any 
 			}
 		}
 		if triggerPrice == nil {
-			triggerPrice = SafeStringPtr("0")
+			triggerPriceStr := "0"
+			triggerPrice = &triggerPriceStr
 		}
 		var orderReq map[string]any = map[string]any{
 			"a": this.ParseToInt(market["baseId"]),
@@ -3760,21 +4222,22 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) any 
 		}
 		modifies = append(modifies, modifyReq)
 	}
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var modifyAction map[string]any = map[string]any{
 		"type":     "batchModify",
 		"modifies": modifies,
 	}
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams(params2, "editOrder", "vaultAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = MapTyped(GetValue(vaultAddressparams2Variable, 1))
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(modifyAction, nonce, vaultAddress)
+	vaultAddressOption, _ := this.HandleOptionStringAndParams(params2, "editOrder", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(modifyAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    modifyAction,
 		"nonce":     nonce,
 		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
@@ -3801,14 +4264,15 @@ func (this *Hyperliquid) EditOrdersRequest(orders any, optionalArgs ...any) any 
  * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) EditOrderAsync(id string, symbol any, typeVar any, side any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[map[string]any], id string, symbol any, typeVar any, side any, optionalArgs ...any) any {
+func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	amount := GetArg(optionalArgs, 0, nil)
@@ -3817,9 +4281,9 @@ func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[map[string]any], id s
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3827,18 +4291,19 @@ func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[map[string]any], id s
 	if false {
 		panic(ArgumentsRequired(this.Id + " editOrder() requires an id argument"))
 	}
-	orderglobalParamsVariable := this.ParseCreateEditOrderArgs(id, symbol, typeVar, side, amount, price, params)
-	var order map[string]any = MapTyped(GetValue(orderglobalParamsVariable, 0))
-	var globalParams map[string]any = MapTyped(GetValue(orderglobalParamsVariable, 1))
+	order, globalParams := this.ParseCreateEditOrderArgs(&id, &symbol, &typeVar, &side, amount, price, params)
 
-	r1 := <-this.EditOrdersAsync([]any{order}, globalParams)
+	r1 := <-this.EditOrdersAsync([]map[string]any{order}, globalParams)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []any = r1.Value
-	var edited map[string]any = SafeMapTyped(orders, 0)
+	var orders []any = OrdersToList(r1.Value)
+	var edited map[string]any
+	if 0 < len(orders) {
+		edited, _ = orders[0].(map[string]any)
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: edited}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(edited)}
 	return nil
 }
 
@@ -3849,21 +4314,22 @@ func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[map[string]any], id s
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) EditOrdersAsync(orders any, optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Hyperliquid) EditOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.editOrdersBody(ch, orders, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) editOrdersBody(ch chan AsyncResult[[]any], orders any, optionalArgs ...any) any {
+func (this *Hyperliquid) editOrdersBody(ch chan AsyncResult[[]Order], orders []map[string]any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3873,7 +4339,7 @@ func (this *Hyperliquid) editOrdersBody(ch chan AsyncResult[[]any], orders any, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var request any = this.EditOrdersRequest(orders, params)
+	var request map[string]any = this.EditOrdersRequest(orders, params)
 
 	r2 := <-this.PrivatePostExchange(request)
 	if r2.Err != nil {
@@ -3915,11 +4381,15 @@ func (this *Hyperliquid) editOrdersBody(ch chan AsyncResult[[]any], orders any, 
 	//         }
 	//     }
 	//
-	var responseObject map[string]any = SafeMapTyped(response, "response")
-	var dataObject map[string]any = SafeMapTyped(responseObject, "data")
-	var statuses []any = SafeListTypedDefault(dataObject, "statuses", []any{})
+	var responseObject, _ = response["response"].(map[string]any)
+	var dataObject, _ = responseObject["data"].(map[string]any)
+	var statuses []any
+	statuses, _ = dataObject["statuses"].([]any)
+	if statuses == nil {
+		statuses = []any{}
+	}
 
-	ch <- AsyncResult[[]any]{Value: this.ParseOrders(statuses)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(statuses))}
 	return nil
 }
 
@@ -3933,25 +4403,25 @@ func (this *Hyperliquid) editOrdersBody(ch chan AsyncResult[[]any], orders any, 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the api result
  */
-func (this *Hyperliquid) CreateVaultAsync(name any, description any, initialUsd any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) CreateVaultAsync(name any, description any, initialUsd any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.createVaultBody(ch, name, description, initialUsd, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[any], name any, description any, initialUsd any, optionalArgs ...any) any {
+func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[map[string]any], name any, description any, initialUsd any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
-	if this.Markets == nil {
+	this.CheckRequiredCredentials(true)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
@@ -3963,7 +4433,7 @@ func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[any], name any, des
 		"initialUsd":  usd,
 		"nonce":       nonce,
 	}
-	var signature any = this.SignL1Action(action, nonce)
+	var signature map[string]any = this.SignL1Action(action, nonce)
 	request["action"] = action
 	request["signature"] = signature
 
@@ -3971,7 +4441,7 @@ func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[any], name any, des
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = r1.Value
 
 	//
 	// {
@@ -3982,7 +4452,7 @@ func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[any], name any, des
 	//     }
 	// }
 	//
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
 }
 
@@ -3998,12 +4468,12 @@ func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[any], name any, des
  * @param {int} [params.until] timestamp in ms of the latest funding rate
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
-func (this *Hyperliquid) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
+	ch := make(chan AsyncResult[[]FundingRateHistory], 1)
 	go this.fetchFundingRateHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHistory], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4014,9 +4484,9 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[any], o
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4030,15 +4500,15 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[any], o
 		"coin": this.SafeString(market, "baseName"),
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	} else {
-		var maxLimit any = func() any {
-			if limit == nil {
-				return 500
-			}
-			return limit
-		}()
-		request["startTime"] = Subtract(this.Milliseconds(), Multiply(Multiply(Multiply(maxLimit, 60), 60), 1000))
+		var maxLimit int64
+		if limit == nil {
+			maxLimit = 500
+		} else {
+			maxLimit = *limit
+		}
+		request["startTime"] = this.Milliseconds() - (maxLimit*60)*60*1000
 	}
 	var until *int64 = this.SafeInteger(params, "until")
 	var paramsOmitted map[string]any = this.OmitDict(params, "until")
@@ -4050,7 +4520,8 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[any], o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	fundingsResponse := r1.Value
+	var fundings []any = this.InfoList(fundingsResponse)
 	//
 	//     [
 	//         {
@@ -4062,12 +4533,8 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[any], o
 	//     ]
 	//
 	var result []any = []any{}
-	var fundings []any = []any{}
-	if IsArray(response) {
-		fundings = ArrayTyped(response)
-	}
 	for i := 0; i < len(fundings); i++ {
-		var entry map[string]any = SafeMapTyped(fundings, i)
+		var entry, _ = fundings[i].(map[string]any)
 		var timestamp *int64 = this.SafeInteger(entry, "time")
 		result = append(result, map[string]any{
 			"info":        entry,
@@ -4079,12 +4546,12 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[any], o
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 
-	ch <- AsyncResult[any]{Value: this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)}
+	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
 	return nil
 }
-func (this *Hyperliquid) GetDexFromHip3Symbol(market any) any {
-	var baseName *string = this.SafeString(market, "baseName", "")
-	var part []string = strings.Split(*baseName, ":")
+func (this *Hyperliquid) GetDexFromHip3Symbol(market map[string]any) *string {
+	var baseName string = *this.SafeString(market, "baseName", "")
+	var part []string = strings.Split(baseName, ":")
 	var partsLength int = len(part)
 	if partsLength > 1 {
 		return this.SafeString(part, 0)
@@ -4107,29 +4574,22 @@ func (this *Hyperliquid) GetDexFromHip3Symbol(market any) any {
  * @param {string} [params.dex] perp dex name. default is null
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+func (this *Hyperliquid) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchOpenOrders", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
+	if params == nil {
+		params = map[string]any{}
+	}
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchOpenOrders", params)
 	method, paramsMethod := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders")
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4142,7 +4602,7 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalA
 	if symbol != nil {
 		market = this.Market(symbol)
 		// check if is hip3 symbol
-		var dexName any = this.GetDexFromHip3Symbol(market)
+		var dexName *string = this.GetDexFromHip3Symbol(market)
 		if dexName != nil {
 			request["dex"] = dexName
 		}
@@ -4152,7 +4612,8 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalA
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	rawOrdersResponse := r1.Value
+	var rawOrders []any = this.InfoList(rawOrdersResponse)
 	//
 	//     [
 	//         {
@@ -4167,12 +4628,8 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalA
 	//     ]
 	//
 	var orderWithStatus []any = []any{}
-	var rawOrders []any = []any{}
-	if IsArray(response) {
-		rawOrders = ArrayTyped(response)
-	}
 	for i := 0; i < len(rawOrders); i++ {
-		var order map[string]any = SafeMapTyped(rawOrders, i)
+		var order, _ = rawOrders[i].(map[string]any)
 		var extendOrder map[string]any = map[string]any{}
 		if this.SafeString(order, "status") == nil {
 			extendOrder["ccxtStatus"] = "open"
@@ -4180,7 +4637,7 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalA
 		orderWithStatus = append(orderWithStatus, this.Extend(order, extendOrder))
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOrders(orderWithStatus, market, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orderWithStatus, market, since, limit))}
 	return nil
 }
 
@@ -4195,25 +4652,20 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalA
  * @param {string} [params.user] user address, will default to this.walletAddress if not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+func (this *Hyperliquid) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4223,10 +4675,10 @@ func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[any], optiona
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []any = ListTyped(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"closed"}, false)
+	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"closed"})
 
-	ch <- AsyncResult[any]{Value: this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -4241,12 +4693,12 @@ func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[any], optiona
  * @param {string} [params.user] user address, will default to this.walletAddress if not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Hyperliquid) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4257,9 +4709,9 @@ func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], opt
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4269,10 +4721,10 @@ func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], opt
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []any = ListTyped(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled"}, false)
+	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"canceled"})
 
-	ch <- AsyncResult[[]any]{Value: this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -4287,12 +4739,12 @@ func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], opt
  * @param {string} [params.user] user address, will default to this.walletAddress if not provided
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Hyperliquid) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4303,9 +4755,9 @@ func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4315,10 +4767,10 @@ func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var orders []any = ListTyped(r1.Value) // don't filter here because we don't want to catch open orders
-	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled", "closed", "rejected"}, false)
+	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
+	var closedOrders []any = this.FilterByArrayList(orders, "status", []any{"canceled", "closed", "rejected"})
 
-	ch <- AsyncResult[[]any]{Value: this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -4335,28 +4787,21 @@ func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]
  * @param {string} [params.dex] perp dex name. default is null
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+func (this *Hyperliquid) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchOrders", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchOrders", params)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4369,7 +4814,7 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs 
 	if symbol != nil {
 		market = this.Market(symbol)
 		// check if is hip3 symbol
-		var dexName any = this.GetDexFromHip3Symbol(market)
+		var dexName *string = this.GetDexFromHip3Symbol(market)
 		if dexName != nil {
 			request["dex"] = dexName
 		}
@@ -4379,7 +4824,8 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	historicalOrdersResponse := r1.Value
+	var historicalOrders []any = this.InfoList(historicalOrdersResponse)
 	//
 	//     [
 	//         {
@@ -4401,48 +4847,37 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs 
 	// so a canceled order appears twice: once as 'open' and once as 'canceled'.
 	// Deduplicate by oid, keeping the entry with the most recent statusTimestamp.
 	var deduplicatedByOid map[string]any = map[string]any{}
-	var historicalOrders []any = []any{}
-	if IsArray(response) {
-		historicalOrders = ArrayTyped(response)
-	}
 	for i := 0; i < len(historicalOrders); i++ {
-		var rawOrder any = func() any {
-			if i >= 0 && i < len(historicalOrders) {
-				return DerefScalar(historicalOrders[i])
+		var rawOrder any = historicalOrders[i]
+		var entry map[string]any
+		if rawOrderMap, ok := rawOrder.(map[string]any); ok {
+			entry, _ = rawOrderMap["order"].(map[string]any)
+			if entry == nil {
+				entry = rawOrderMap
 			}
-			return nil
-		}()
-		var entry any = this.SafeDict(rawOrder, "order")
-		if IsEqual(entry, nil) {
-			entry = rawOrder
 		}
 		var oid *string = this.SafeString(entry, "oid")
 		if oid != nil {
-			if !(func() bool {
-				if oid == nil {
-					return false
-				}
-				_, ok := deduplicatedByOid[*oid]
-				return ok
-			}()) {
-				AddElementToObject(deduplicatedByOid, oid, rawOrder)
+			if _, ok := deduplicatedByOid[*oid]; !ok {
+				deduplicatedByOid[*oid] = rawOrder
 			} else {
-				var existingTimestamp *int64 = this.SafeInteger(func() any {
-					if oid == nil {
-						return nil
-					}
-					return deduplicatedByOid[*oid]
-				}(), "statusTimestamp")
+				var existingTimestamp *int64 = this.SafeInteger(deduplicatedByOid[*oid], "statusTimestamp")
 				var currentTimestamp *int64 = this.SafeInteger(rawOrder, "statusTimestamp")
 				if (currentTimestamp != nil) && ((existingTimestamp == nil) || (*currentTimestamp > *existingTimestamp)) {
-					AddElementToObject(deduplicatedByOid, oid, rawOrder)
+					deduplicatedByOid[*oid] = rawOrder
 				}
 			}
 		}
 	}
-	var deduplicated []any = ObjectValues(deduplicatedByOid)
+	var deduplicated []any = nil
+	if deduplicatedByOid != nil {
+		deduplicated = make([]any, 0, len(deduplicatedByOid))
+		for _, objectValue := range deduplicatedByOid {
+			deduplicated = append(deduplicated, objectValue)
+		}
+	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOrders(deduplicated, market, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(deduplicated, market, since, limit))}
 	return nil
 }
 
@@ -4459,12 +4894,12 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs 
  * @param {string} [params.subAccountAddress] sub account user address
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Hyperliquid) FetchOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4472,13 +4907,11 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[map[string]any], id 
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var userAddress *string = nil
-	var params2 any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchOrder", params)
-	userAddress = SafeStringPtr(GetValue(userAddressparams2Variable, 0))
-	params2 = GetValue(userAddressparams2Variable, 1)
-	if this.Markets == nil {
+	var params2 map[string]any = nil
+	userAddress, params2 = this.HandlePublicAddress("fetchOrder", params)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4493,23 +4926,23 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[map[string]any], id 
 		"user": userAddress,
 	}
 	if clientOrderId != nil {
-		params2 = this.Omit(params2, "clientOrderId")
+		params2 = this.OmitDict(params2, "clientOrderId")
 		request["oid"] = clientOrderId
 	} else {
-		var isClientOrderId bool = (GetLength(id) >= 34)
-		request["oid"] = func() any {
-			if isClientOrderId {
-				return id
-			}
-			return this.ParseToNumeric(id)
-		}()
+		var isClientOrderId bool = (len(id) >= 34)
+		if isClientOrderId {
+			request["oid"] = id
+		} else {
+			request["oid"] = this.ParseToNumeric(id)
+		}
 	}
 
 	r1 := <-this.PublicPostInfo(this.Extend(request, params2))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	response, _ := r1.Value.(map[string]any)
+
 	//
 	//     {
 	//         "order": {
@@ -4537,12 +4970,14 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[map[string]any], id 
 	//         "status": "order"
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "order")
-
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(data, market))}
+	responseDict, _ := response["order"].(map[string]any)
+	if responseDict == nil {
+		responseDict = map[string]any{}
+	}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict, market)}
 	return nil
 }
-func (this *Hyperliquid) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Hyperliquid) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
 	// createOrdersWs error
 	//
@@ -4642,19 +5077,25 @@ func (this *Hyperliquid) ParseOrder(order any, optionalArgs ...any) Order {
 	_ = market
 	var error *string = this.SafeString(order, "error")
 	if error != nil {
-		var finalOrder any = order // java req
+		var finalOrder map[string]any = order // java req
 		return this.SafeOrder(map[string]any{
 			"info":   finalOrder,
 			"status": "rejected",
 		})
 	}
-	var entry any = this.SafeDictN(order, []any{"order", "resting", "filled"})
-	if IsEqual(entry, nil) {
+	var entry map[string]any
+	for _, k := range []string{"order", "resting", "filled"} {
+		if v, ok := order[k]; ok && v != nil && v != "" {
+			entry, _ = v.(map[string]any)
+			break
+		}
+	}
+	if entry == nil {
 		entry = order
 	}
-	var filled map[string]any = SafeMapTyped(order, "filled")
+	var filled, _ = order["filled"].(map[string]any)
 	var coin *string = this.SafeString(entry, "coin")
-	var marketId any = nil
+	var marketId *string = nil
 	if coin != nil {
 		marketId = this.CoinToMarketId(coin)
 	}
@@ -4664,52 +5105,47 @@ func (this *Hyperliquid) ParseOrder(order any, optionalArgs ...any) Order {
 	} else {
 		marketResolved = this.SafeMarket(marketId, market)
 	}
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var timestamp *int64 = this.SafeInteger(entry, "timestamp")
 	var status *string = this.SafeString2(order, "status", "ccxtStatus")
-	var orderOmitted any = this.Omit(order, []any{"ccxtStatus"})
+	var orderOmitted map[string]any = this.OmitDict(order, []any{"ccxtStatus"})
 	var side *string = this.SafeString(entry, "side")
 	if side != nil {
-		side = SafeStringPtr(func() string {
-			if side != nil && *side == "A" {
-				return "sell"
-			}
-			return "buy"
-		}())
+		var sideStr string
+		if side != nil && *side == "A" {
+			sideStr = "sell"
+		} else {
+			sideStr = "buy"
+		}
+		side = &sideStr
 	}
 	var totalAmount *string = this.SafeString2(entry, "origSz", "totalSz")
 	var remaining *string = this.SafeString(entry, "sz")
 	var tif *string = this.SafeStringUpper(entry, "tif")
-	var postOnly any = nil
+	var postOnly *bool = nil
 	if tif != nil {
-		postOnly = (tif != nil && *tif == "ALO")
+		postOnlyBool := (tif != nil && *tif == "ALO")
+		postOnly = &postOnlyBool
 	}
 	var isTrigger *bool = this.SafeBool(entry, "isTrigger", false)
-	var triggerPx any = func() any {
-		if isTrigger != nil && *isTrigger {
-			return this.SafeNumber(entry, "triggerPx")
-		}
-		return nil
-	}()
+	var triggerPx *float64 = nil
+	if isTrigger != nil && *isTrigger {
+		triggerPx = this.SafeNumber(entry, "triggerPx")
+	}
+	var orderTypeRaw string = *this.SafeStringLower(entry, "orderType", "")
+	// a trailing stop reports triggerPx "0.0" until it reaches its activation price and starts tracking
+	var isTrailing bool = (strings.Index(orderTypeRaw, "trailing") >= 0)
+	if isTrailing && Precise.StringEq(this.SafeString(entry, "triggerPx", "0"), "0") {
+		triggerPx = nil
+	}
 	// standalone stop / take-profit orders carry their trigger in triggerPx - surface it
 	// through the unified stopLossPrice / takeProfitPrice fields as well, see #24318
-	var orderTypeRaw *string = this.SafeStringLower(entry, "orderType", "")
-	var stopLossPrice any = nil
-	var takeProfitPrice any = nil
-	if !IsEqual(triggerPx, nil) {
-		if func() int {
-			if orderTypeRaw == nil {
-				return -1
-			}
-			return strings.Index(*orderTypeRaw, "stop")
-		}() >= 0 {
+	var stopLossPrice *float64 = nil
+	var takeProfitPrice *float64 = nil
+	if (triggerPx != nil) && !isTrailing {
+		if strings.Index(orderTypeRaw, "stop") >= 0 {
 			stopLossPrice = triggerPx
-		} else if func() int {
-			if orderTypeRaw == nil {
-				return -1
-			}
-			return strings.Index(*orderTypeRaw, "take profit")
-		}() >= 0 {
+		} else if strings.Index(orderTypeRaw, "take profit") >= 0 {
 			takeProfitPrice = triggerPx
 		}
 	}
@@ -4741,30 +5177,36 @@ func (this *Hyperliquid) ParseOrder(order any, optionalArgs ...any) Order {
 		"trades":              nil,
 	}, marketResolved)
 }
-func (this *Hyperliquid) ParseOrderStatus(status *string) any {
+func (this *Hyperliquid) ParseOrderStatus(status *string) *string {
 	if status == nil {
 		return nil
 	}
 	var statuses map[string]any = map[string]any{
-		"triggered":      "open",
-		"filled":         "closed",
-		"open":           "open",
-		"canceled":       "canceled",
-		"rejected":       "rejected",
-		"marginCanceled": "canceled",
+		"triggered":       "open",
+		"filled":          "closed",
+		"open":            "open",
+		"canceled":        "canceled",
+		"rejected":        "rejected",
+		"marginCanceled":  "canceled",
+		"scheduledCancel": "canceled",
 	}
 	if strings.HasSuffix(*status, "Rejected") {
-		return "rejected"
+		retStrVal := "rejected"
+		return &retStrVal
 	}
 	if strings.HasSuffix(*status, "Canceled") {
-		return "canceled"
+		retStrVal := "canceled"
+		return &retStrVal
 	}
 	return this.SafeString(statuses, status, status)
 }
 func (this *Hyperliquid) ParseOrderType(status *string) *string {
 	var statuses map[string]any = map[string]any{
-		"stop limit":  "limit",
-		"stop market": "market",
+		"stop limit":           "limit",
+		"stop market":          "market",
+		"take profit limit":    "limit",
+		"take profit market":   "market",
+		"trailing stop market": "market",
 	}
 	return this.SafeString(statuses, status, status)
 }
@@ -4775,36 +5217,31 @@ func (this *Hyperliquid) ParseOrderType(status *string) *string {
  * @description fetch all trades made by the user
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest trade
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {boolean} [params.twap] set to true to fetch the fills of twap orders instead, the exchange returns the 2000 most recent ones and ignores since and until
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Hyperliquid) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+func (this *Hyperliquid) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchMyTrades", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchMyTrades", params)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4816,15 +5253,18 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[any], optionalArg
 	var request map[string]any = map[string]any{
 		"user": userAddress,
 	}
-	if since != nil {
+	var twap *bool = this.SafeBool(paramsPublicAddress, "twap", false)
+	var until *int64 = this.SafeInteger(paramsPublicAddress, "until")
+	var paramsOmitted map[string]any = this.OmitDict(paramsPublicAddress, []any{"until", "twap"})
+	if twap != nil && *twap {
+		request["type"] = "userTwapSliceFills"
+	} else if since != nil {
 		request["type"] = "userFillsByTime"
-		request["startTime"] = since
+		request["startTime"] = *since
 	} else {
 		request["type"] = "userFills"
 	}
-	var until *int64 = this.SafeInteger(paramsPublicAddress, "until")
-	var paramsOmitted map[string]any = this.OmitDict(paramsPublicAddress, "until")
-	if until != nil {
+	if (until != nil) && !(twap != nil && *twap) {
 		request["endTime"] = until
 	}
 
@@ -4832,7 +5272,8 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[any], optionalArg
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	myFillsResponse := r1.Value
+	var myFills []any = this.InfoList(myFillsResponse)
 	//
 	//     [
 	//         {
@@ -4854,12 +5295,48 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[any], optionalArg
 	//         }
 	//     ]
 	//
-	var myFills []any = []any{}
-	if IsArray(response) {
-		myFills = ArrayTyped(response)
+	if twap != nil && *twap {
+		//
+		//     [
+		//         {
+		//             "fill": {
+		//                 "closedPnl": "0.0",
+		//                 "coin": "AVAX",
+		//                 "crossed": true,
+		//                 "dir": "Open Long",
+		//                 "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+		//                 "oid": 90542681,
+		//                 "px": "18.435",
+		//                 "side": "B",
+		//                 "startPosition": "26.86",
+		//                 "sz": "93.53",
+		//                 "time": 1681222254710,
+		//                 "fee": "0.01",
+		//                 "feeToken": "USDC",
+		//                 "tid": 118906512037719
+		//             },
+		//             "twapId": 3156
+		//         }
+		//     ]
+		//
+		var twapFills []any = []any{}
+		for i := 0; i < len(myFills); i++ {
+			var twapFill, _ = myFills[i].(map[string]any)
+			var fill map[string]any
+			fill, _ = twapFill["fill"].(map[string]any)
+			if fill == nil {
+				fill = map[string]any{}
+			}
+			twapFills = append(twapFills, this.Extend(fill, map[string]any{
+				"twapId": this.SafeString(twapFill, "twapId"),
+			}))
+		}
+
+		ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(twapFills, market, since, limit))}
+		return nil
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseTrades(myFills, market, since, limit)}
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(myFills, market, since, limit))}
 	return nil
 }
 func (this *Hyperliquid) ParseTrade(trade any, optionalArgs ...any) Trade {
@@ -4887,29 +5364,31 @@ func (this *Hyperliquid) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var price *string = this.SafeString(trade, "px")
 	var amount *string = this.SafeString(trade, "sz")
 	var coin *string = this.SafeString(trade, "coin")
-	var marketId any = this.CoinToMarketId(coin)
+	var marketId *string = this.CoinToMarketId(coin)
 	var marketResolved map[string]any = this.SafeMarket(marketId)
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var id *string = this.SafeString(trade, "tid")
 	var side *string = this.SafeString(trade, "side")
 	if side != nil {
-		side = SafeStringPtr(func() string {
-			if side != nil && *side == "A" {
-				return "sell"
-			}
-			return "buy"
-		}())
+		var sideStr string
+		if side != nil && *side == "A" {
+			sideStr = "sell"
+		} else {
+			sideStr = "buy"
+		}
+		side = &sideStr
 	}
 	var fee *string = this.SafeString(trade, "fee")
 	var takerOrMaker *string = nil
 	var crossed *bool = this.SafeBool(trade, "crossed")
 	if crossed != nil {
-		takerOrMaker = SafeStringPtr(func() string {
-			if crossed != nil && *crossed {
-				return "taker"
-			}
-			return "maker"
-		}())
+		var takerOrMakerStr string
+		if crossed != nil && *crossed {
+			takerOrMakerStr = "taker"
+		} else {
+			takerOrMakerStr = "maker"
+		}
+		takerOrMaker = &takerOrMakerStr
 	}
 	var builderFee *string = this.SafeString(trade, "builderFee")
 	if builderFee != nil {
@@ -4950,12 +5429,12 @@ func (this *Hyperliquid) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @param {string} [params.user] user address, will default to this.walletAddress if not provided
  * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
  */
-func (this *Hyperliquid) FetchMyLiquidationsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchMyLiquidationsAsync(optionalArgs ...any) <-chan AsyncResult[[]Liquidation] {
+	ch := make(chan AsyncResult[[]Liquidation], 1)
 	go this.fetchMyLiquidationsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4966,12 +5445,10 @@ func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[any], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchMyLiquidations", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	if this.Markets == nil {
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchMyLiquidations", params)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4985,7 +5462,7 @@ func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[any], optio
 	}
 	if since != nil {
 		request["type"] = "userFillsByTime"
-		request["startTime"] = since
+		request["startTime"] = *since
 	} else {
 		request["type"] = "userFills"
 	}
@@ -4999,7 +5476,8 @@ func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[any], optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	infoResponse := r1.Value
+	var response []any = this.InfoList(infoResponse)
 	//
 	//     [
 	//         {
@@ -5027,43 +5505,47 @@ func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[any], optio
 	//     ]
 	//
 	var fills []any = []any{}
-	if IsArray(response) {
-		var user *string = this.SafeStringLower(request, "user")
-		for i := 0; i < GetArrayLength(response); i++ {
-			var fill any = GetValue(response, i)
-			var liquidation map[string]any = SafeMapTyped(fill, "liquidation")
-			// liquidator fills carry the liquidated counterparty here
-			if this.SafeStringLower(liquidation, "liquidatedUser") == user || (this.SafeStringLower(liquidation, "liquidatedUser") != nil && user != nil && *this.SafeStringLower(liquidation, "liquidatedUser") == *user) {
-				fills = append(fills, fill)
-			}
+	var user *string = this.SafeStringLower(request, "user")
+	for i := 0; i < len(response); i++ {
+		var fill, _ = response[i].(map[string]any)
+		if fill == nil {
+			fill = map[string]any{}
+		}
+		var liquidation, _ = fill["liquidation"].(map[string]any)
+		// liquidator fills carry the liquidated counterparty here
+		if this.SafeStringLower(liquidation, "liquidatedUser") == user || (this.SafeStringLower(liquidation, "liquidatedUser") != nil && user != nil && *this.SafeStringLower(liquidation, "liquidatedUser") == *user) {
+			fills = append(fills, fill)
 		}
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseLiquidations(fills, market, since, limit)}
+	ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(this.ParseLiquidations(fills, market, since, limit))}
 	return nil
 }
-func (this *Hyperliquid) ParseLiquidation(liquidation any, optionalArgs ...any) any {
+func (this *Hyperliquid) ParseLiquidation(liquidation any, optionalArgs ...any) map[string]any {
 	//
 	// see fetchMyLiquidations
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var timestamp *int64 = this.SafeInteger(liquidation, "time")
-	var marketId any = this.CoinToMarketId(this.SafeString(liquidation, "coin"))
+	var marketId *string = this.CoinToMarketId(this.SafeString(liquidation, "coin"))
 	var marketResolved map[string]any = this.SafeMarket(marketId)
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
+	var symbol *string = this.SafeString(marketResolved, "symbol")
 	// swap ids are asset indexes, so the market is looked up by symbol
-	if (symbol != nil) && (this.Markets != nil) && (InOp(this.Markets, symbol)) {
-		marketResolved = this.Market(symbol)
+	if (symbol != nil) && (!SafeMapIsNil(this.Markets)) {
+		if _, ok := this.Markets.Load(*symbol); ok {
+			marketResolved = this.Market(symbol)
+		}
 	}
 	var side *string = this.SafeString(liquidation, "side")
 	if side != nil {
-		side = SafeStringPtr(func() string {
-			if side != nil && *side == "A" {
-				return "sell"
-			}
-			return "buy"
-		}())
+		var sideStr string
+		if side != nil && *side == "A" {
+			sideStr = "sell"
+		} else {
+			sideStr = "buy"
+		}
+		side = &sideStr
 	}
 	var amount *string = this.SafeString(liquidation, "sz")
 	var price *string = this.SafeString(liquidation, "px")
@@ -5090,12 +5572,12 @@ func (this *Hyperliquid) ParseLiquidation(liquidation any, optionalArgs ...any) 
  * @param {string} [params.user] user address, will default to this.walletAddress if not provided
  * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
  */
-func (this *Hyperliquid) FetchPositionAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchPositionAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Position] {
+	ch := make(chan AsyncResult[Position], 1)
 	go this.fetchPositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchPositionBody(ch chan AsyncResult[any], symbol any, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -5105,12 +5587,16 @@ func (this *Hyperliquid) fetchPositionBody(ch chan AsyncResult[any], symbol any,
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ListTyped(r.Value)
+	var positions []Position = r.Value
+	var positionsRow Position
+	if len(positions) > 0 {
+		positionsRow = positions[0]
+	}
 
-	ch <- AsyncResult[any]{Value: this.SafeDict(positions, 0, map[string]any{})}
+	ch <- AsyncResult[Position]{Value: positionsRow}
 	return nil
 }
-func (this *Hyperliquid) GetDexFromSymbols(methodName string, optionalArgs ...any) any {
+func (this *Hyperliquid) GetDexFromSymbols(methodName string, optionalArgs ...any) *string {
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	if symbols == nil {
@@ -5120,17 +5606,15 @@ func (this *Hyperliquid) GetDexFromSymbols(methodName string, optionalArgs ...an
 	if symbolsLength == 0 {
 		return nil
 	}
-	var dexName any = nil
-	for i := 0; i < symbolsLength; i++ {
-		if dexName == nil {
-			var market map[string]any = this.Market(symbols[i])
-			dexName = this.GetDexFromHip3Symbol(market)
-		} else {
-			var market map[string]any = this.Market(symbols[i])
-			var currentDexName any = this.GetDexFromHip3Symbol(market)
-			if !IsEqual(currentDexName, dexName) {
-				panic(NotSupported(this.Id + " " + methodName + " only supports fetching positions for one DEX at a time for HIP3 markets"))
-			}
+	// the first symbol sets the dex (undefined for the main dex); every other symbol must match it,
+	// so a mix of main-dex and HIP-3 symbols throws instead of silently dropping one side
+	var firstMarket map[string]any = this.Market(&symbols[0])
+	var dexName *string = this.GetDexFromHip3Symbol(firstMarket)
+	for i := 1; i < symbolsLength; i++ {
+		var market map[string]any = this.Market(&symbols[i])
+		var currentDexName *string = this.GetDexFromHip3Symbol(market)
+		if currentDexName != dexName && (currentDexName == nil || dexName == nil || *currentDexName != *dexName) {
+			panic(NotSupported(this.Id + " " + methodName + " only supports symbols from one DEX at a time for HIP3 markets"))
 		}
 	}
 	return dexName
@@ -5148,34 +5632,32 @@ func (this *Hyperliquid) GetDexFromSymbols(methodName string, optionalArgs ...an
  * @param {string} [params.dex] perp dex name, eg: XYZ
  * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
  */
-func (this *Hyperliquid) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
+	ch := make(chan AsyncResult[[]Position], 1)
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchPositions", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchPositions", params)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{
 		"type": "clearinghouseState",
 		"user": userAddress,
 	}
-	var dexName any = this.GetDexFromSymbols("fetchPositions", symbolsNormalized)
+	var dexName *string = this.GetDexFromSymbols("fetchPositions", symbolsNormalized)
 	if dexName != nil {
 		request["dex"] = dexName
 	}
@@ -5230,21 +5712,24 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[any], optionalAr
 	//         "withdrawable": "100.0"
 	//     }
 	//
-	var data []any = SafeListTyped(response, "assetPositions")
+	var data []any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["assetPositions"].([]any)
+	}
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		result = append(result, this.ParsePosition(func() any {
-			if i >= 0 && i < len(data) {
-				return DerefScalar(data[i])
-			}
-			return nil
-		}()))
+		dataDict428855, _ := data[i].(map[string]any)
+		if dataDict428855 == nil {
+			dataDict428855 = map[string]any{}
+		}
+		var parsedPosition map[string]any = PositionToMap(this.ParsePosition(dataDict428855))
+		result = append(result, parsedPosition)
 	}
 
-	ch <- AsyncResult[any]{Value: this.FilterByArrayPositions(result, "symbol", symbolsNormalized)}
+	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
 	return nil
 }
-func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) any {
+func (this *Hyperliquid) ParsePosition(position map[string]any, optionalArgs ...any) Position {
 	//
 	//     {
 	//         "position": {
@@ -5273,24 +5758,28 @@ func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) any {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var entry map[string]any = SafeMapTyped(position, "position")
+	var entry, _ = position["position"].(map[string]any)
 	var coin *string = this.SafeString(entry, "coin")
-	var marketId any = this.CoinToMarketId(coin)
-	var marketResolved map[string]any = this.SafeMarket(marketId)
-	var symbol *string = SafeStringPtr(marketResolved["symbol"])
-	var leverage map[string]any = SafeMapTyped(entry, "leverage")
+	var marketId *string = this.CoinToMarketId(coin)
+	var marketResolved MarketInterface = MarketInterfaceFromMap(this.SafeMarket(marketId))
+	var symbol *string
+	if marketResolved.Symbol != "" {
+		symbol = &marketResolved.Symbol
+	}
+	var leverage, _ = entry["leverage"].(map[string]any)
 	var marginMode *string = this.SafeString(leverage, "type")
 	var isIsolated bool = (marginMode != nil && *marginMode == "isolated")
 	var rawSize *string = this.SafeString(entry, "szi")
 	var size *string = rawSize
 	var side *string = nil
 	if size != nil {
-		side = SafeStringPtr(func() string {
-			if Precise.StringGt(rawSize, "0") {
-				return "long"
-			}
-			return "short"
-		}())
+		var sideStr string
+		if Precise.StringGt(rawSize, "0") {
+			sideStr = "long"
+		} else {
+			sideStr = "short"
+		}
+		side = &sideStr
 		size = Precise.StringAbs(size)
 	}
 	var rawUnrealizedPnl *string = this.SafeString(entry, "unrealizedPnl")
@@ -5303,6 +5792,12 @@ func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) any {
 		initialMargin = marginUsed
 	}
 	var percentage *string = Precise.StringMul(Precise.StringDiv(absRawUnrealizedPnl, marginUsed), "100")
+	var positionValueString *string = this.SafeString(entry, "positionValue")
+	var markPriceString *string = Precise.StringDiv(positionValueString, size)
+	var marginString *string = nil
+	if isIsolated {
+		marginString = initialMargin
+	}
 	return this.SafePosition(map[string]any{
 		"info":                        position,
 		"id":                          nil,
@@ -5315,9 +5810,10 @@ func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) any {
 		"contracts":                   this.ParseNumber(size),
 		"contractSize":                nil,
 		"entryPrice":                  this.SafeNumber(entry, "entryPx"),
-		"markPrice":                   nil,
-		"notional":                    this.SafeNumber(entry, "positionValue"),
+		"markPrice":                   this.ParseNumber(markPriceString),
+		"notional":                    this.ParseNumber(positionValueString),
 		"leverage":                    this.SafeNumber(leverage, "value"),
+		"positionMargin":              this.ParseNumber(marginString),
 		"collateral":                  this.ParseNumber(marginUsed),
 		"initialMargin":               this.ParseNumber(initialMargin),
 		"maintenanceMargin":           nil,
@@ -5326,6 +5822,7 @@ func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) any {
 		"unrealizedPnl":               this.ParseNumber(rawUnrealizedPnl),
 		"liquidationPrice":            this.SafeNumber(entry, "liquidationPx"),
 		"marginMode":                  marginMode,
+		"marginRatio":                 nil,
 		"percentage":                  this.ParseNumber(percentage),
 	})
 }
@@ -5340,14 +5837,15 @@ func (this *Hyperliquid) ParsePosition(position any, optionalArgs ...any) any {
  * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
-func (this *Hyperliquid) SetMarginModeAsync(marginMode string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) SetMarginModeAsync(marginMode string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.setMarginModeBody(ch, marginMode, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[any], marginMode string, optionalArgs ...any) any {
+func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMode string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5357,9 +5855,9 @@ func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[any], marginMode 
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " setMarginMode() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5371,7 +5869,7 @@ func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[any], marginMode 
 	}
 	var asset int64 = this.ParseToInt(market["baseId"])
 	var isCross bool = (marginMode == "cross")
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var params2 map[string]any = this.OmitDict(params, []any{"leverage"})
 	var updateAction map[string]any = map[string]any{
 		"type":     "updateLeverage",
@@ -5379,229 +5877,17 @@ func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[any], marginMode 
 		"isCross":  isCross,
 		"leverage": leverage,
 	}
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams2(params2, "setMarginMode", "vaultAddress", "subAccountAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = MapTyped(GetValue(vaultAddressparams2Variable, 1))
-	if vaultAddress != nil {
-		if StartsWith(vaultAddress, "0x") {
-			vaultAddress = Replace(vaultAddress, "0x", "")
-		}
-	}
-	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress)
+	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params2, "setMarginMode", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(updateAction, nonce, vaultAddress, expiresAfter)
 	var request map[string]any = map[string]any{
 		"action":    updateAction,
 		"nonce":     nonce,
 		"signature": signature,
 	}
-	if vaultAddress != nil {
-		request["vaultAddress"] = vaultAddress
-	}
-
-	r1 := <-this.PrivatePostExchange(request)
-	if r1.Err != nil {
-		panic(r1.Err)
-	}
-	response := r1.Raw
-
-	//
-	//     {
-	//         'response': {
-	//             'type': 'default'
-	//         },
-	//         'status': 'ok'
-	//     }
-	//
-	ch <- AsyncResult[any]{Value: response}
-	return nil
-}
-
-/**
- * @method
- * @name hyperliquid#setLeverage
- * @description set the level of leverage for a market
- * @param {float} leverage the rate of leverage
- * @param {string} symbol unified market symbol
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
- * @returns {object} response from the exchange
- */
-func (this *Hyperliquid) SetLeverageAsync(leverage int64, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.setLeverageBody(ch, leverage, optionalArgs...)
-	return ch
-}
-func (this *Hyperliquid) setLeverageBody(ch chan AsyncResult[any], leverage int64, optionalArgs ...any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if symbol == nil {
-		panic(ArgumentsRequired(this.Id + " setLeverage() requires a symbol argument"))
-	}
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
-		if r.Err != nil {
-			panic(r.Err)
-		}
-	}
-	var market map[string]any = this.Market(symbol)
-	var marginMode *string = this.SafeString(params, "marginMode", "cross")
-	var isCross bool = (marginMode != nil && *marginMode == "cross")
-	var asset int64 = this.ParseToInt(market["baseId"])
-	var nonce any = this.IncrementingNonce()
-	var params2 any = this.Omit(params, "marginMode")
-	var updateAction map[string]any = map[string]any{
-		"type":     "updateLeverage",
-		"asset":    asset,
-		"isCross":  isCross,
-		"leverage": leverage,
-	}
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams2(params2, "setLeverage", "vaultAddress", "subAccountAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress)
-	var request map[string]any = map[string]any{
-		"action":    updateAction,
-		"nonce":     nonce,
-		"signature": signature,
-	}
-	if vaultAddress != nil {
-		params2 = this.Omit(params2, "vaultAddress")
-		request["vaultAddress"] = vaultAddress
-	}
-
-	r1 := <-this.PrivatePostExchange(request)
-	if r1.Err != nil {
-		panic(r1.Err)
-	}
-	response := r1.Raw
-
-	//
-	//     {
-	//         'response': {
-	//             'type': 'default'
-	//         },
-	//         'status': 'ok'
-	//     }
-	//
-	ch <- AsyncResult[any]{Value: response}
-	return nil
-}
-
-/**
- * @method
- * @name hyperliquid#addMargin
- * @description add margin
- * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
- * @param {string} symbol unified market symbol
- * @param {float} amount amount of margin to add
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.vaultAddress] the vault address
- * @param {string} [params.subAccountAddress] sub account user address
- * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
- */
-func (this *Hyperliquid) AddMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
-	return ch
-}
-func (this *Hyperliquid) addMarginBody(ch chan AsyncResult[map[string]any], symbol string, amount any, optionalArgs ...any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
-	r := <-this.ModifyMarginHelperAsync(symbol, amount, "add", params)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var retRes418515 map[string]any = MapTyped(r.Value)
-	if retRes418515 == nil {
-		ch <- AsyncResult[map[string]any]{Value: nil}
-	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes418515}
-	}
-	return nil
-}
-
-/**
- * @method
- * @name hyperliquid#reduceMargin
- * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
- * @description remove margin from a position
- * @param {string} symbol unified market symbol
- * @param {float} amount the amount of margin to remove
- * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.vaultAddress] the vault address
- * @param {string} [params.subAccountAddress] sub account user address
- * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
- */
-func (this *Hyperliquid) ReduceMarginAsync(symbol string, amount any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
-	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
-	return ch
-}
-func (this *Hyperliquid) reduceMarginBody(ch chan EndpointResult[map[string]any], symbol string, amount any, optionalArgs ...any) any {
-	defer close(ch)
-	defer ReturnPanicErrorT(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-
-	r := <-this.ModifyMarginHelperAsync(symbol, amount, "reduce", params)
-	if r.Err != nil {
-		panic(r.Err)
-	}
-	var retRes420115 map[string]any = MapTyped(r.Value)
-	if retRes420115 == nil {
-		ch <- EndpointResult[map[string]any]{}
-	} else {
-		ch <- EndpointResult[map[string]any]{Value: retRes420115, Raw: retRes420115}
-	}
-	return nil
-}
-func (this *Hyperliquid) ModifyMarginHelperAsync(symbol string, amount any, typeVar string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.modifyMarginHelperBody(ch, symbol, amount, typeVar, optionalArgs...)
-	return ch
-}
-func (this *Hyperliquid) modifyMarginHelperBody(ch chan AsyncResult[any], symbol string, amount any, typeVar string, optionalArgs ...any) any {
-	defer close(ch)
-	defer ReturnPanicError(ch)
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	if this.Markets == nil {
-
-		r := <-this.LoadMarketsAsync()
-		if r.Err != nil {
-			panic(r.Err)
-		}
-	}
-	var market map[string]any = this.Market(symbol)
-	var asset int64 = this.ParseToInt(market["baseId"])
-	var sz any = this.ParseToInt(Precise.StringMul(this.AmountToPrecision(symbol, amount), "1000000"))
-	if typeVar == "reduce" {
-		sz = OpNeg(sz)
-	}
-	var nonce any = this.IncrementingNonce()
-	var updateAction map[string]any = map[string]any{
-		"type":  "updateIsolatedMargin",
-		"asset": asset,
-		"isBuy": true,
-		"ntli":  sz,
-	}
-	var vaultAddressOption *string = SafeStringPtr(GetValue(TupleSlice(this.HandleOptionStringAndParams2(params, "modifyMargin", "vaultAddress", "subAccountAddress")), 0))
-	var vaultAddress any = this.FormatVaultAddress(vaultAddressOption)
-	var signature any = this.SignL1Action(updateAction, nonce, vaultAddress)
-	var request map[string]any = map[string]any{
-		"action":    updateAction,
-		"nonce":     nonce,
-		"signature": signature,
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
 	}
 	if vaultAddress != nil {
 		request["vaultAddress"] = vaultAddress
@@ -5621,12 +5907,472 @@ func (this *Hyperliquid) modifyMarginHelperBody(ch chan AsyncResult[any], symbol
 	//         'status': 'ok'
 	//     }
 	//
-	ch <- AsyncResult[any]{Value: this.Extend(this.ParseMarginModification(response, market), map[string]any{
-		"code": this.SafeString(response, "status"),
-	})}
+	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
 }
-func (this *Hyperliquid) ParseMarginModification(data any, optionalArgs ...any) map[string]any {
+
+/**
+ * @method
+ * @name hyperliquid#fetchLeverageTiers
+ * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers
+ * @param {string[]} [symbols] list of unified market symbols, all symbols must belong to the same dex for hip3 markets
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.dex] the hip3 dex to fetch the tiers from, inferred from the symbols when omitted
+ * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
+ */
+func (this *Hyperliquid) FetchLeverageTiersAsync(optionalArgs ...any) <-chan AsyncResult[LeverageTiers] {
+	ch := make(chan AsyncResult[LeverageTiers], 1)
+	go this.fetchLeverageTiersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
+	_ = symbols
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
+	var request map[string]any = map[string]any{
+		"type": "meta",
+	}
+	var dexName *string = this.GetDexFromSymbols("fetchLeverageTiers", symbolsNormalized)
+	if dexName != nil {
+		request["dex"] = dexName
+	}
+
+	r1 := <-this.PublicPostInfo(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	response := r1.Value
+	//
+	//     {
+	//         "universe": [
+	//             { "szDecimals": 2, "name": "SOL", "maxLeverage": 20, "marginTableId": 54 },
+	//             { "szDecimals": 1, "name": "LTC", "maxLeverage": 10, "marginTableId": 10 }
+	//         ],
+	//         "marginTables": [
+	//             [
+	//                 54,
+	//                 {
+	//                     "description": "tiered 20x (2)",
+	//                     "marginTiers": [
+	//                         { "lowerBound": "0.0", "maxLeverage": 20 },
+	//                         { "lowerBound": "70000000.0", "maxLeverage": 10 }
+	//                     ]
+	//                 }
+	//             ]
+	//         ],
+	//         "collateralToken": 0
+	//     }
+	//
+	var universe []any
+	if responseMap, ok := response.(map[string]any); ok {
+		universe, _ = responseMap["universe"].([]any)
+	}
+	var marginTables []any
+	if responseMap, ok := response.(map[string]any); ok {
+		marginTables, _ = responseMap["marginTables"].([]any)
+	}
+	var tablesById map[string]any = map[string]any{}
+	for i := 0; i < len(marginTables); i++ {
+		var marginTable, _ = marginTables[i].([]any)
+		var tableId string = *this.SafeString(marginTable, 0, "")
+		tablesById[tableId] = this.SafeDict(marginTable, 1, map[string]any{})
+	}
+	var symbolsLength int = 0
+	if symbolsNormalized != nil {
+		symbolsLength = len(symbolsNormalized)
+	}
+	var tiers map[string]any = map[string]any{}
+	for i := 0; i < len(universe); i++ {
+		var asset, _ = universe[i].(map[string]any)
+		if asset == nil {
+			asset = map[string]any{}
+		}
+		// the coin name resolves to the unified symbol, delisted assets have no market
+		var marketId *string = this.CoinToMarketId(this.SafeString(asset, "name"))
+		var market map[string]any
+		if marketId != nil {
+			market, _ = SafeMapGet(this.Markets, *marketId).(map[string]any)
+		}
+		if market == nil {
+			continue
+		}
+		var symbol *string = this.SafeString(market, "symbol", "")
+		if (symbolsLength > 0) && !this.InArray(symbol, symbolsNormalized) {
+			continue
+		}
+		var assetTable map[string]any
+		if k := this.SafeString(asset, "marginTableId"); k != nil {
+			assetTable, _ = tablesById[*k].(map[string]any)
+		}
+		var marginTiers []any
+		marginTiers, _ = assetTable["marginTiers"].([]any)
+		if marginTiers == nil {
+			// margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
+			marginTiers = []any{map[string]any{
+				"lowerBound":  "0.0",
+				"maxLeverage": this.SafeInteger(asset, "maxLeverage"),
+			}}
+		}
+		if symbol != nil {
+			tiers[*symbol] = this.ParseMarketLeverageTiers(this.Extend(asset, map[string]any{
+				"marginTiers": marginTiers,
+			}), market)
+		}
+	}
+
+	ch <- AsyncResult[LeverageTiers]{Value: LeverageTiersFromMap(tiers)}
+	return nil
+}
+func (this *Hyperliquid) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
+	//
+	//     {
+	//         "szDecimals": 2,
+	//         "name": "SOL",
+	//         "maxLeverage": 20,
+	//         "marginTableId": 54,
+	//         "marginTiers": [
+	//             { "lowerBound": "0.0", "maxLeverage": 20 },
+	//             { "lowerBound": "70000000.0", "maxLeverage": 10 }
+	//         ]
+	//     }
+	//
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = market
+	var marginTiers []any
+	if infoMap, ok := info.(map[string]any); ok {
+		marginTiers, _ = infoMap["marginTiers"].([]any)
+	}
+	var tiers []any = []any{}
+	for i := 0; i < len(marginTiers); i++ {
+		var tier, _ = marginTiers[i].(map[string]any)
+		if tier == nil {
+			tier = map[string]any{}
+		}
+		var nextTier map[string]any
+		if idx := i + 1; idx >= 0 && idx < len(marginTiers) {
+			nextTier, _ = marginTiers[idx].(map[string]any)
+		}
+		var maxLeverage *string = this.SafeString(tier, "maxLeverage")
+		// the maintenance margin rate is half of the initial margin rate at the max leverage of the tier
+		var maintenanceMarginRate *string = Precise.StringDiv("1", Precise.StringMul("2", maxLeverage))
+		tiers = append(tiers, map[string]any{
+			"tier":                  i + 1,
+			"symbol":                this.SafeString(market, "symbol"),
+			"currency":              this.SafeString(market, "settle"),
+			"minNotional":           this.SafeNumber(tier, "lowerBound"),
+			"maxNotional":           this.SafeNumber(nextTier, "lowerBound"),
+			"maintenanceMarginRate": this.ParseNumber(maintenanceMarginRate),
+			"maxLeverage":           this.ParseNumber(maxLeverage),
+			"info":                  tier,
+		})
+	}
+	return tiers
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchLeverage
+ * @description fetch the set leverage and margin mode for a swap market
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data
+ * @param {string} symbol unified market symbol
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
+ */
+func (this *Hyperliquid) FetchLeverageAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Leverage] {
+	ch := make(chan AsyncResult[Leverage], 1)
+	go this.fetchLeverageBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	if !(market["swap"] == true) {
+		panic(NotSupported(this.Id + " fetchLeverage() supports swap markets only"))
+	}
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchLeverage", params)
+	var request map[string]any = map[string]any{
+		"type": "activeAssetData",
+		"user": userAddress,
+		"coin": this.SafeString(market, "baseName"),
+	}
+
+	r1 := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	response := r1.Value
+
+	//
+	//     {
+	//         "user": "0xa15099a30bbf2e68942d6f4c43d70d04faeab0a0",
+	//         "coin": "SOL",
+	//         "leverage": {
+	//             "type": "cross", // or "isolated", which also carries "rawUsd"
+	//             "value": 20
+	//         },
+	//         "maxTradeSzs": [ "13.63", "13.63" ],
+	//         "availableToTrade": [ "48.103059", "48.103059" ],
+	//         "markPx": "70.58"
+	//     }
+	//
+	ch <- AsyncResult[Leverage]{Value: this.ParseLeverage(this.Extend(map[string]any{}, response), market)}
+	return nil
+}
+func (this *Hyperliquid) ParseLeverage(leverage map[string]any, optionalArgs ...any) Leverage {
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = market
+	var leverageInfo, _ = leverage["leverage"].(map[string]any)
+	var leverageValue *int64 = this.SafeInteger(leverageInfo, "value")
+	var coin *string = this.SafeString(leverage, "coin")
+	var marketId *string = nil
+	if coin != nil {
+		marketId = this.CoinToMarketId(coin)
+	}
+	return LeverageFromMap(map[string]any{
+		"info":          leverage,
+		"symbol":        this.SafeSymbol(marketId, market),
+		"marginMode":    this.SafeStringLower(leverageInfo, "type"),
+		"longLeverage":  leverageValue,
+		"shortLeverage": leverageValue,
+	})
+}
+
+/**
+ * @method
+ * @name hyperliquid#setLeverage
+ * @description set the level of leverage for a market
+ * @param {float} leverage the rate of leverage
+ * @param {string} symbol unified market symbol
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+ * @returns {object} response from the exchange
+ */
+func (this *Hyperliquid) SetLeverageAsync(leverage int64, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
+	go this.setLeverageBody(ch, leverage, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) setLeverageBody(ch chan AsyncResult[map[string]any], leverage int64, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
+	_ = symbol
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	if symbol == nil {
+		panic(ArgumentsRequired(this.Id + " setLeverage() requires a symbol argument"))
+	}
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(symbol)
+	var marginMode string = *this.SafeString(params, "marginMode", "cross")
+	var isCross bool = (marginMode == "cross")
+	var asset int64 = this.ParseToInt(market["baseId"])
+	var nonce int64 = this.IncrementingNonce()
+	var params2 map[string]any = this.OmitDict(params, "marginMode")
+	var updateAction map[string]any = map[string]any{
+		"type":     "updateLeverage",
+		"asset":    asset,
+		"isCross":  isCross,
+		"leverage": leverage,
+	}
+	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params2, "setLeverage", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(updateAction, nonce, vaultAddress, expiresAfter)
+	var request map[string]any = map[string]any{
+		"action":    updateAction,
+		"nonce":     nonce,
+		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
+	if vaultAddress != nil {
+		params2 = this.OmitDict(params2, "vaultAddress")
+		request["vaultAddress"] = vaultAddress
+	}
+
+	r1 := <-this.PrivatePostExchange(request)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+
+	//
+	//     {
+	//         'response': {
+	//             'type': 'default'
+	//         },
+	//         'status': 'ok'
+	//     }
+	//
+	ch <- AsyncResult[map[string]any]{Value: response}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#addMargin
+ * @description add margin
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
+ * @param {string} symbol unified market symbol
+ * @param {float} amount amount of margin to add
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.vaultAddress] the vault address
+ * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+ * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
+ */
+func (this *Hyperliquid) AddMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+	ch := make(chan AsyncResult[MarginModification], 1)
+	go this.addMarginBody(ch, symbol, amount, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) addMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+
+	r := <-this.ModifyMarginHelperAsync(symbol, amount, "add", params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[MarginModification]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#reduceMargin
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#update-isolated-margin
+ * @description remove margin from a position
+ * @param {string} symbol unified market symbol
+ * @param {float} amount the amount of margin to remove
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.vaultAddress] the vault address
+ * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
+ * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
+ */
+func (this *Hyperliquid) ReduceMarginAsync(symbol string, amount float64, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+	ch := make(chan AsyncResult[MarginModification], 1)
+	go this.reduceMarginBody(ch, symbol, amount, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) reduceMarginBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+
+	r := <-this.ModifyMarginHelperAsync(symbol, amount, "reduce", params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[MarginModification]{Value: r.Value}
+	return nil
+}
+func (this *Hyperliquid) ModifyMarginHelperAsync(symbol string, amount float64, typeVar string, optionalArgs ...any) <-chan AsyncResult[MarginModification] {
+	ch := make(chan AsyncResult[MarginModification], 1)
+	go this.modifyMarginHelperBody(ch, symbol, amount, typeVar, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], symbol string, amount float64, typeVar string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var market map[string]any = this.Market(&symbol)
+	var asset int64 = this.ParseToInt(market["baseId"])
+	var szAbs int64 = this.ParseToInt(Precise.StringMul(this.AmountToPrecision(&symbol, amount), "1000000"))
+	var sz int64
+	if typeVar == "reduce" {
+		sz = -szAbs
+	} else {
+		sz = szAbs
+	}
+	var nonce int64 = this.IncrementingNonce()
+	var updateAction map[string]any = map[string]any{
+		"type":  "updateIsolatedMargin",
+		"asset": asset,
+		"isBuy": true,
+		"ntli":  sz,
+	}
+	vaultAddressOption, _ := this.HandleOptionStringAndParams2(params, "modifyMargin", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var expiresAfter *int64 = this.SafeInteger(params, "expiresAfter")
+	var signature map[string]any = this.SignL1Action(updateAction, nonce, vaultAddress, expiresAfter)
+	var request map[string]any = map[string]any{
+		"action":    updateAction,
+		"nonce":     nonce,
+		"signature": signature,
+	}
+	if expiresAfter != nil {
+		request["expiresAfter"] = expiresAfter
+	}
+	if vaultAddress != nil {
+		request["vaultAddress"] = vaultAddress
+	}
+
+	r1 := <-this.PrivatePostExchange(request)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+
+	//
+	//     {
+	//         'response': {
+	//             'type': 'default'
+	//         },
+	//         'status': 'ok'
+	//     }
+	//
+	ch <- AsyncResult[MarginModification]{Value: MarginModificationFromMap(this.Extend(this.ParseMarginModification(response, market), map[string]any{
+		"code": this.SafeString(response, "status"),
+	}))}
+	return nil
+}
+func (this *Hyperliquid) ParseMarginModification(data map[string]any, optionalArgs ...any) map[string]any {
 	//
 	//    {
 	//        'type': 'default'
@@ -5652,63 +6398,68 @@ func (this *Hyperliquid) ParseMarginModification(data any, optionalArgs ...any) 
  * @method
  * @name hyperliquid#transfer
  * @description transfer currency internally between wallets on the same account
- * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#l1-usdc-transfer
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-between-sub-accounts
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
- * @param {string} fromAccount account to transfer from *spot, swap*
- * @param {string} toAccount account to transfer to *swap, spot or address*
+ * @param {string} fromAccount account to transfer from *spot, swap, main or a sub-account address*
+ * @param {string} toAccount account to transfer to *swap, spot, main or a sub-account address*
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.vaultAddress] the vault address for order
+ * @param {string} [params.vaultAddress] spot <> swap only, moves the balance inside this vault or sub-account instead of the main account
+ * @param {string} [params.type] main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger
+ * @param {string} [params.method] main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount
+ * @param {boolean} [params.enableUnifiedMargin] main <> sub-account only, skips the abstraction lookup and states whether the account is unified
+ * @param {string} [params.sourceDex] sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+ * @param {string} [params.destinationDex] sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+ * @param {string} [params.user] sendAsset only, the master wallet address, defaults to walletAddress
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
-func (this *Hyperliquid) TransferAsync(code string, amount any, fromAccount any, toAccount string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) TransferAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
+	ch := make(chan AsyncResult[TransferEntry], 1)
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) transferBody(ch chan AsyncResult[map[string]any], code string, amount any, fromAccount any, toAccount string, optionalArgs ...any) any {
+func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
-	if this.Markets == nil {
+	this.CheckRequiredCredentials(true)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode")
-	var nonce any = this.IncrementingNonce()
+	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
+	var nonce int64 = this.IncrementingNonce()
 	if this.InArray(fromAccount, []any{"spot", "swap", "perp"}) {
 		// handle swap <> spot account transfer
 		if !this.InArray(toAccount, []any{"spot", "swap", "perp"}) {
 			panic(NotSupported(this.Id + " transfer() only support spot <> swap transfer"))
 		}
-		var strAmount any
-		if derefPtr := this.NumberToString(amount); derefPtr != nil {
-			strAmount = *derefPtr
+		var strAmount *string = this.NumberToString(amount)
+		var vaultAddressRaw *string = this.SafeString2(params, "vaultAddress", "subAccountAddress")
+		var vaultAddressFormatted *string = this.FormatVaultAddress(vaultAddressRaw)
+		if vaultAddressFormatted != nil {
+			strAmountStr := *strAmount + " subaccount:" + *vaultAddressFormatted
+			strAmount = &strAmountStr
 		}
-		var vaultAddress any = DerefScalar(this.SafeString2(params, "vaultAddress", "subAccountAddress"))
-		if !IsEqual(vaultAddress, nil) {
-			vaultAddress = this.FormatVaultAddress(vaultAddress)
-			strAmount = Add(Add(strAmount, " subaccount:"), vaultAddress)
-		}
-		var strAmountFinal any = strAmount // java req
+		var strAmountFinal *string = strAmount // java req
 		var toPerp bool = (toAccount == "perp") || (toAccount == "swap")
-		var transferPayload map[string]any = map[string]any{
-			"hyperliquidChain": func() string {
-				if isSandboxMode != nil && *isSandboxMode == true {
-					return "Testnet"
-				}
-				return "Mainnet"
-			}(),
-			"amount": strAmountFinal,
-			"toPerp": toPerp,
-			"nonce":  nonce,
+		var ternaryStr481836 string = "Mainnet"
+		if isSandboxMode != nil && *isSandboxMode {
+			ternaryStr481836 = "Testnet"
 		}
-		var transferSig any = this.BuildUsdClassSendSig(transferPayload)
+		var transferPayload map[string]any = map[string]any{
+			"hyperliquidChain": ternaryStr481836,
+			"amount":           strAmountFinal,
+			"toPerp":           toPerp,
+			"nonce":            nonce,
+		}
+		var transferSig map[string]any = this.BuildUsdClassSendSig(transferPayload)
 		var transferRequest map[string]any = map[string]any{
 			"action": map[string]any{
 				"hyperliquidChain": transferPayload["hyperliquidChain"],
@@ -5734,13 +6485,13 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[map[string]any], code 
 		// spot <> swap branch returned the raw acknowledgement, breaking the shape
 		var currency map[string]any = this.SafeCurrency(code)
 
-		ch <- AsyncResult[map[string]any]{Value: this.ParseTransfer(transferResponse, currency)}
+		ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(transferResponse, currency)}
 		return nil
 	}
 	// transfer between main account and subaccount
 	var isDeposit bool = false
-	var subAccountAddress any = nil
-	if IsEqual(fromAccount, "main") {
+	var subAccountAddress string
+	if fromAccount == "main" {
 		subAccountAddress = toAccount
 		isDeposit = true
 	} else if toAccount == "main" {
@@ -5749,10 +6500,89 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[map[string]any], code 
 		panic(NotSupported(this.Id + " transfer() only support main <> subaccount transfer"))
 	}
 	this.CheckAddress(subAccountAddress)
-	// hyperliquid keeps separate perp and spot ledgers for sub-account transfers: subAccountTransfer
+	var transferType *string = this.SafeString(params, "type")
+	// subAccountTransfer and subAccountSpotTransfer are rejected with "Action disabled when
+	// unified account is active", a unified account has to move balances with sendAsset instead
+	transferMethod, paramsMethod := this.HandleOptionStringAndParams(params, "transfer", "method")
+	masterAddress, paramsAddress := this.HandlePublicAddress("transfer", paramsMethod)
+	var query map[string]any = paramsAddress
+	var useSendAsset bool = (transferMethod != nil && *transferMethod == "sendAsset")
+	if transferMethod == nil {
+		var isUnified any = nil
+		isUnifiedqueryPair := <-this.IsUnifiedEnabledAsync("transfer", masterAddress, false, query)
+		if isUnifiedqueryPair.Err != nil {
+			panic(isUnifiedqueryPair.Err)
+		}
+		isUnified = isUnifiedqueryPair.Value.V
+		query = isUnifiedqueryPair.Value.P
+		useSendAsset = (isUnified == true)
+	}
+	if useSendAsset {
+		var paramsSendAsset map[string]any = query
+		var sendAssetCurrency map[string]any = this.Currency(&code)
+		var sendAssetCurrencyInfo, _ = sendAssetCurrency["info"].(map[string]any)
+		var sendAssetToken string = *this.SafeString(sendAssetCurrencyInfo, "name", "") + ":" + *this.SafeString(sendAssetCurrencyInfo, "tokenId", "")
+		// '' addresses the default USDC perp dex and 'spot' the spot balance, a unified account
+		// keeps every balance in the spot clearinghouse so spot is the default on both sides
+		var defaultDex string
+		if (transferType != nil && *transferType == "swap") || (transferType != nil && *transferType == "perp") {
+			defaultDex = ""
+		} else {
+			defaultDex = "spot"
+		}
+		var sourceDex *string = this.SafeString(paramsSendAsset, "sourceDex", defaultDex)
+		var destinationDex *string = this.SafeString(paramsSendAsset, "destinationDex", defaultDex)
+		var ternaryStr488036 string = "Mainnet"
+		if isSandboxMode != nil && *isSandboxMode {
+			ternaryStr488036 = "Testnet"
+		}
+		var sendAssetPayload map[string]any = map[string]any{
+			"hyperliquidChain": ternaryStr488036,
+			"destination":      masterAddress,
+			"sourceDex":        sourceDex,
+			"destinationDex":   destinationDex,
+			"token":            sendAssetToken,
+			"amount":           this.NumberToString(amount),
+			"fromSubAccount":   subAccountAddress,
+			"nonce":            nonce,
+		}
+		if isDeposit {
+			sendAssetPayload["destination"] = subAccountAddress
+			sendAssetPayload["fromSubAccount"] = ""
+		}
+		var sendAssetSig map[string]any = this.BuildSendAssetSig(sendAssetPayload)
+		var sendAssetRequest map[string]any = map[string]any{
+			"action": map[string]any{
+				"hyperliquidChain": sendAssetPayload["hyperliquidChain"],
+				"signatureChainId": "0x66eee",
+				"type":             "sendAsset",
+				"destination":      sendAssetPayload["destination"],
+				"sourceDex":        sourceDex,
+				"destinationDex":   destinationDex,
+				"token":            sendAssetToken,
+				"amount":           sendAssetPayload["amount"],
+				"fromSubAccount":   sendAssetPayload["fromSubAccount"],
+				"nonce":            nonce,
+			},
+			"nonce":     nonce,
+			"signature": sendAssetSig,
+		}
+
+		r2 := <-this.PrivatePostExchange(sendAssetRequest)
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		var sendAssetResponse map[string]any = r2.Value
+
+		//
+		// {'response': {'type': 'default'}, 'status': 'ok'}
+		//
+		ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(sendAssetResponse, sendAssetCurrency)}
+		return nil
+	}
+	// a standard account keeps separate perp and spot ledgers for sub-account transfers: subAccountTransfer
 	// moves perp USD, while subAccountSpotTransfer moves spot tokens (USDC included) - pass
 	// params['type'] = 'spot' to move spot USDC, see https://github.com/ccxt/ccxt/issues/27029
-	var transferType *string = this.SafeString(params, "type")
 	var isUsdc bool = (strings.ToUpper(code) == "USDC")
 	if isUsdc && (transferType == nil || *transferType != "spot") {
 		// Transfer USDC with subAccountTransfer
@@ -5763,43 +6593,7 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[map[string]any], code 
 			"isDeposit":      isDeposit,
 			"usd":            usd,
 		}
-		var sig any = this.SignL1Action(action, nonce)
-		var request map[string]any = map[string]any{
-			"action":    action,
-			"nonce":     nonce,
-			"signature": sig,
-		}
-
-		r2 := <-this.PrivatePostExchange(request)
-		if r2.Err != nil {
-			panic(r2.Err)
-		}
-		response := r2.Raw
-
-		//
-		// {'response': {'type': 'default'}, 'status': 'ok'}
-		//
-		ch <- AsyncResult[map[string]any]{Value: this.ParseTransfer(response)}
-		return nil
-	} else {
-		// Transfer spot tokens (including spot USDC) with subAccountSpotTransfer - the api
-		// expects the token as "NAME:tokenId", e.g. "USDC:0x6d1e7cde53ba9467b783cb7c530ce054"
-		if false {
-			panic(ArgumentsRequired(this.Id + " transfer() requires a currency code for spot sub-account transfers"))
-		}
-		var currency map[string]any = this.Currency(code)
-		var currencyInfo map[string]any = SafeMapTyped(currency, "info")
-		var tokenName *string = this.SafeString(currencyInfo, "name")
-		var tokenId *string = this.SafeString(currencyInfo, "tokenId")
-		var token *string = SafeStringPtr(Add(Add(tokenName, ":"), tokenId))
-		var action map[string]any = map[string]any{
-			"type":           "subAccountSpotTransfer",
-			"subAccountUser": subAccountAddress,
-			"isDeposit":      isDeposit,
-			"token":          token,
-			"amount":         this.NumberToString(amount),
-		}
-		var sig any = this.SignL1Action(action, nonce)
+		var sig map[string]any = this.SignL1Action(action, nonce)
 		var request map[string]any = map[string]any{
 			"action":    action,
 			"nonce":     nonce,
@@ -5810,19 +6604,52 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[map[string]any], code 
 		if r3.Err != nil {
 			panic(r3.Err)
 		}
-		response := r3.Raw
+		var response map[string]any = r3.Value
 
-		ch <- AsyncResult[map[string]any]{Value: this.ParseTransfer(response)}
+		//
+		// {'response': {'type': 'default'}, 'status': 'ok'}
+		//
+		ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(response, this.SafeCurrency(code))}
+		return nil
+	} else {
+		// Transfer spot tokens (including spot USDC) with subAccountSpotTransfer - the api
+		// expects the token as "NAME:tokenId", e.g. "USDC:0x6d1e7cde53ba9467b783cb7c530ce054"
+		if false {
+			panic(ArgumentsRequired(this.Id + " transfer() requires a currency code for spot sub-account transfers"))
+		}
+		var currency map[string]any = this.Currency(&code)
+		var currencyInfo, _ = currency["info"].(map[string]any)
+		var action map[string]any = map[string]any{
+			"type":           "subAccountSpotTransfer",
+			"subAccountUser": subAccountAddress,
+			"isDeposit":      isDeposit,
+			"token":          *this.SafeString(currencyInfo, "name", "") + ":" + *this.SafeString(currencyInfo, "tokenId", ""),
+			"amount":         this.NumberToString(amount),
+		}
+		var sig map[string]any = this.SignL1Action(action, nonce)
+		var request map[string]any = map[string]any{
+			"action":    action,
+			"nonce":     nonce,
+			"signature": sig,
+		}
+
+		r4 := <-this.PrivatePostExchange(request)
+		if r4.Err != nil {
+			panic(r4.Err)
+		}
+		var response map[string]any = r4.Value
+
+		ch <- AsyncResult[TransferEntry]{Value: this.ParseTransfer(response, currency)}
 		return nil
 	}
 }
-func (this *Hyperliquid) ParseTransfer(transfer any, optionalArgs ...any) map[string]any {
+func (this *Hyperliquid) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
 	//
 	// {'response': {'type': 'default'}, 'status': 'ok'}
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	return map[string]any{
+	return TransferEntryFromMap(map[string]any{
 		"info":        transfer,
 		"id":          nil,
 		"timestamp":   nil,
@@ -5832,7 +6659,7 @@ func (this *Hyperliquid) ParseTransfer(transfer any, optionalArgs ...any) map[st
 		"fromAccount": nil,
 		"toAccount":   nil,
 		"status":      this.SafeString(transfer, "status", "ok"),
-	}
+	})
 }
 
 /**
@@ -5844,27 +6671,25 @@ func (this *Hyperliquid) ParseTransfer(transfer any, optionalArgs ...any) map[st
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to
- * @param {string} tag
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
  * @param {string} [params.vaultAddress] vault address withdraw from
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Hyperliquid) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Hyperliquid) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) withdrawBody(ch chan EndpointResult[map[string]any], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Hyperliquid) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
-	var tag *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = tag
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
-	if this.Markets == nil {
+	this.CheckRequiredCredentials(true)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5873,38 +6698,37 @@ func (this *Hyperliquid) withdrawBody(ch chan EndpointResult[map[string]any], co
 	if strings.ToUpper(code) != "USDC" {
 		panic(NotSupported(this.Id + " withdraw() only support USDC"))
 	}
-	var vaultAddressOption *string = SafeStringPtr(GetValue(TupleSlice(this.HandleOptionStringAndParams(params, "withdraw", "vaultAddress")), 0))
-	var vaultAddress any = this.FormatVaultAddress(vaultAddressOption)
-	var nonce any = this.IncrementingNonce()
+	vaultAddressOption, _ := this.HandleOptionStringAndParams(params, "withdraw", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var nonce int64 = this.IncrementingNonce()
 	var action map[string]any = map[string]any{}
-	var sig any = nil
+	var sig map[string]any = nil
 	if vaultAddress != nil {
 		action = map[string]any{
 			"type":         "vaultTransfer",
-			"vaultAddress": Add("0x", vaultAddress),
+			"vaultAddress": "0x" + *vaultAddress,
 			"isDeposit":    false,
-			"usd":          amount,
+			"usd":          this.ParseToInt(Precise.StringMul(this.NumberToString(amount), "1000000")),
 		}
 		sig = this.SignL1Action(action, nonce)
 	} else {
 		var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
+		var ternaryStr502336 string = "Mainnet"
+		if isSandboxMode != nil && *isSandboxMode {
+			ternaryStr502336 = "Testnet"
+		}
 		var payload map[string]any = map[string]any{
-			"hyperliquidChain": func() string {
-				if isSandboxMode != nil && *isSandboxMode == true {
-					return "Testnet"
-				}
-				return "Mainnet"
-			}(),
-			"destination": address,
-			"amount":      ToString(amount),
-			"time":        nonce,
+			"hyperliquidChain": ternaryStr502336,
+			"destination":      address,
+			"amount":           this.NumberToString(amount),
+			"time":             nonce,
 		}
 		sig = this.BuildWithdrawSig(payload)
 		action = map[string]any{
 			"hyperliquidChain": payload["hyperliquidChain"],
 			"signatureChainId": "0x66eee",
 			"destination":      address,
-			"amount":           ToString(amount),
+			"amount":           this.NumberToString(amount),
 			"time":             nonce,
 			"type":             "withdraw3",
 		}
@@ -5921,11 +6745,10 @@ func (this *Hyperliquid) withdrawBody(ch chan EndpointResult[map[string]any], co
 	}
 	var response map[string]any = r1.Value
 
-	chValue := this.ParseTransaction(response)
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(response)}
 	return nil
 }
-func (this *Hyperliquid) ParseTransaction(transaction any, optionalArgs ...any) map[string]any {
+func (this *Hyperliquid) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	//
 	// { status: 'ok', response: { type: 'default' } }
 	//
@@ -5943,7 +6766,7 @@ func (this *Hyperliquid) ParseTransaction(transaction any, optionalArgs ...any) 
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var timestamp *int64 = this.SafeInteger(transaction, "time")
-	var delta map[string]any = SafeMapTyped(transaction, "delta")
+	var delta, _ = transaction["delta"].(map[string]any)
 	var fee map[string]any = nil
 	var feeCost *int64 = this.SafeInteger(delta, "fee")
 	if feeCost != nil {
@@ -5952,12 +6775,13 @@ func (this *Hyperliquid) ParseTransaction(transaction any, optionalArgs ...any) 
 			"cost":     feeCost,
 		}
 	}
-	var internal any = nil
+	var internal *bool = nil
 	var typeVar *string = this.SafeString(delta, "type")
 	if typeVar != nil {
-		internal = (typeVar != nil && *typeVar == "internalTransfer")
+		internalBool := (typeVar != nil && *typeVar == "internalTransfer")
+		internal = &internalBool
 	}
-	return map[string]any{
+	return TransactionFromMap(map[string]any{
 		"info":        transaction,
 		"id":          nil,
 		"txid":        this.SafeString(transaction, "hash"),
@@ -5978,7 +6802,7 @@ func (this *Hyperliquid) ParseTransaction(transaction any, optionalArgs ...any) 
 		"comment":     nil,
 		"internal":    internal,
 		"fee":         fee,
-	}
+	})
 }
 
 /**
@@ -5991,27 +6815,25 @@ func (this *Hyperliquid) ParseTransaction(transaction any, optionalArgs ...any) 
  * @param {string} [params.subAccountAddress] sub account user address
  * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
  */
-func (this *Hyperliquid) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchTradingFeeAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[TradingFeeInterface] {
+	ch := make(chan AsyncResult[TradingFeeInterface], 1)
 	go this.fetchTradingFeeBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchTradingFeeBody(ch chan AsyncResult[any], symbol string, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchTradingFee", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
-	var market map[string]any = this.Market(symbol)
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchTradingFee", params)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"type": "userFees",
 		"user": userAddress,
@@ -6062,10 +6884,10 @@ func (this *Hyperliquid) fetchTradingFeeBody(ch chan AsyncResult[any], symbol st
 		"userAddRate":   this.SafeString(response, "userAddRate"),
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseTradingFee(data, market)}
+	ch <- AsyncResult[TradingFeeInterface]{Value: this.ParseTradingFee(data, market)}
 	return nil
 }
-func (this *Hyperliquid) ParseTradingFee(fee map[string]any, optionalArgs ...any) map[string]any {
+func (this *Hyperliquid) ParseTradingFee(fee map[string]any, optionalArgs ...any) TradingFeeInterface {
 	//
 	//     {
 	//         "dailyUserVlm": [
@@ -6104,14 +6926,14 @@ func (this *Hyperliquid) ParseTradingFee(fee map[string]any, optionalArgs ...any
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var symbol *string = this.SafeSymbol(nil, market)
-	return map[string]any{
+	return TradingFeeInterfaceFromMap(map[string]any{
 		"info":       fee,
 		"symbol":     symbol,
 		"maker":      this.SafeNumber(fee, "userAddRate"),
 		"taker":      this.SafeNumber(fee, "userCrossRate"),
 		"percentage": nil,
 		"tierBased":  nil,
-	}
+	})
 }
 
 /**
@@ -6126,12 +6948,12 @@ func (this *Hyperliquid) ParseTradingFee(fee map[string]any, optionalArgs ...any
  * @param {string} [params.subAccountAddress] sub account user address
  * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
  */
-func (this *Hyperliquid) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchLedgerAsync(optionalArgs ...any) <-chan AsyncResult[[]LedgerEntry] {
+	ch := make(chan AsyncResult[[]LedgerEntry], 1)
 	go this.fetchLedgerBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -6142,29 +6964,27 @@ func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[any], optionalArgs 
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var userAddress *string = nil
-	var params2 any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchLedger", params)
-	userAddress = SafeStringPtr(GetValue(userAddressparams2Variable, 0))
-	params2 = GetValue(userAddressparams2Variable, 1)
+	var params2 map[string]any = nil
+	userAddress, params2 = this.HandlePublicAddress("fetchLedger", params)
 	var request map[string]any = map[string]any{
 		"type": "userNonFundingLedgerUpdates",
 		"user": userAddress,
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	var until *int64 = this.SafeInteger(params2, "until")
 	if until != nil {
 		request["endTime"] = until
-		params2 = this.Omit(params2, []any{"until"})
+		params2 = this.OmitDict(params2, []any{"until"})
 	}
 
 	r1 := <-this.PublicPostInfo(this.Extend(request, params2))
@@ -6172,7 +6992,6 @@ func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[any], optionalArgs 
 		panic(r1.Err)
 	}
 	response := r1.Value
-
 	//
 	// [
 	//     {
@@ -6186,10 +7005,12 @@ func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[any], optionalArgs 
 	//     }
 	// ]
 	//
-	ch <- AsyncResult[any]{Value: this.ParseLedger(response, nil, since, limit)}
+	var rows []any = this.InfoList(response)
+
+	ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(this.ParseLedger(rows, nil, since, limit))}
 	return nil
 }
-func (this *Hyperliquid) ParseLedgerEntry(item any, optionalArgs ...any) map[string]any {
+func (this *Hyperliquid) ParseLedgerEntry(item map[string]any, optionalArgs ...any) LedgerEntry {
 	//
 	// {
 	//     "time":1724762307531,
@@ -6204,7 +7025,7 @@ func (this *Hyperliquid) ParseLedgerEntry(item any, optionalArgs ...any) map[str
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var timestamp *int64 = this.SafeInteger(item, "time")
-	var delta map[string]any = SafeMapTyped(item, "delta")
+	var delta, _ = item["delta"].(map[string]any)
 	var fee map[string]any = nil
 	var feeCost *int64 = this.SafeInteger(delta, "fee")
 	if feeCost != nil {
@@ -6254,12 +7075,12 @@ func (this *Hyperliquid) ParseLedgerEntryType(typeVar *string) *string {
  * @param {string} [params.vaultAddress] vault address
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Hyperliquid) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -6270,24 +7091,22 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[any], optionalArg
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var userAddress *string = nil
-	var params2 any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchDepositsWithdrawals", params)
-	userAddress = SafeStringPtr(GetValue(userAddressparams2Variable, 0))
-	params2 = GetValue(userAddressparams2Variable, 1)
+	var params2 map[string]any = nil
+	userAddress, params2 = this.HandlePublicAddress("fetchDepositsWithdrawals", params)
 	var request map[string]any = map[string]any{
 		"type": "userNonFundingLedgerUpdates",
 		"user": userAddress,
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	var until *int64 = this.SafeInteger(params2, "until")
 	if until != nil {
@@ -6295,14 +7114,15 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[any], optionalArg
 			panic(ArgumentsRequired(this.Id + " fetchDeposits requires since while until is set"))
 		}
 		request["endTime"] = until
-		params2 = this.Omit(params2, []any{"until"})
+		params2 = this.OmitDict(params2, []any{"until"})
 	}
 
 	r1 := <-this.PublicPostInfo(this.Extend(request, params2))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	depositLedgerResponse := r1.Value
+	var depositLedger []any = this.InfoList(depositLedgerResponse)
 	//
 	// [
 	//     {
@@ -6316,32 +7136,29 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[any], optionalArg
 	//     }
 	// ]
 	//
-	var depositLedger []any = []any{}
-	if IsArray(response) {
-		depositLedger = ArrayTyped(response)
+	var records []any = this.ExtractTypeFromDelta(depositLedger)
+	vaultAddressOption, _ := this.HandleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	if vaultAddress == nil {
+		var filtered []any = this.FilterByArrayList(records, "type", []any{"deposit"})
+
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(filtered, nil, since, limit))}
+		return nil
 	}
-	var records any = this.ExtractTypeFromDelta(depositLedger)
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var deposits any = []any{}
-	if vaultAddress != nil {
-		for i := 0; i < GetArrayLength(records); i++ {
-			var record any = GetValue(records, i)
-			if this.SafeString(record, "type") != nil && *this.SafeString(record, "type") == "vaultDeposit" {
-				var delta any = this.SafeDict(record, "delta", map[string]any{})
-				if IsEqual(GetValue(delta, "vault"), Add("0x", vaultAddress)) {
-					AppendToArray(&deposits, record)
-				}
+	var deposits []any = []any{}
+	for i := 0; i < len(records); i++ {
+		var record map[string]any
+		record, _ = records[i].(map[string]any)
+		if this.SafeString(record, "type") != nil && *this.SafeString(record, "type") == "vaultDeposit" {
+			var delta, _ = record["delta"].(map[string]any)
+			var deltaVault string = *this.SafeString(delta, "vault", "")
+			if deltaVault == "0x"+*vaultAddress {
+				deposits = append(deposits, record)
 			}
 		}
-	} else {
-		deposits = this.FilterByArray(records, "type", []any{"deposit"}, false)
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseTransactions(deposits, nil, since, limit)}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(deposits, nil, since, limit))}
 	return nil
 }
 
@@ -6358,12 +7175,12 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[any], optionalArg
  * @param {string} [params.vaultAddress] vault address
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Hyperliquid) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -6374,36 +7191,35 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[any], optional
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var userAddress *string = nil
-	var params2 any = nil
-	userAddressparams2Variable := this.HandlePublicAddress("fetchDepositsWithdrawals", params)
-	userAddress = SafeStringPtr(GetValue(userAddressparams2Variable, 0))
-	params2 = GetValue(userAddressparams2Variable, 1)
+	var params2 map[string]any = nil
+	userAddress, params2 = this.HandlePublicAddress("fetchDepositsWithdrawals", params)
 	var request map[string]any = map[string]any{
 		"type": "userNonFundingLedgerUpdates",
 		"user": userAddress,
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	var until *int64 = this.SafeInteger(params2, "until")
 	if until != nil {
 		request["endTime"] = until
-		params2 = this.Omit(params2, []any{"until"})
+		params2 = this.OmitDict(params2, []any{"until"})
 	}
 
 	r1 := <-this.PublicPostInfo(this.Extend(request, params2))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	withdrawalLedgerResponse := r1.Value
+	var withdrawalLedger []any = this.InfoList(withdrawalLedgerResponse)
 	//
 	// [
 	//     {
@@ -6417,32 +7233,29 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[any], optional
 	//     }
 	// ]
 	//
-	var withdrawalLedger []any = []any{}
-	if IsArray(response) {
-		withdrawalLedger = ArrayTyped(response)
+	var records []any = this.ExtractTypeFromDelta(withdrawalLedger)
+	vaultAddressOption, _ := this.HandleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	if vaultAddress == nil {
+		var filtered []any = this.FilterByArrayList(records, "type", []any{"withdraw"})
+
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(filtered, nil, since, limit))}
+		return nil
 	}
-	var records any = this.ExtractTypeFromDelta(withdrawalLedger)
-	var vaultAddress any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams(params2, "fetchDepositsWithdrawals", "vaultAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var withdrawals any = []any{}
-	if vaultAddress != nil {
-		for i := 0; i < GetArrayLength(records); i++ {
-			var record any = GetValue(records, i)
-			if this.SafeString(record, "type") != nil && *this.SafeString(record, "type") == "vaultWithdraw" {
-				var delta any = this.SafeDict(record, "delta", map[string]any{})
-				if IsEqual(GetValue(delta, "vault"), Add("0x", vaultAddress)) {
-					AppendToArray(&withdrawals, record)
-				}
+	var withdrawals []any = []any{}
+	for i := 0; i < len(records); i++ {
+		var record map[string]any
+		record, _ = records[i].(map[string]any)
+		if this.SafeString(record, "type") != nil && *this.SafeString(record, "type") == "vaultWithdraw" {
+			var delta, _ = record["delta"].(map[string]any)
+			var deltaVault string = *this.SafeString(delta, "vault", "")
+			if deltaVault == "0x"+*vaultAddress {
+				withdrawals = append(withdrawals, record)
 			}
 		}
-	} else {
-		withdrawals = this.FilterByArray(records, "type", []any{"withdraw"}, false)
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseTransactions(withdrawals, nil, since, limit)}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(withdrawals, nil, since, limit))}
 	return nil
 }
 
@@ -6452,39 +7265,42 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[any], optional
  * @description Retrieves the open interest for a list of symbols
  * @param {string[]} [symbols] Unified CCXT market symbol
  * @param {object} [params] exchange specific parameters
+ * @param {string} [params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
  * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
  */
-func (this *Hyperliquid) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OpenInterest] {
+	ch := make(chan AsyncResult[map[string]OpenInterest], 1)
 	go this.fetchOpenInterestsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchOpenInterestsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
+	var request map[string]any = map[string]any{}
+	var dexName *string = this.GetDexFromSymbols("fetchOpenInterests", symbolsNormalized)
+	if dexName != nil {
+		request["dex"] = dexName
+	}
 
-	r1 := <-this.FetchSwapMarketsAsync()
+	r1 := <-this.FetchSwapMarketsAsync(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var swapMarkets any = nil
-	if r1.Value != nil {
-		swapMarkets = r1.Value
-	}
+	var swapMarkets []any = MarketInterfacesToList(r1.Value)
 
-	ch <- AsyncResult[any]{Value: this.ParseOpenInterests(swapMarkets, symbolsNormalized)}
+	ch <- AsyncResult[map[string]OpenInterest]{Value: OpenInterestMapFromMap(this.ParseOpenInterests(swapMarkets, symbolsNormalized))}
 	return nil
 }
 
@@ -6496,20 +7312,20 @@ func (this *Hyperliquid) fetchOpenInterestsBody(ch chan AsyncResult[any], option
  * @param {object} [params] exchange specific parameters
  * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
  */
-func (this *Hyperliquid) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Hyperliquid) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OpenInterest] {
+	ch := make(chan AsyncResult[OpenInterest], 1)
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchOpenInterestBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Hyperliquid) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var symbolValue any = this.Symbol(symbol)
-	if this.Markets == nil {
+	var symbolValue string = this.Symbol(&symbol)
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6519,13 +7335,13 @@ func (this *Hyperliquid) fetchOpenInterestBody(ch chan AsyncResult[map[string]an
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ois := r1.Value
-	var openInterest map[string]any = SafeMapTyped(ois, symbolValue)
+	var ois map[string]OpenInterest = r1.Value
+	var openInterest OpenInterest = ois[symbolValue]
 
-	ch <- AsyncResult[map[string]any]{Value: openInterest}
+	ch <- AsyncResult[OpenInterest]{Value: openInterest}
 	return nil
 }
-func (this *Hyperliquid) ParseOpenInterest(interest any, optionalArgs ...any) map[string]any {
+func (this *Hyperliquid) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
 	//
 	//  {
 	//      szDecimals: '2',
@@ -6546,9 +7362,15 @@ func (this *Hyperliquid) ParseOpenInterest(interest any, optionalArgs ...any) ma
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var interestValue map[string]any = this.SafeDictMap(interest, "info", map[string]any{})
+	var interestValue map[string]any
+	if interestMap, ok := interest.(map[string]any); ok {
+		interestValue, _ = interestMap["info"].(map[string]any)
+	}
+	if interestValue == nil {
+		interestValue = map[string]any{}
+	}
 	var coin *string = this.SafeString(interestValue, "name")
-	var marketId any = nil
+	var marketId *string = nil
 	if coin != nil {
 		marketId = this.CoinToMarketId(coin)
 	}
@@ -6573,12 +7395,12 @@ func (this *Hyperliquid) ParseOpenInterest(interest any, optionalArgs ...any) ma
  * @param {string} [params.subAccountAddress] sub account user address
  * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
  */
-func (this *Hyperliquid) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingHistory] {
+	ch := make(chan AsyncResult[[]FundingHistory], 1)
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -6589,9 +7411,9 @@ func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[any], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6600,15 +7422,13 @@ func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[any], optio
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	userAddressparamsPublicAddressVariable := this.HandlePublicAddress("fetchFundingHistory", params)
-	var userAddress *string = SafeStringPtr(GetValue(userAddressparamsPublicAddressVariable, 0))
-	var paramsPublicAddress map[string]any = MapTyped(GetValue(userAddressparamsPublicAddressVariable, 1))
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchFundingHistory", params)
 	var request map[string]any = map[string]any{
 		"user": userAddress,
 		"type": "userFunding",
 	}
 	if since != nil {
-		request["startTime"] = since
+		request["startTime"] = *since
 	}
 	var until *int64 = this.SafeInteger(paramsPublicAddress, "until")
 	var paramsOmitted map[string]any = this.OmitDict(paramsPublicAddress, "until")
@@ -6620,7 +7440,8 @@ func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[any], optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	fundingResponse := r1.Value
+	var response []any = this.InfoList(fundingResponse)
 
 	//
 	// [
@@ -6638,10 +7459,10 @@ func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[any], optio
 	//     }
 	// ]
 	//
-	ch <- AsyncResult[any]{Value: this.ParseIncomes(response, market, since, limit)}
+	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.ParseIncomes(response, market, since, limit))}
 	return nil
 }
-func (this *Hyperliquid) ParseIncome(income any, optionalArgs ...any) any {
+func (this *Hyperliquid) ParseIncome(income map[string]any, optionalArgs ...any) map[string]any {
 	//
 	// {
 	//     "time": 1734026400057,
@@ -6660,9 +7481,9 @@ func (this *Hyperliquid) ParseIncome(income any, optionalArgs ...any) any {
 	_ = market
 	var id *string = this.SafeString(income, "hash")
 	var timestamp *int64 = this.SafeInteger(income, "time")
-	var delta map[string]any = SafeMapTyped(income, "delta")
+	var delta, _ = income["delta"].(map[string]any)
 	var coin *string = this.SafeString(delta, "coin")
-	var marketId any = nil
+	var marketId *string = nil
 	if coin != nil {
 		marketId = this.CoinToMarketId(coin)
 	}
@@ -6690,17 +7511,17 @@ func (this *Hyperliquid) ParseIncome(income any, optionalArgs ...any) any {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a response object
  */
-func (this *Hyperliquid) ReserveRequestWeightAsync(weight any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) ReserveRequestWeightAsync(weight any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.reserveRequestWeightBody(ch, weight, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) reserveRequestWeightBody(ch chan AsyncResult[any], weight any, optionalArgs ...any) any {
+func (this *Hyperliquid) reserveRequestWeightBody(ch chan AsyncResult[map[string]any], weight any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
@@ -6708,9 +7529,104 @@ func (this *Hyperliquid) reserveRequestWeightBody(ch chan AsyncResult[any], weig
 		"type":   "reserveRequestWeight",
 		"weight": weight,
 	}
-	var signature any = this.SignL1Action(action, nonce)
+	var signature map[string]any = this.SignL1Action(action, nonce)
 	request["action"] = action
 	request["signature"] = signature
+
+	r := <-this.PrivatePostExchange(this.Extend(request, params))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var response map[string]any = r.Value
+
+	ch <- AsyncResult[map[string]any]{Value: response}
+	return nil
+}
+func (this *Hyperliquid) BuildApproveAgentSig(message map[string]any) map[string]any {
+	var messageTypes map[string]any = map[string]any{
+		"HyperliquidTransaction:ApproveAgent": []any{map[string]any{
+			"name": "hyperliquidChain",
+			"type": "string",
+		}, map[string]any{
+			"name": "agentAddress",
+			"type": "address",
+		}, map[string]any{
+			"name": "agentName",
+			"type": "string",
+		}, map[string]any{
+			"name": "nonce",
+			"type": "uint64",
+		}},
+	}
+	return this.SignUserSignedAction(messageTypes, message)
+}
+
+/**
+ * @method
+ * @name hyperliquid#approveAgent
+ * @description approves an API wallet (agent) that can trade on behalf of the account but can not withdraw, the request must be signed with the private key of the main wallet, not with the one of an API wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets#api-wallets
+ * @param {string} agentAddress the address of the API wallet to approve
+ * @param {string} [agentName] the name of the API wallet, an account has a single unnamed API wallet, which is replaced when another unnamed one is approved, and up to 3 named ones, append ' valid_until <timestamp in ms>' to the name to set an expiration of at most 180 days
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) ApproveAgentAsync(agentAddress any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.approveAgentBody(ch, agentAddress, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) approveAgentBody(ch chan AsyncResult[any], agentAddress any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var agentName *string = GetArgStringPtr(optionalArgs, 0, nil)
+	_ = agentName
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	var nonce int64 = this.IncrementingNonce()
+	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
+	var hyperliquidChain string
+	if isSandboxMode != nil && *isSandboxMode {
+		hyperliquidChain = "Testnet"
+	} else {
+		hyperliquidChain = "Mainnet"
+	}
+	// the name is always part of the signed message, it is empty for the unnamed API wallet
+	var payload map[string]any = map[string]any{
+		"hyperliquidChain": hyperliquidChain,
+		"agentAddress":     agentAddress,
+		"nonce":            nonce,
+	}
+	if agentName == nil {
+		payload["agentName"] = ""
+	} else {
+		payload["agentName"] = agentName
+	}
+	var sig map[string]any = this.BuildApproveAgentSig(payload)
+	var action map[string]any = map[string]any{
+		"hyperliquidChain": hyperliquidChain,
+		"signatureChainId": "0x66eee",
+		"agentAddress":     agentAddress,
+		"nonce":            nonce,
+		"type":             "approveAgent",
+	}
+	if agentName != nil {
+		action["agentName"] = agentName
+	}
+	var request map[string]any = map[string]any{
+		"action":    action,
+		"nonce":     nonce,
+		"signature": sig,
+	}
+	//
+	//     {
+	//         "status": "ok",
+	//         "response": {
+	//             "type": "default"
+	//         }
+	//     }
+	//
 
 	r := <-this.PrivatePostExchange(this.Extend(request, params))
 	if r.Err != nil {
@@ -6724,24 +7640,1181 @@ func (this *Hyperliquid) reserveRequestWeightBody(ch chan AsyncResult[any], weig
 
 /**
  * @method
- * @name hyperliquid#createAccount
+ * @name hyperliquid#noop
+ * @description sends an action that does nothing but marks the nonce as used, which invalidates a pending request sent with the same nonce, it can be a more effective way to cancel in-flight orders than a cancel
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop
+ * @param {int} [nonce] the nonce to mark as used, a new one is generated when omitted
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.vaultAddress] the vault or sub-account address to send the action for
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) NoopAsync(optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.noopBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) noopBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var nonce *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
+	_ = nonce
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	var action map[string]any = map[string]any{
+		"type": "noop",
+	}
+
+	r := <-this.PostL1ActionAsync(action, nonce, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[any]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#claimRewards
+ * @description claims the rewards earned by the account
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#claim-rewards
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) ClaimRewardsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.claimRewardsBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) claimRewardsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var action map[string]any = map[string]any{
+		"type": "claimRewards",
+	}
+
+	r := <-this.PostL1ActionAsync(action, nil, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[any]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#postL1Action
+ * @description signs an L1 action that has no market or order data and posts it to the exchange endpoint
+ * @param {object} action the action to sign and send
+ * @param {int} [nonce] the nonce to sign with, a new one is generated when omitted
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.vaultAddress] the vault or sub-account address to send the action for
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) PostL1ActionAsync(action map[string]any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.postL1ActionBody(ch, action, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) postL1ActionBody(ch chan AsyncResult[any], action map[string]any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	nonce := GetArg(optionalArgs, 0, nil)
+	_ = nonce
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	var requestNonce any
+	if nonce == nil {
+		requestNonce = this.IncrementingNonce()
+	} else {
+		requestNonce = nonce
+	}
+	vaultAddressOption, paramsVault := this.HandleOptionStringAndParams(params, "createOrder", "vaultAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var signature map[string]any = this.SignL1Action(action, requestNonce, vaultAddress)
+	var request map[string]any = map[string]any{
+		"action":    action,
+		"nonce":     requestNonce,
+		"signature": signature,
+	}
+	if vaultAddress != nil {
+		request["vaultAddress"] = vaultAddress
+	}
+	//
+	//     {
+	//         "status": "ok",
+	//         "response": {
+	//             "type": "default"
+	//         }
+	//     }
+	//
+
+	r := <-this.PrivatePostExchange(this.Extend(request, paramsVault))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Raw
+
+	ch <- AsyncResult[any]{Value: response}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#usdSend
+ * @description sends USDC from the perp balance to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer
+ * @param {float} amount the amount of USDC to send
+ * @param {string} address the address to send to
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) UsdSendAsync(amount any, address any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.usdSendBody(ch, amount, address, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) usdSendBody(ch chan AsyncResult[any], amount any, address any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	this.CheckAddress(address)
+	var nonce int64 = this.IncrementingNonce()
+	var messageTypes []any = []any{map[string]any{
+		"name": "hyperliquidChain",
+		"type": "string",
+	}, map[string]any{
+		"name": "destination",
+		"type": "string",
+	}, map[string]any{
+		"name": "amount",
+		"type": "string",
+	}, map[string]any{
+		"name": "time",
+		"type": "uint64",
+	}}
+	var message map[string]any = map[string]any{
+		"hyperliquidChain": this.HyperliquidChainName(),
+		"destination":      address,
+		"amount":           this.NumberToString(amount),
+		"time":             nonce,
+	}
+
+	r := <-this.PostUserSignedActionAsync("usdSend", "HyperliquidTransaction:UsdSend", messageTypes, message, nonce, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[any]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#spotSend
+ * @description sends a spot asset to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer
+ * @param {string} code unified currency code of the asset to send
+ * @param {float} amount the amount to send
+ * @param {string} address the address to send to
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) SpotSendAsync(code string, amount any, address any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.spotSendBody(ch, code, amount, address, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) spotSendBody(ch chan AsyncResult[any], code string, amount any, address any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	this.CheckAddress(address)
+	var currency map[string]any = this.Currency(&code)
+	var currencyInfo, _ = currency["info"].(map[string]any)
+	var nonce int64 = this.IncrementingNonce()
+	var messageTypes []any = []any{map[string]any{
+		"name": "hyperliquidChain",
+		"type": "string",
+	}, map[string]any{
+		"name": "destination",
+		"type": "string",
+	}, map[string]any{
+		"name": "token",
+		"type": "string",
+	}, map[string]any{
+		"name": "amount",
+		"type": "string",
+	}, map[string]any{
+		"name": "time",
+		"type": "uint64",
+	}}
+	var message map[string]any = map[string]any{
+		"hyperliquidChain": this.HyperliquidChainName(),
+		"destination":      address,
+		"token":            *this.SafeString(currencyInfo, "name", "") + ":" + *this.SafeString(currencyInfo, "tokenId", ""),
+		"amount":           this.NumberToString(amount),
+		"time":             nonce,
+	}
+
+	r1 := <-this.PostUserSignedActionAsync("spotSend", "HyperliquidTransaction:SpotSend", messageTypes, message, nonce, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- AsyncResult[any]{Value: r1.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#stakingDeposit
+ * @description moves HYPE from the spot balance into the staking balance, where it can be delegated to validators or used to pay priority fees, the request must be signed with the private key of the main wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking
+ * @param {float} amount the amount of HYPE to move into staking
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) StakingDepositAsync(amount any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.stakingDepositBody(ch, amount, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) stakingDepositBody(ch chan AsyncResult[any], amount any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var nonce int64 = this.IncrementingNonce()
+	var messageTypes []any = []any{map[string]any{
+		"name": "hyperliquidChain",
+		"type": "string",
+	}, map[string]any{
+		"name": "wei",
+		"type": "uint64",
+	}, map[string]any{
+		"name": "nonce",
+		"type": "uint64",
+	}}
+	var message map[string]any = map[string]any{
+		"hyperliquidChain": this.HyperliquidChainName(),
+		"wei":              this.HypeToWei(amount),
+		"nonce":            nonce,
+	}
+
+	r := <-this.PostUserSignedActionAsync("cDeposit", "HyperliquidTransaction:CDeposit", messageTypes, message, nonce, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[any]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#stakingWithdraw
+ * @description moves HYPE from the staking balance back to the spot balance, the amount goes through a 7 day unstaking queue, the request must be signed with the private key of the main wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking
+ * @param {float} amount the amount of HYPE to move out of staking
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) StakingWithdrawAsync(amount any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.stakingWithdrawBody(ch, amount, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) stakingWithdrawBody(ch chan AsyncResult[any], amount any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var nonce int64 = this.IncrementingNonce()
+	var messageTypes []any = []any{map[string]any{
+		"name": "hyperliquidChain",
+		"type": "string",
+	}, map[string]any{
+		"name": "wei",
+		"type": "uint64",
+	}, map[string]any{
+		"name": "nonce",
+		"type": "uint64",
+	}}
+	var message map[string]any = map[string]any{
+		"hyperliquidChain": this.HyperliquidChainName(),
+		"wei":              this.HypeToWei(amount),
+		"nonce":            nonce,
+	}
+
+	r := <-this.PostUserSignedActionAsync("cWithdraw", "HyperliquidTransaction:CWithdraw", messageTypes, message, nonce, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[any]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#tokenDelegate
+ * @description delegates HYPE of the staking balance to a validator, or undelegates it, a delegation is locked for 1 day, the request must be signed with the private key of the main wallet
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator
+ * @param {string} validator the address of the validator
+ * @param {float} amount the amount of HYPE to delegate or undelegate
+ * @param {boolean} [isUndelegate] true to undelegate, false (default) to delegate
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) TokenDelegateAsync(validator any, amount any, isUndelegate bool, params map[string]any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.tokenDelegateBody(ch, validator, amount, isUndelegate, params)
+	return ch
+}
+func (this *Hyperliquid) tokenDelegateBody(ch chan AsyncResult[any], validator any, amount any, isUndelegate bool, params map[string]any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	this.CheckAddress(validator)
+	var nonce int64 = this.IncrementingNonce()
+	var messageTypes []any = []any{map[string]any{
+		"name": "hyperliquidChain",
+		"type": "string",
+	}, map[string]any{
+		"name": "validator",
+		"type": "address",
+	}, map[string]any{
+		"name": "wei",
+		"type": "uint64",
+	}, map[string]any{
+		"name": "isUndelegate",
+		"type": "bool",
+	}, map[string]any{
+		"name": "nonce",
+		"type": "uint64",
+	}}
+	var message map[string]any = map[string]any{
+		"hyperliquidChain": this.HyperliquidChainName(),
+		"validator":        validator,
+		"wei":              this.HypeToWei(amount),
+		"isUndelegate":     isUndelegate,
+		"nonce":            nonce,
+	}
+
+	r := <-this.PostUserSignedActionAsync("tokenDelegate", "HyperliquidTransaction:TokenDelegate", messageTypes, message, nonce, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- AsyncResult[any]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#hyperliquidChainName
+ * @description the chain name that user-signed actions are signed for
+ * @returns {string} 'Testnet' in sandbox mode, 'Mainnet' otherwise
+ */
+func (this *Hyperliquid) HyperliquidChainName() string {
+	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
+	var branchValue string
+	if isSandboxMode != nil && *isSandboxMode {
+		branchValue = "Testnet"
+	} else {
+		branchValue = "Mainnet"
+	}
+	return branchValue
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#hypeToWei
+ * @description converts an amount of HYPE to wei, the unit used by the staking actions, HYPE has 8 decimals
+ * @param {float} amount the amount of HYPE
+ * @returns {int} the amount in wei
+ */
+func (this *Hyperliquid) HypeToWei(amount any) int64 {
+	return this.ParseToInt(Precise.StringMul(this.NumberToString(amount), "100000000"))
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#postUserSignedAction
+ * @description signs a user-signed action with the EIP-712 types given and posts it to the exchange endpoint
+ * @param {string} actionType the type of the action
+ * @param {string} primaryType the EIP-712 primary type of the message
+ * @param {object[]} messageTypes the EIP-712 fields of the message
+ * @param {object} message the message to sign, its fields are sent as the action
+ * @param {int} nonce the nonce of the request
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a response object
+ */
+func (this *Hyperliquid) PostUserSignedActionAsync(actionType string, primaryType string, messageTypes []any, message map[string]any, nonce int64, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.postUserSignedActionBody(ch, actionType, primaryType, messageTypes, message, nonce, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) postUserSignedActionBody(ch chan AsyncResult[any], actionType string, primaryType string, messageTypes []any, message map[string]any, nonce int64, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var types map[string]any = map[string]any{}
+	types[primaryType] = messageTypes
+	var signature map[string]any = this.SignUserSignedAction(types, message)
+	var action map[string]any = this.Extend(message, map[string]any{
+		"signatureChainId": "0x66eee",
+		"type":             actionType,
+	})
+	var request map[string]any = map[string]any{
+		"action":    action,
+		"nonce":     nonce,
+		"signature": signature,
+	}
+	//
+	//     {
+	//         "status": "ok",
+	//         "response": {
+	//             "type": "default"
+	//         }
+	//     }
+	//
+
+	r := <-this.PrivatePostExchange(this.Extend(request, params))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Raw
+
+	ch <- AsyncResult[any]{Value: response}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchApprovedBuilders
+ * @description fetch the addresses of the builders the user approved a builder fee for
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {string[]} a list of builder addresses
+ */
+func (this *Hyperliquid) FetchApprovedBuildersAsync(optionalArgs ...any) <-chan AsyncResult[[]string] {
+	ch := make(chan AsyncResult[[]string], 1)
+	go this.fetchApprovedBuildersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchApprovedBuildersBody(ch chan AsyncResult[[]string], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchApprovedBuilders", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchApprovedBuilders", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
+	var request map[string]any = map[string]any{
+		"type": "approvedBuilders",
+		"user": userAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+	//
+	//     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
+	//
+	var rows []any = this.InfoList(response)
+	var result []any = []any{}
+	for i := 0; i < len(rows); i++ {
+		var item *string = this.SafeString(rows, i)
+		if item != nil {
+			result = append(result, *item)
+		}
+	}
+
+	ch <- AsyncResult[[]string]{Value: StringSliceFromList(result)}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchVaultDetails
+ * @description fetch the details of a vault, its leader, description, portfolio history, apr and followers
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-details-for-a-vault
+ * @param {string} vaultAddress the address of the vault
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] a user address, when provided the response includes the state of that user as a follower of the vault
+ * @returns {object} the vault details as returned by the exchange
+ */
+func (this *Hyperliquid) FetchVaultDetailsAsync(vaultAddress any, optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.fetchVaultDetailsBody(ch, vaultAddress, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchVaultDetailsBody(ch chan AsyncResult[any], vaultAddress any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var request map[string]any = map[string]any{
+		"type":         "vaultDetails",
+		"vaultAddress": vaultAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, params))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+
+	//
+	//     {
+	//         "name": "Test",
+	//         "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+	//         "leader": "0x677d831aef5328190852e24f13c46cac05f984e7",
+	//         "description": "This community-owned vault provides liquidity to Hyperliquid",
+	//         "portfolio": [
+	//             [ "day", { "accountValueHistory": [ [ 1734397526634, "329265410.90790099" ] ], "pnlHistory": [ [ 1734397526634, "0.0" ] ], "vlm": "0.0" } ]
+	//         ],
+	//         "apr": 0.36387129259090006,
+	//         "followerState": null,
+	//         "leaderFraction": 0.0007904828725729887,
+	//         "leaderCommission": 0,
+	//         "followers": [ { "user": "0x005844b2ffb2e122cf4244be7dbcb4f84924907c", "vaultEquity": "714491.71026243", "pnl": "3203.43553709", "allTimePnl": "79843.74476046", "daysFollowing": 388, "vaultEntryTime": 1700926145201, "lockupUntil": 1734824439201 } ],
+	//         "maxDistributable": 94856870.164485,
+	//         "maxWithdrawable": 742557.680863,
+	//         "isClosed": false,
+	//         "relationship": { "type": "parent", "data": { "childAddresses": [ "0x010461c14e146ac35fe42271bdc1134ee31c703a" ] } },
+	//         "allowDeposits": true,
+	//         "alwaysCloseOnWithdraw": false
+	//     }
+	//
+	ch <- AsyncResult[any]{Value: response}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingDelegations
+ * @description fetch the amounts of HYPE the user delegated to each validator
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of delegations as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingDelegationsAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
+	go this.fetchStakingDelegationsBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchStakingDelegationsBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingDelegations", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingDelegations", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
+	var request map[string]any = map[string]any{
+		"type": "delegations",
+		"user": userAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+
+	//
+	//     [
+	//         {
+	//             "validator": "0x5ac99df645f3414876c816caa18b2d234024b487",
+	//             "amount": "12060.16529862",
+	//             "lockedUntilTimestamp": 1735466781353
+	//         }
+	//     ]
+	//
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(this.InfoList(response))}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingSummary
+ * @description fetch the staking balances of the user, the undelegated amount is the one priority fees are paid from
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object} the staking summary as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingSummaryAsync(optionalArgs ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	go this.fetchStakingSummaryBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchStakingSummaryBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingSummary", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingSummary", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
+	var request map[string]any = map[string]any{
+		"type": "delegatorSummary",
+		"user": userAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+
+	//
+	//     {
+	//         "delegated": "12060.16529862",
+	//         "undelegated": "0.0",
+	//         "totalPendingWithdrawal": "0.0",
+	//         "nPendingWithdrawals": 0
+	//     }
+	//
+	ch <- AsyncResult[any]{Value: response}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingHistory
+ * @description fetch the history of the staking deposits, withdrawals, delegations and undelegations of the user
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of staking events as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
+	go this.fetchStakingHistoryBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchStakingHistoryBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingHistory", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingHistory", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
+	var request map[string]any = map[string]any{
+		"type": "delegatorHistory",
+		"user": userAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+
+	//
+	//     [
+	//         {
+	//             "time": 1735380381353,
+	//             "hash": "0x55492465cb523f90815a041a226ba90147008d4b221a24ae8dc35a0dbede4ea4",
+	//             "delta": {
+	//                 "delegate": {
+	//                     "validator": "0x5ac99df645f3414876c816caa18b2d234024b487",
+	//                     "amount": "10000.0",
+	//                     "isUndelegate": false
+	//                 }
+	//             }
+	//         }
+	//     ]
+	//
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(this.InfoList(response))}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingRewards
+ * @description fetch the staking rewards earned by the user
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of staking rewards as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingRewardsAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
+	go this.fetchStakingRewardsBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchStakingRewardsBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var userAddress *string = nil
+	userAddress, _ = this.HandlePublicAddress("fetchStakingRewards", params)
+	var paramsPublicAddress map[string]any = nil
+	_, paramsPublicAddress = this.HandlePublicAddress("fetchStakingRewards", params)
+	if paramsPublicAddress == nil {
+		paramsPublicAddress = map[string]any{}
+	}
+	var request map[string]any = map[string]any{
+		"type": "delegatorRewards",
+		"user": userAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+
+	//
+	//     [
+	//         {
+	//             "time": 1736726400073,
+	//             "source": "delegation",
+	//             "totalAmount": "0.73117184"
+	//         }
+	//     ]
+	//
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(this.InfoList(response))}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchAccounts
+ * @description fetch the sub-accounts of a master account
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] the master account address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
+ */
+func (this *Hyperliquid) FetchAccountsAsync(optionalArgs ...any) <-chan AsyncResult[[]Account] {
+	ch := make(chan AsyncResult[[]Account], 1)
+	go this.fetchAccountsBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchAccounts", params)
+	var request map[string]any = map[string]any{
+		"type": "subAccounts",
+		"user": userAddress,
+	}
+
+	r := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+	//
+	//     [
+	//         {
+	//             "name": "Test",
+	//             "subAccountUser": "0x035605fc2f24d65300227189025e90a0d947f16c",
+	//             "master": "0x8c967e73e6b15087c42a10d344cff4c96d877f1d",
+	//             "clearinghouseState": {
+	//                 "marginSummary": { "accountValue": "29.78001", "totalNtlPos": "0.0", "totalRawUsd": "29.78001", "totalMarginUsed": "0.0" },
+	//                 "crossMarginSummary": { "accountValue": "29.78001", "totalNtlPos": "0.0", "totalRawUsd": "29.78001", "totalMarginUsed": "0.0" },
+	//                 "crossMaintenanceMarginUsed": "0.0",
+	//                 "withdrawable": "29.78001",
+	//                 "assetPositions": [],
+	//                 "time": 1733968369395
+	//             },
+	//             "spotState": {
+	//                 "balances": [ { "coin": "USDC", "token": 0, "total": "0.22", "hold": "0.0", "entryNtl": "0.0" } ]
+	//             }
+	//         }
+	//     ]
+	//
+	// the response is null when the account has no sub-accounts
+	var rows []any = this.InfoList(response)
+	var result []any = []any{}
+	for i := 0; i < len(rows); i++ {
+		rowsDict621044, _ := rows[i].(map[string]any)
+		if rowsDict621044 == nil {
+			rowsDict621044 = map[string]any{}
+		}
+		result = append(result, this.ParseAccount(rowsDict621044))
+	}
+
+	ch <- AsyncResult[[]Account]{Value: AccountsFromList(result)}
+	return nil
+}
+func (this *Hyperliquid) ParseAccount(account map[string]any) map[string]any {
+	return map[string]any{
+		"id":   this.SafeString(account, "subAccountUser"),
+		"type": "subaccount",
+		"name": this.SafeString(account, "name"),
+		"code": nil,
+		"info": account,
+	}
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchCrossBorrowRates
+ * @description fetch the borrow interest rates of all currencies of the borrow/lend protocol
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a list of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
+ */
+func (this *Hyperliquid) FetchCrossBorrowRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]CrossBorrowRate] {
+	ch := make(chan AsyncResult[map[string]CrossBorrowRate], 1)
+	go this.fetchCrossBorrowRatesBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[string]CrossBorrowRate], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var request map[string]any = map[string]any{
+		"type": "allBorrowLendReserveStates",
+	}
+
+	r1 := <-this.PublicPostInfo(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	response := r1.Value
+	//
+	//     [
+	//         [
+	//             0,
+	//             {
+	//                 "borrowYearlyRate": "0.05",
+	//                 "supplyYearlyRate": "0.0249808267",
+	//                 "balance": "284714721.5832400322",
+	//                 "utilization": "0.5551294814",
+	//                 "oraclePx": "1.0",
+	//                 "ltv": "0.0",
+	//                 "totalSupplied": "639994288.7804760933",
+	//                 "totalBorrowed": "355279697.6056296229"
+	//             }
+	//         ]
+	//     ]
+	//
+	var rows []any = this.InfoList(response)
+	var rates map[string]any = map[string]any{}
+	for i := 0; i < len(rows); i++ {
+		var reserve, _ = rows[i].([]any)
+		var reserveState map[string]any
+		if 1 < len(reserve) {
+			reserveState, _ = reserve[1].(map[string]any)
+		}
+		if reserveState == nil {
+			reserveState = map[string]any{}
+		}
+		var rate map[string]any = this.ParseBorrowRate(this.Extend(reserveState, map[string]any{
+			"token": this.SafeString(reserve, 0),
+		}))
+		var code string = *this.SafeString(rate, "currency", "")
+		rates[code] = rate
+	}
+
+	ch <- AsyncResult[map[string]CrossBorrowRate]{Value: CrossBorrowRateMapFromMap(rates)}
+	return nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchCrossBorrowRate
+ * @description fetch the borrow interest rate of a currency of the borrow/lend protocol
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state
+ * @param {string} code unified currency code
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
+ */
+func (this *Hyperliquid) FetchCrossBorrowRateAsync(code string, optionalArgs ...any) <-chan AsyncResult[CrossBorrowRate] {
+	ch := make(chan AsyncResult[CrossBorrowRate], 1)
+	go this.fetchCrossBorrowRateBody(ch, code, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorrowRate], code string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var currency map[string]any = this.Currency(&code)
+	var request map[string]any = map[string]any{
+		"type":  "borrowLendReserveState",
+		"token": this.ParseToInt(currency["id"]),
+	}
+
+	r1 := <-this.PublicPostInfo(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	response := r1.Value
+
+	//
+	//     {
+	//         "borrowYearlyRate": "0.05",
+	//         "supplyYearlyRate": "0.0008245002",
+	//         "balance": "3245939.4732256099",
+	//         "utilization": "0.018322226",
+	//         "oraclePx": "1.0",
+	//         "ltv": "0.0",
+	//         "totalSupplied": "3306509.7335290499",
+	//         "totalBorrowed": "60582.61869494"
+	//     }
+	//
+	ch <- AsyncResult[CrossBorrowRate]{Value: CrossBorrowRateFromMap(this.ParseBorrowRate(this.Extend(response, map[string]any{
+		"token": currency["id"],
+	}), currency))}
+	return nil
+}
+
+/**
+ * @method
+ * @ignore
+ * @name hyperliquid#tokenIndexToCurrencyCode
+ * @description resolves the index of a spot token, as used by the borrow/lend endpoints, to its unified currency code
+ * @param {string} tokenIndex the index of the token
+ * @returns {string} the unified currency code
+ */
+func (this *Hyperliquid) TokenIndexToCurrencyCode(tokenIndex *string) *string {
+	var cachedCurrencies, _ = SafeMapGet(this.Options, "cachedCurrenciesById").(map[string]any)
+	var tokenName *string = this.SafeString(cachedCurrencies, tokenIndex)
+	if tokenName != nil {
+		return this.SafeCurrencyCode(tokenName)
+	}
+	// the cache is filled by fetchCurrencies, look the index of the spot token up in the currencies when they were set from elsewhere
+	var currencies map[string]any = SafeMapView(this.Currencies)
+	var codes []string = nil
+	if currencies != nil {
+		codes = make([]string, 0, len(currencies))
+		for objectKey := range currencies {
+			codes = append(codes, objectKey)
+		}
+	}
+	for i := 0; i < len(codes); i++ {
+		var code string = codes[i]
+		var currency, _ = currencies[code].(map[string]any)
+		var currencyInfo, _ = currency["info"].(map[string]any)
+		if this.SafeString(currencyInfo, "index") == tokenIndex || (this.SafeString(currencyInfo, "index") != nil && tokenIndex != nil && *this.SafeString(currencyInfo, "index") == *tokenIndex) {
+			retStrVal := code
+			return &retStrVal
+		}
+	}
+	return this.SafeCurrencyCode(tokenIndex)
+}
+func (this *Hyperliquid) ParseBorrowRate(info any, optionalArgs ...any) map[string]any {
+	//
+	//     {
+	//         "token": "0",
+	//         "borrowYearlyRate": "0.05",
+	//         "supplyYearlyRate": "0.0249808267",
+	//         "balance": "284714721.5832400322",
+	//         "utilization": "0.5551294814",
+	//         "oraclePx": "1.0",
+	//         "ltv": "0.0",
+	//         "totalSupplied": "639994288.7804760933",
+	//         "totalBorrowed": "355279697.6056296229"
+	//     }
+	//
+	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = currency
+	return map[string]any{
+		"currency":  this.TokenIndexToCurrencyCode(this.SafeString(info, "token")),
+		"rate":      this.SafeNumber(info, "borrowYearlyRate"),
+		"period":    31536000000,
+		"timestamp": nil,
+		"datetime":  nil,
+		"info":      info,
+	}
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchBorrowInterest
+ * @description fetch the interest owed by the user for the currencies borrowed from the borrow/lend protocol
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state
+ * @param {string} [code] unified currency code
+ * @param {string} [symbol] not used by hyperliquid fetchBorrowInterest
+ * @param {int} [since] not used by hyperliquid fetchBorrowInterest, the exchange returns the current state only
+ * @param {int} [limit] the maximum number of structures to retrieve
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
+ */
+func (this *Hyperliquid) FetchBorrowInterestAsync(optionalArgs ...any) <-chan AsyncResult[[]BorrowInterest] {
+	ch := make(chan AsyncResult[[]BorrowInterest], 1)
+	go this.fetchBorrowInterestBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hyperliquid) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInterest], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
+	_ = code
+	var symbol *string = GetArgStringPtr(optionalArgs, 1, nil)
+	_ = symbol
+	var since *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
+	_ = since
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 3, nil)
+	_ = limit
+	var params map[string]any = GetArgMap(optionalArgs, 4, map[string]any{})
+	_ = params
+	if SafeMapIsNil(this.Markets) {
+
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchBorrowInterest", params)
+	var request map[string]any = map[string]any{
+		"type": "borrowLendUserState",
+		"user": userAddress,
+	}
+
+	r1 := <-this.PublicPostInfo(this.Extend(request, paramsPublicAddress))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	response := r1.Value
+	//
+	//     {
+	//         "tokenToState": [
+	//             [
+	//                 0,
+	//                 {
+	//                     "borrow": { "basis": "100.0", "value": "100.25" },
+	//                     "supply": { "basis": "0.0", "value": "0.0" }
+	//                 }
+	//             ]
+	//         ],
+	//         "health": "healthy",
+	//         "healthFactor": null
+	//     }
+	//
+	var tokenToState []any
+	if responseMap, ok := response.(map[string]any); ok {
+		tokenToState, _ = responseMap["tokenToState"].([]any)
+	}
+	var interests []any = []any{}
+	for i := 0; i < len(tokenToState); i++ {
+		var tokenState, _ = tokenToState[i].([]any)
+		var state map[string]any
+		if 1 < len(tokenState) {
+			state, _ = tokenState[1].(map[string]any)
+		}
+		if state == nil {
+			state = map[string]any{}
+		}
+		var borrow, _ = state["borrow"].(map[string]any)
+		// tokens that are only supplied have nothing borrowed
+		if Precise.StringGt(this.SafeString(borrow, "value", "0"), "0") {
+			interests = append(interests, this.Extend(state, map[string]any{
+				"token": this.SafeString(tokenState, 0),
+			}))
+		}
+	}
+	var parsed []any = this.ParseBorrowInterests(interests)
+
+	ch <- AsyncResult[[]BorrowInterest]{Value: BorrowInterestsFromList(this.FilterByCurrencySinceLimit(parsed, code, nil, limit, false))}
+	return nil
+}
+func (this *Hyperliquid) ParseBorrowInterest(info map[string]any, optionalArgs ...any) BorrowInterest {
+	//
+	//     {
+	//         "token": "0",
+	//         "borrow": { "basis": "100.0", "value": "100.25" },
+	//         "supply": { "basis": "0.0", "value": "0.0" }
+	//     }
+	//
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = market
+	var borrow, _ = info["borrow"].(map[string]any)
+	var borrowed *string = this.SafeString(borrow, "value")
+	// the basis is the amount borrowed, the value includes the interest accrued since
+	var interest *string = Precise.StringSub(borrowed, this.SafeString(borrow, "basis"))
+	return BorrowInterestFromMap(map[string]any{
+		"info":           info,
+		"symbol":         nil,
+		"currency":       this.TokenIndexToCurrencyCode(this.SafeString(info, "token")),
+		"interest":       this.ParseNumber(interest),
+		"interestRate":   nil,
+		"amountBorrowed": this.ParseNumber(borrowed),
+		"marginMode":     "cross",
+		"timestamp":      nil,
+		"datetime":       nil,
+	})
+}
+
+/**
+ * @method
+ * @name hyperliquid#createSubAccount
  * @description creates a sub-account under the main account
  * @param {string} name the name of the sub-account
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.expiresAfter] time in ms after which the sub-account will expire
  * @returns {object} a response object
  */
-func (this *Hyperliquid) CreateSubAccountAsync(name string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Hyperliquid) CreateSubAccountAsync(name string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.createSubAccountBody(ch, name, optionalArgs...)
 	return ch
 }
-func (this *Hyperliquid) createSubAccountBody(ch chan AsyncResult[any], name string, optionalArgs ...any) any {
+func (this *Hyperliquid) createSubAccountBody(ch chan AsyncResult[map[string]any], name string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var nonce any = this.IncrementingNonce()
+	var nonce int64 = this.IncrementingNonce()
 	var request map[string]any = map[string]any{
 		"nonce": nonce,
 	}
@@ -6753,7 +8826,7 @@ func (this *Hyperliquid) createSubAccountBody(ch chan AsyncResult[any], name str
 	if expiresAfter != nil {
 		request["expiresAfter"] = expiresAfter
 	}
-	var signature any = this.SignL1Action(action, nonce, nil, expiresAfter)
+	var signature map[string]any = this.SignL1Action(action, nonce, nil, expiresAfter)
 	request["action"] = action
 	request["signature"] = signature
 
@@ -6761,67 +8834,83 @@ func (this *Hyperliquid) createSubAccountBody(ch chan AsyncResult[any], name str
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	response := r.Raw
+	var response map[string]any = r.Value
 
-	ch <- AsyncResult[any]{Value: response}
+	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
 }
-func (this *Hyperliquid) ExtractTypeFromDelta(optionalArgs ...any) any {
-	data := GetArg(optionalArgs, 0, []any{})
-	_ = data
+func (this *Hyperliquid) ExtractTypeFromDelta(data []any) []any {
 	var records []any = []any{}
-	for i := 0; i < GetArrayLength(data); i++ {
-		var record any = GetValue(data, i)
-		AddElementToObject(record, "type", GetValue(GetValue(record, "delta"), "type"))
+	for i := 0; i < len(data); i++ {
+		var record, _ = data[i].(map[string]any)
+		if record == nil {
+			record = map[string]any{}
+		}
+		var delta, _ = record["delta"].(map[string]any)
+		record["type"] = delta["type"]
 		records = append(records, record)
 	}
 	return records
 }
-func (this *Hyperliquid) FormatVaultAddress(optionalArgs ...any) any {
-	address := GetArg(optionalArgs, 0, nil)
+func (this *Hyperliquid) FormatVaultAddress(optionalArgs ...any) *string {
+	var address *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = address
 	if address == nil {
 		return nil
 	}
-	if StartsWith(address, "0x") {
-		return Replace(address, "0x", "")
+	if strings.HasPrefix(*address, "0x") {
+		retStrVal := strings.Replace(*address, "0x", "", 1)
+		return &retStrVal
 	}
 	return address
 }
-func (this *Hyperliquid) HandlePublicAddress(methodName string, params any) any {
+func (this *Hyperliquid) HandlePublicAddress(methodName string, params any) (*string, map[string]any) {
 	userAux, paramsUser := this.HandleOptionStringAndParams2(params, methodName, "user", "subAccountAddress")
 	user, paramsAddress := this.HandleOptionStringAndParams(paramsUser, methodName, "address", userAux)
 	if (user != nil) && (user == nil || *user != "") {
-		return []any{user, paramsAddress}
+		return user, paramsAddress
 	}
-	if (!IsEqual(this.WalletAddress, nil)) && (this.WalletAddress != "") {
-		return []any{this.WalletAddress, paramsAddress}
+	if this.WalletAddress != "" {
+		return &this.WalletAddress, paramsAddress
 	}
 	panic(ArgumentsRequired(this.Id + " " + methodName + "() requires a user parameter inside 'params' or the wallet address set"))
 }
-func (this *Hyperliquid) CoinToMarketId(coin any) any {
+func (this *Hyperliquid) CoinToMarketId(coin *string) *string {
 	// handle also hip3 tokens like flx:CRCL
-	if IsEqual(coin, nil) {
+	if coin == nil {
 		return nil
 	}
-	var hi3TokensByname map[string]any = SafeMapTyped(this.Options, "hip3TokensByName")
-	if !IsEqual(this.SafeDict(hi3TokensByname, coin), nil) {
-		var hip3Dict map[string]any = SafeMapTyped(hi3TokensByname, coin)
-		var quote *string = this.SafeString(hip3Dict, "quote", "USDC")
-		var code *string = this.SafeString(hip3Dict, "code", coin)
-		return *code + "/" + *quote + ":" + *quote
+	var hi3TokensByname, _ = SafeMapGet(this.Options, "hip3TokensByName").(map[string]any)
+	var hip3Dict map[string]any
+	if coin != nil {
+		hip3Dict, _ = hi3TokensByname[*coin].(map[string]any)
 	}
-	if (GetIndexOf(coin, "/") > -1) || (GetIndexOf(coin, "@") > -1) {
+	if hip3Dict != nil {
+		var quote string = *this.SafeString(hip3Dict, "quote", "USDC")
+		var code *string = this.SafeString(hip3Dict, "code", coin)
+		if code != nil {
+			retStrVal := *code + "/" + quote + ":" + quote
+			return &retStrVal
+		}
+		return nil
+	}
+	if (strings.Index(*coin, "/") > -1) || (strings.Index(*coin, "@") > -1) {
 		return coin // spot
 	}
 	// hip3
-	var coinId any = coin
-	if GetIndexOf(coin, ":") > -1 {
-		coinId = Replace(coin, ":", "-")
+	var coinId *string = coin
+	if strings.Index(*coin, ":") > -1 {
+		coinIdStr := strings.Replace(*coin, ":", "-", 1)
+		coinId = &coinIdStr
 	}
-	return Add(this.SafeCurrencyCode(coinId), "/USDC:USDC")
+	var currencyCode *string = this.SafeCurrencyCode(coinId)
+	if currencyCode != nil {
+		retStrVal := *currencyCode + "/USDC:USDC"
+		return &retStrVal
+	}
+	return nil
 }
-func (this *Hyperliquid) HandleErrors(code any, reason any, url any, method any, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil // fallback to default error handler
 	}
@@ -6835,36 +8924,35 @@ func (this *Hyperliquid) HandleErrors(code any, reason any, url any, method any,
 	//
 	// {"status":"unknownOid"}
 	//
-	var status *string = this.SafeString(response, "status", "")
+	var status string = *this.SafeString(response, "status", "")
 	var error *string = this.SafeString(response, "error")
-	var message any = nil
-	if status != nil && *status == "err" {
-		if derefPtr := this.SafeString(response, "response"); derefPtr != nil {
-			message = *derefPtr
-		} else {
-			message = nil
-		}
-	} else if status != nil && *status == "unknownOid" {
+	var message *string = nil
+	if status == "err" {
+		message = this.SafeString(response, "response")
+	} else if status == "unknownOid" {
 		panic(OrderNotFound(this.Id + " " + body))
 	} else if error != nil {
 		message = error
 	} else {
-		var responsePayload map[string]any = SafeMapTyped(response, "response")
-		var data map[string]any = SafeMapTyped(responsePayload, "data")
-		var statuses []any = SafeListTyped(data, "statuses")
+		var responsePayload map[string]any
+		if responseMap, ok := response.(map[string]any); ok {
+			responsePayload, _ = responseMap["response"].(map[string]any)
+		}
+		var data, _ = responsePayload["data"].(map[string]any)
+		var statuses, _ = data["statuses"].([]any)
 		for i := 0; i < len(statuses); i++ {
-			message = DerefScalar(this.SafeString(func() any {
-				if i >= 0 && i < len(statuses) {
-					return DerefScalar(statuses[i])
-				}
-				return nil
-			}(), "error"))
-			if !IsEqual(message, nil) {
+			var statusError *string = this.SafeString(statuses[i], "error")
+			if statusError != nil {
+				message = statusError
 				break
 			}
 		}
-		if func() bool { _, ok := data["status"]; return ok }() {
-			var errorStatus map[string]any = this.SafeDictMap(data, "status", map[string]any{})
+		if _, ok := data["status"]; ok {
+			var errorStatus map[string]any
+			errorStatus, _ = data["status"].(map[string]any)
+			if errorStatus == nil {
+				errorStatus = map[string]any{}
+			}
 			var errorMsg *string = this.SafeString(errorStatus, "error")
 			if errorStatus != nil {
 				message = errorMsg
@@ -6872,92 +8960,108 @@ func (this *Hyperliquid) HandleErrors(code any, reason any, url any, method any,
 		}
 	}
 	var feedback string = this.Id + " " + body
-	var nonEmptyMessage bool = ((!IsEqual(message, nil)) && (!IsEqual(message, "")))
+	var nonEmptyMessage bool = ((message != nil) && (message == nil || *message != ""))
 	if nonEmptyMessage {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], message, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, message, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, message, feedback)
 	}
 	if nonEmptyMessage {
 		panic(ExchangeError(feedback))
 	}
 	return nil
 }
-func (this *Hyperliquid) Sign(path string, optionalArgs ...any) any {
-	api := GetArg(optionalArgs, 0, "public")
+func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
+	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	headers := GetArg(optionalArgs, 3, nil)
-	_ = headers
-	body := GetArg(optionalArgs, 4, nil)
-	_ = body
-	var apiUrl *string = this.SafeString(this.Urls["api"], api)
+	var apiName string = api[0]
+	var apiUrl *string = this.SafeString(this.Urls["api"], apiName)
 	if apiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
 	var url string = this.ImplodeHostname(apiUrl) + "/" + path
 	var isPost bool = (method == "POST")
-	var postHeaders map[string]any = map[string]any{
-		"Content-Type": "application/json",
-	}
-	var requestHeaders any = headers
+	var requestHeaders map[string]any = nil
 	if isPost {
-		requestHeaders = postHeaders
-	}
-	var requestBody any = body
-	if isPost {
-		requestBody = this.Json(params)
-	}
-	return map[string]any{
-		"url":     url,
-		"method":  method,
-		"body":    requestBody,
-		"headers": requestHeaders,
-	}
-}
-func (this *Hyperliquid) CalculateRateLimiterCost(api any, method any, path any, params any, optionalArgs ...any) any {
-	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = config
-	if (func() bool { _, ok := config["byType"]; return ok }()) && (InOp(params, "type")) {
-		var typeVar any = GetValue(params, "type")
-		var byType any = GetValue(config, "byType")
-		if InOp(byType, typeVar) {
-			return GetValue(byType, typeVar)
+		requestHeaders = map[string]any{
+			"Content-Type": "application/json",
 		}
 	}
-	return this.SafeValue(config, "cost", 1)
+	var requestBody *string = nil
+	if isPost {
+		jsonText := this.Json(params)
+		requestBody = &jsonText
+	}
+	var literal659815 map[string]any = map[string]any{
+		"url":     url,
+		"method":  method,
+		"body":    nil,
+		"headers": requestHeaders,
+	}
+	if requestBody != nil {
+		literal659815["body"] = *requestBody
+	}
+	return literal659815
 }
-func (this *Hyperliquid) ParseCreateEditOrderArgs(id any, symbol any, typeVar any, side any, amount any, optionalArgs ...any) any {
+func (this *Hyperliquid) CalculateRateLimiterCost(api []string, method string, path string, params any, optionalArgs ...any) any {
+	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = config
+	var typeVar *string = this.SafeString(params, "type")
+	if _, ok := config["byType"]; ok && (typeVar != nil) {
+		var byType, _ = config["byType"].(map[string]any)
+		if _, ok := byType[*typeVar]; ok {
+			return byType[*typeVar]
+		}
+	}
+	return this.SafeNumber(config, "cost", 1)
+}
+func (this *Hyperliquid) ParseCreateEditOrderArgs(id *string, symbol *string, typeVar *string, side *string, amount any, optionalArgs ...any) (map[string]any, map[string]any) {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var market map[string]any = this.Market(symbol)
-	var vaultAddress any = nil
-	var params2 any = nil
-	vaultAddressparams2Variable := TupleSlice(this.HandleOptionStringAndParams2(params, "createOrder", "vaultAddress", "subAccountAddress"))
-	vaultAddress = GetValue(vaultAddressparams2Variable, 0)
-	params2 = GetValue(vaultAddressparams2Variable, 1)
-	vaultAddress = this.FormatVaultAddress(vaultAddress)
-	var symbolValue *string = SafeStringPtr(market["symbol"])
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
+	vaultAddressOption, params2 := this.HandleOptionStringAndParams2(params, "createOrder", "vaultAddress", "subAccountAddress")
+	var vaultAddress *string = this.FormatVaultAddress(vaultAddressOption)
+	var symbolValue string = market.Symbol
 	var order map[string]any = map[string]any{
 		"symbol": symbolValue,
 		"type":   typeVar,
 		"side":   side,
 		"amount": amount,
 		"price":  price,
-		"params": params2,
+		"params": this.Omit(params2, "expiresAfter"),
 	}
 	var globalParams map[string]any = map[string]any{}
+	var expiresAfter *int64 = this.SafeInteger(params2, "expiresAfter")
+	if expiresAfter != nil {
+		globalParams["expiresAfter"] = expiresAfter
+	}
 	if vaultAddress != nil {
 		globalParams["vaultAddress"] = vaultAddress
 	}
-	if !IsEqual(id, nil) {
+	if id != nil {
 		order["id"] = id
 	}
-	return []any{order, globalParams}
+	return order, globalParams
+}
+
+/**
+ * @ignore
+ * @method
+ * @description narrows an info endpoint response for a request type that answers with a JSON array
+ * @param {object|object[]|string} response the info endpoint response
+ * @returns {object[]} the response array, or an empty array for any other response
+ */
+func (this *Hyperliquid) InfoList(response any) []any {
+	var result []any = []any{}
+	if responseList, isArr := response.([]any); isArr {
+		result = responseList
+	}
+	return result
 }
 
 func NewHyperliquid(userConfig map[string]any) *Hyperliquid {
@@ -6969,8 +9073,7 @@ func NewHyperliquid(userConfig map[string]any) *Hyperliquid {
 func (this *Hyperliquid) Init(userConfig map[string]any) {
 	this.Exchange = Exchange{}
 	this.Exchange.DerivedExchange = this
-	this.Exchange.InitParent(userConfig, this.Describe().(map[string]any), this)
-	this.exchangeTyped = NewExchangeTyped(&this.Exchange)
+	this.Exchange.InitParent(userConfig, this.Describe(), this)
 }
 
 // typed methods
@@ -6987,7 +9090,7 @@ func (this *Hyperliquid) FetchStatus(params ...any) (Status, error) {
 	if r.Err != nil {
 		return Status{}, r.Err
 	}
-	var res Status = NewStatus(r.Raw)
+	var res Status = r.Value
 	return res, nil
 }
 
@@ -7003,7 +9106,10 @@ func (this *Hyperliquid) FetchTime(params ...any) (int64, error) {
 	if r.Err != nil {
 		return -1, r.Err
 	}
-	var res int64 = ParseInt(r.Value)
+	var res int64 = 0
+	if r.Value != nil {
+		res = *r.Value
+	}
 	return res, nil
 }
 
@@ -7038,7 +9144,7 @@ func (this *Hyperliquid) FetchMarkets(params ...any) ([]MarketInterface, error) 
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -7056,7 +9162,7 @@ func (this *Hyperliquid) FetchHip3Markets(params ...any) ([]MarketInterface, err
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Raw)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -7073,7 +9179,7 @@ func (this *Hyperliquid) FetchSwapMarkets(params ...any) ([]MarketInterface, err
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -7090,7 +9196,7 @@ func (this *Hyperliquid) FetchSpotMarkets(params ...any) ([]MarketInterface, err
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -7114,7 +9220,7 @@ func (this *Hyperliquid) FetchBalance(params ...any) (Balances, error) {
 	if r.Err != nil {
 		return Balances{}, r.Err
 	}
-	var res Balances = NewBalances(r.Value)
+	var res Balances = r.Value
 	return res, nil
 }
 
@@ -7139,7 +9245,7 @@ func (this *Hyperliquid) FetchOrderBook(symbol string, options ...FetchOrderBook
 	if r.Err != nil {
 		return OrderBook{}, r.Err
 	}
-	var res OrderBook = NewOrderBook(r.Value)
+	var res OrderBook = r.Value
 	return res, nil
 }
 
@@ -7166,7 +9272,7 @@ func (this *Hyperliquid) FetchTickers(options ...FetchTickersOptions) (Tickers, 
 	if r.Err != nil {
 		return Tickers{}, r.Err
 	}
-	var res Tickers = NewTickers(r.Value)
+	var res Tickers = Tickers{Tickers: r.Value}
 	return res, nil
 }
 
@@ -7190,7 +9296,7 @@ func (this *Hyperliquid) FetchFundingRate(symbol string, options ...FetchFunding
 	if r.Err != nil {
 		return FundingRate{}, r.Err
 	}
-	var res FundingRate = NewFundingRate(r.Value)
+	var res FundingRate = r.Value
 	return res, nil
 }
 
@@ -7201,6 +9307,9 @@ func (this *Hyperliquid) FetchFundingRate(symbol string, options ...FetchFunding
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
  * @param {string[]} [symbols] list of unified market symbols
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues
+ * @param {string} [params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
+ * @param {string} [params.method] 'metaAndAssetCtxs' (default) for the current funding rates, or 'predictedFundings' for the predicted rate and time of the next funding, only available for the main dex, the predictions for other venues are in info
  * @returns {object[]} an array of objects representing market data
  */
 func (this *Hyperliquid) FetchFundingRates(options ...FetchFundingRatesOptions) (FundingRates, error) {
@@ -7214,7 +9323,7 @@ func (this *Hyperliquid) FetchFundingRates(options ...FetchFundingRatesOptions) 
 	if r.Err != nil {
 		return FundingRates{}, r.Err
 	}
-	var res FundingRates = NewFundingRates(r.Value)
+	var res FundingRates = FundingRates{FundingRates: r.Value}
 	return res, nil
 }
 
@@ -7238,11 +9347,15 @@ func (this *Hyperliquid) FetchOHLCV(symbol string, options ...FetchOHLCVOptions)
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []OHLCV = NewOHLCVArray(r.Value)
+	var res []OHLCV = r.Value
 	return res, nil
 }
 
@@ -7269,11 +9382,15 @@ func (this *Hyperliquid) FetchTrades(symbol string, options ...FetchTradesOption
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
 }
 
@@ -7282,6 +9399,7 @@ func (this *Hyperliquid) FetchTrades(symbol string, options ...FetchTradesOption
  * @name hyperliquid#createOrder
  * @description create a trade order
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
@@ -7296,6 +9414,11 @@ func (this *Hyperliquid) FetchTrades(symbol string, options ...FetchTradesOption
  * @param {string} [params.slippage] the slippage for market order
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp), only for IOC orders (market orders included) or post-only orders that are not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+ * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+ * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrder(symbol string, typeVar string, side string, amount float64, options ...CreateOrderOptions) (Order, error) {
@@ -7309,7 +9432,7 @@ func (this *Hyperliquid) CreateOrder(symbol string, typeVar string, side string,
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -7324,7 +9447,7 @@ func (this *Hyperliquid) CreateOrder(symbol string, typeVar string, side string,
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
  * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -7339,7 +9462,7 @@ func (this *Hyperliquid) CreateTwapOrder(symbol string, side string, amount floa
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Raw)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -7348,8 +9471,11 @@ func (this *Hyperliquid) CreateTwapOrder(symbol string, side string, amount floa
  * @name hyperliquid#createOrders
  * @description create a list of trade orders
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
@@ -7359,11 +9485,11 @@ func (this *Hyperliquid) CreateOrders(orders []OrderRequest, options ...CreateOr
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToArray(orders), opts.Params)
+	r := <-this.CreateOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7380,6 +9506,8 @@ func (this *Hyperliquid) CreateOrders(orders []OrderRequest, options ...CreateOr
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
  * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
+ * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrder(id string, options ...CancelOrderOptions) (Order, error) {
@@ -7393,7 +9521,7 @@ func (this *Hyperliquid) CancelOrder(id string, options ...CancelOrderOptions) (
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -7409,6 +9537,8 @@ func (this *Hyperliquid) CancelOrder(id string, options ...CancelOrderOptions) (
  * @param {string|string[]} [params.clientOrderId] client order ids, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrders(ids []string, options ...CancelOrdersOptions) ([]Order, error) {
@@ -7422,7 +9552,7 @@ func (this *Hyperliquid) CancelOrders(ids []string, options ...CancelOrdersOptio
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7434,7 +9564,7 @@ func (this *Hyperliquid) CancelOrders(ids []string, options ...CancelOrdersOptio
  * @param {string} id order id
  * @param {string} symbol unified symbol of the market the order was made in
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @param {string} [params.vaultAddress] the vault address for order
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
@@ -7449,7 +9579,7 @@ func (this *Hyperliquid) CancelTwapOrder(id string, options ...CancelTwapOrderOp
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Raw)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -7463,6 +9593,8 @@ func (this *Hyperliquid) CancelTwapOrder(id string, options ...CancelTwapOrderOp
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CancelOrdersForSymbols(orders []CancellationRequest, options ...CancelOrdersForSymbolsOptions) ([]Order, error) {
@@ -7472,11 +9604,11 @@ func (this *Hyperliquid) CancelOrdersForSymbols(orders []CancellationRequest, op
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.CancelOrdersForSymbolsAsync(orders, opts.Params)
+	r := <-this.CancelOrdersForSymbolsAsync(ConvertCancellationRequestListToArray(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7488,6 +9620,7 @@ func (this *Hyperliquid) CancelOrdersForSymbols(orders []CancellationRequest, op
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} the api result
  */
 func (this *Hyperliquid) CancelAllOrdersAfter(timeout int64, options ...CancelAllOrdersAfterOptions) (map[string]any, error) {
@@ -7501,7 +9634,7 @@ func (this *Hyperliquid) CancelAllOrdersAfter(timeout int64, options ...CancelAl
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	var res map[string]any = r.Value
 	return res, nil
 }
 
@@ -7524,6 +9657,7 @@ func (this *Hyperliquid) CancelAllOrdersAfter(timeout int64, options ...CancelAl
  * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
  * @param {string} [params.vaultAddress] the vault address for order
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) EditOrder(id string, symbol string, typeVar string, side string, options ...EditOrderOptions) (Order, error) {
@@ -7537,7 +9671,7 @@ func (this *Hyperliquid) EditOrder(id string, symbol string, typeVar string, sid
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -7548,6 +9682,7 @@ func (this *Hyperliquid) EditOrder(id string, symbol string, typeVar string, sid
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
@@ -7557,11 +9692,11 @@ func (this *Hyperliquid) EditOrders(orders []OrderRequest, options ...EditOrders
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.EditOrdersAsync(orders, opts.Params)
+	r := <-this.EditOrdersAsync(ConvertOrderRequestListToMapRows(orders), opts.Params)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7588,7 +9723,7 @@ func (this *Hyperliquid) FetchFundingRateHistory(options ...FetchFundingRateHist
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []FundingRateHistory = NewFundingRateHistoryArray(r.Value)
+	var res []FundingRateHistory = r.Value
 	return res, nil
 }
 
@@ -7614,11 +9749,15 @@ func (this *Hyperliquid) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]O
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7640,11 +9779,15 @@ func (this *Hyperliquid) FetchClosedOrders(options ...FetchClosedOrdersOptions) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7670,7 +9813,7 @@ func (this *Hyperliquid) FetchCanceledOrders(options ...FetchCanceledOrdersOptio
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7696,7 +9839,7 @@ func (this *Hyperliquid) FetchCanceledAndClosedOrders(options ...FetchCanceledAn
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7720,11 +9863,15 @@ func (this *Hyperliquid) FetchOrders(options ...FetchOrdersOptions) ([]Order, er
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -7752,7 +9899,7 @@ func (this *Hyperliquid) FetchOrder(id string, options ...FetchOrderOptions) (Or
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -7762,12 +9909,14 @@ func (this *Hyperliquid) FetchOrder(id string, options ...FetchOrderOptions) (Or
  * @description fetch all trades made by the user
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
  * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills
  * @param {string} symbol unified market symbol
  * @param {int} [since] the earliest time in ms to fetch trades for
  * @param {int} [limit] the maximum number of trades structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.until] timestamp in ms of the latest trade
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {boolean} [params.twap] set to true to fetch the fills of twap orders instead, the exchange returns the 2000 most recent ones and ignores since and until
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Hyperliquid) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, error) {
@@ -7777,11 +9926,15 @@ func (this *Hyperliquid) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
 }
 
@@ -7810,7 +9963,7 @@ func (this *Hyperliquid) FetchMyLiquidations(options ...FetchMyLiquidationsOptio
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Liquidation = NewLiquidationArray(r.Value)
+	var res []Liquidation = r.Value
 	return res, nil
 }
 
@@ -7835,7 +9988,7 @@ func (this *Hyperliquid) FetchPosition(symbol string, options ...FetchPositionOp
 	if r.Err != nil {
 		return Position{}, r.Err
 	}
-	var res Position = NewPosition(r.Value)
+	var res Position = r.Value
 	return res, nil
 }
 
@@ -7862,7 +10015,7 @@ func (this *Hyperliquid) FetchPositions(options ...FetchPositionsOptions) ([]Pos
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Position = NewPositionArray(r.Value)
+	var res []Position = r.Value
 	return res, nil
 }
 
@@ -7876,6 +10029,7 @@ func (this *Hyperliquid) FetchPositions(options ...FetchPositionsOptions) ([]Pos
  * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
  * @param {string} [params.vaultAddress] the vault address
  * @param {string} [params.subAccountAddress] sub account user address
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
 func (this *Hyperliquid) SetMarginMode(marginMode string, options ...SetMarginModeOptions) (map[string]any, error) {
@@ -7889,7 +10043,58 @@ func (this *Hyperliquid) SetMarginMode(marginMode string, options ...SetMarginMo
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	var res map[string]any = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchLeverageTiers
+ * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers
+ * @param {string[]} [symbols] list of unified market symbols, all symbols must belong to the same dex for hip3 markets
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.dex] the hip3 dex to fetch the tiers from, inferred from the symbols when omitted
+ * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
+ */
+func (this *Hyperliquid) FetchLeverageTiers(options ...FetchLeverageTiersOptions) (LeverageTiers, error) {
+
+	opts := FetchLeverageTiersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchLeverageTiersAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return LeverageTiers{}, r.Err
+	}
+	var res LeverageTiers = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchLeverage
+ * @description fetch the set leverage and margin mode for a swap market
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data
+ * @param {string} symbol unified market symbol
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
+ */
+func (this *Hyperliquid) FetchLeverage(symbol string, options ...FetchLeverageOptions) (Leverage, error) {
+
+	opts := FetchLeverageOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchLeverageAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return Leverage{}, r.Err
+	}
+	var res Leverage = r.Value
 	return res, nil
 }
 
@@ -7901,6 +10106,7 @@ func (this *Hyperliquid) SetMarginMode(marginMode string, options ...SetMarginMo
  * @param {string} symbol unified market symbol
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} response from the exchange
  */
 func (this *Hyperliquid) SetLeverage(leverage int64, options ...SetLeverageOptions) (map[string]any, error) {
@@ -7914,7 +10120,7 @@ func (this *Hyperliquid) SetLeverage(leverage int64, options ...SetLeverageOptio
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	var res map[string]any = r.Value
 	return res, nil
 }
 
@@ -7922,13 +10128,21 @@ func (this *Hyperliquid) SetLeverage(leverage int64, options ...SetLeverageOptio
  * @method
  * @name hyperliquid#transfer
  * @description transfer currency internally between wallets on the same account
- * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#l1-usdc-transfer
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-between-sub-accounts
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset
  * @param {string} code unified currency code
  * @param {float} amount amount to transfer
- * @param {string} fromAccount account to transfer from *spot, swap*
- * @param {string} toAccount account to transfer to *swap, spot or address*
+ * @param {string} fromAccount account to transfer from *spot, swap, main or a sub-account address*
+ * @param {string} toAccount account to transfer to *swap, spot, main or a sub-account address*
  * @param {object} [params] extra parameters specific to the exchange API endpoint
- * @param {string} [params.vaultAddress] the vault address for order
+ * @param {string} [params.vaultAddress] spot <> swap only, moves the balance inside this vault or sub-account instead of the main account
+ * @param {string} [params.type] main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger
+ * @param {string} [params.method] main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount
+ * @param {boolean} [params.enableUnifiedMargin] main <> sub-account only, skips the abstraction lookup and states whether the account is unified
+ * @param {string} [params.sourceDex] sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+ * @param {string} [params.destinationDex] sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+ * @param {string} [params.user] sendAsset only, the master wallet address, defaults to walletAddress
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
 func (this *Hyperliquid) Transfer(code string, amount float64, fromAccount string, toAccount string, options ...TransferOptions) (TransferEntry, error) {
@@ -7942,7 +10156,7 @@ func (this *Hyperliquid) Transfer(code string, amount float64, fromAccount strin
 	if r.Err != nil {
 		return TransferEntry{}, r.Err
 	}
-	var res TransferEntry = NewTransferEntry(r.Value)
+	var res TransferEntry = r.Value
 	return res, nil
 }
 
@@ -7955,8 +10169,8 @@ func (this *Hyperliquid) Transfer(code string, amount float64, fromAccount strin
  * @param {string} code unified currency code
  * @param {float} amount the amount to withdraw
  * @param {string} address the address to withdraw to
- * @param {string} tag
  * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
  * @param {string} [params.vaultAddress] vault address withdraw from
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
@@ -7967,11 +10181,11 @@ func (this *Hyperliquid) Withdraw(code string, amount float64, address string, o
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.WithdrawAsync(code, amount, address, opts.Tag, opts.Params)
+	r := <-this.WithdrawAsync(code, amount, address, opts.Params)
 	if r.Err != nil {
 		return Transaction{}, r.Err
 	}
-	var res Transaction = NewTransaction(r.Raw)
+	var res Transaction = r.Value
 	return res, nil
 }
 
@@ -7996,7 +10210,7 @@ func (this *Hyperliquid) FetchTradingFee(symbol string, options ...FetchTradingF
 	if r.Err != nil {
 		return TradingFeeInterface{}, r.Err
 	}
-	var res TradingFeeInterface = NewTradingFeeInterface(r.Value)
+	var res TradingFeeInterface = r.Value
 	return res, nil
 }
 
@@ -8023,7 +10237,7 @@ func (this *Hyperliquid) FetchLedger(options ...FetchLedgerOptions) ([]LedgerEnt
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []LedgerEntry = NewLedgerEntryArray(r.Value)
+	var res []LedgerEntry = r.Value
 	return res, nil
 }
 
@@ -8051,7 +10265,7 @@ func (this *Hyperliquid) FetchDeposits(options ...FetchDepositsOptions) ([]Trans
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Transaction = NewTransactionArray(r.Value)
+	var res []Transaction = r.Value
 	return res, nil
 }
 
@@ -8079,7 +10293,7 @@ func (this *Hyperliquid) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Transaction = NewTransactionArray(r.Value)
+	var res []Transaction = r.Value
 	return res, nil
 }
 
@@ -8089,6 +10303,7 @@ func (this *Hyperliquid) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([
  * @description Retrieves the open interest for a list of symbols
  * @param {string[]} [symbols] Unified CCXT market symbol
  * @param {object} [params] exchange specific parameters
+ * @param {string} [params.dex] perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
  * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
  */
 func (this *Hyperliquid) FetchOpenInterests(options ...FetchOpenInterestsOptions) (OpenInterests, error) {
@@ -8102,7 +10317,7 @@ func (this *Hyperliquid) FetchOpenInterests(options ...FetchOpenInterestsOptions
 	if r.Err != nil {
 		return OpenInterests{}, r.Err
 	}
-	var res OpenInterests = NewOpenInterests(r.Value)
+	var res OpenInterests = OpenInterests{OpenInterests: r.Value}
 	return res, nil
 }
 
@@ -8125,7 +10340,7 @@ func (this *Hyperliquid) FetchOpenInterest(symbol string, options ...FetchOpenIn
 	if r.Err != nil {
 		return OpenInterest{}, r.Err
 	}
-	var res OpenInterest = NewOpenInterest(r.Value)
+	var res OpenInterest = r.Value
 	return res, nil
 }
 
@@ -8151,9 +10366,221 @@ func (this *Hyperliquid) FetchFundingHistory(options ...FetchFundingHistoryOptio
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []FundingHistory = NewFundingHistoryArray(r.Value)
+	var res []FundingHistory = r.Value
 	return res, nil
 }
+
+/**
+ * @method
+ * @name hyperliquid#fetchApprovedBuilders
+ * @description fetch the addresses of the builders the user approved a builder fee for
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {string[]} a list of builder addresses
+ */
+func (this *Hyperliquid) FetchApprovedBuilders(params ...any) ([]string, error) {
+	r := <-this.FetchApprovedBuildersAsync(params...)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []string = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchVaultDetails
+ * @description fetch the details of a vault, its leader, description, portfolio history, apr and followers
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-details-for-a-vault
+ * @param {string} vaultAddress the address of the vault
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] a user address, when provided the response includes the state of that user as a follower of the vault
+ * @returns {object} the vault details as returned by the exchange
+ */
+func (this *Hyperliquid) FetchVaultDetails(vaultAddress string, options ...FetchVaultDetailsOptions) (map[string]any, error) {
+
+	opts := FetchVaultDetailsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchVaultDetailsAsync(vaultAddress, opts.Params)
+	if r.Err != nil {
+		return map[string]any{}, r.Err
+	}
+	var res map[string]any = r.Value.(map[string]any)
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingDelegations
+ * @description fetch the amounts of HYPE the user delegated to each validator
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of delegations as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingDelegations(params ...any) ([]map[string]any, error) {
+	r := <-this.FetchStakingDelegationsAsync(params...)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []map[string]any = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingSummary
+ * @description fetch the staking balances of the user, the undelegated amount is the one priority fees are paid from
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object} the staking summary as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingSummary(params ...any) (map[string]any, error) {
+	r := <-this.FetchStakingSummaryAsync(params...)
+	if r.Err != nil {
+		return map[string]any{}, r.Err
+	}
+	var res map[string]any = r.Value.(map[string]any)
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingHistory
+ * @description fetch the history of the staking deposits, withdrawals, delegations and undelegations of the user
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of staking events as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingHistory(params ...any) ([]map[string]any, error) {
+	r := <-this.FetchStakingHistoryAsync(params...)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []map[string]any = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchStakingRewards
+ * @description fetch the staking rewards earned by the user
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of staking rewards as returned by the exchange
+ */
+func (this *Hyperliquid) FetchStakingRewards(params ...any) ([]map[string]any, error) {
+	r := <-this.FetchStakingRewardsAsync(params...)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []map[string]any = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchAccounts
+ * @description fetch the sub-accounts of a master account
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] the master account address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of [account structures]{@link https://docs.ccxt.com/?id=account-structure}
+ */
+func (this *Hyperliquid) FetchAccounts(params ...any) ([]Account, error) {
+	r := <-this.FetchAccountsAsync(params...)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []Account = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchCrossBorrowRates
+ * @description fetch the borrow interest rates of all currencies of the borrow/lend protocol
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a list of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
+ */
+func (this *Hyperliquid) FetchCrossBorrowRates(params ...any) (CrossBorrowRates, error) {
+	r := <-this.FetchCrossBorrowRatesAsync(params...)
+	if r.Err != nil {
+		return CrossBorrowRates{}, r.Err
+	}
+	var res CrossBorrowRates = CrossBorrowRates{CrossBorrowRates: r.Value}
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchCrossBorrowRate
+ * @description fetch the borrow interest rate of a currency of the borrow/lend protocol
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state
+ * @param {string} code unified currency code
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [borrow rate structure]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
+ */
+func (this *Hyperliquid) FetchCrossBorrowRate(code string, options ...FetchCrossBorrowRateOptions) (CrossBorrowRate, error) {
+
+	opts := FetchCrossBorrowRateOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchCrossBorrowRateAsync(code, opts.Params)
+	if r.Err != nil {
+		return CrossBorrowRate{}, r.Err
+	}
+	var res CrossBorrowRate = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#fetchBorrowInterest
+ * @description fetch the interest owed by the user for the currencies borrowed from the borrow/lend protocol
+ * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state
+ * @param {string} [code] unified currency code
+ * @param {string} [symbol] not used by hyperliquid fetchBorrowInterest
+ * @param {int} [since] not used by hyperliquid fetchBorrowInterest, the exchange returns the current state only
+ * @param {int} [limit] the maximum number of structures to retrieve
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.user] user address, will default to this.walletAddress if not provided
+ * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
+ */
+func (this *Hyperliquid) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {
+
+	opts := FetchBorrowInterestOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchBorrowInterestAsync(opts.Code, opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	var res []BorrowInterest = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hyperliquid#createSubAccount
+ * @description creates a sub-account under the main account
+ * @param {string} name the name of the sub-account
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {int} [params.expiresAfter] time in ms after which the sub-account will expire
+ * @returns {object} a response object
+ */
 func (this *Hyperliquid) CreateSubAccount(name string, options ...CreateSubAccountOptions) (map[string]any, error) {
 
 	opts := CreateSubAccountOptionsStruct{}
@@ -8165,510 +10592,6 @@ func (this *Hyperliquid) CreateSubAccount(name string, options ...CreateSubAccou
 	if r.Err != nil {
 		return map[string]any{}, r.Err
 	}
-	var res map[string]any = r.Value.(map[string]any)
+	var res map[string]any = r.Value
 	return res, nil
-}
-
-// missing typed methods from base
-// nolint
-func (this *Hyperliquid) LoadMarkets(params ...any) (map[string]MarketInterface, error) {
-	return this.exchangeTyped.LoadMarkets(params...)
-}
-func (this *Hyperliquid) CancelOrdersWithClientOrderIds(clientOrderIds []string, options ...CancelOrdersWithClientOrderIdsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWithClientOrderIds(clientOrderIds, options...)
-}
-func (this *Hyperliquid) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelAllOrders(options...)
-}
-func (this *Hyperliquid) CancelOrderWithClientOrderId(clientOrderId string, options ...CancelOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Hyperliquid) CreateConvertTrade(id string, fromCode string, toCode string, options ...CreateConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.CreateConvertTrade(id, fromCode, toCode, options...)
-}
-func (this *Hyperliquid) CreateDepositAddress(code string, options ...CreateDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.CreateDepositAddress(code, options...)
-}
-func (this *Hyperliquid) CreateLimitBuyOrder(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrder(symbol, amount, price, options...)
-}
-func (this *Hyperliquid) CreateLimitOrder(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrder(symbol, side, amount, price, options...)
-}
-func (this *Hyperliquid) CreateLimitSellOrder(symbol string, amount float64, price float64, options ...CreateLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrder(symbol, amount, price, options...)
-}
-func (this *Hyperliquid) CreateMarketBuyOrder(symbol string, amount float64, options ...CreateMarketBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrder(symbol, amount, options...)
-}
-func (this *Hyperliquid) CreateMarketBuyOrderWithCost(symbol string, cost float64, options ...CreateMarketBuyOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWithCost(symbol, cost, options...)
-}
-func (this *Hyperliquid) CreateMarketOrder(symbol string, side string, amount float64, options ...CreateMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrder(symbol, side, amount, options...)
-}
-func (this *Hyperliquid) CreateMarketOrderWithCost(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCost(symbol, side, cost, options...)
-}
-func (this *Hyperliquid) CreateMarketSellOrder(symbol string, amount float64, options ...CreateMarketSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrder(symbol, amount, options...)
-}
-func (this *Hyperliquid) CreateMarketSellOrderWithCost(symbol string, cost float64, options ...CreateMarketSellOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWithCost(symbol, cost, options...)
-}
-func (this *Hyperliquid) CreateOrderWithTakeProfitAndStopLoss(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLoss(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreatePostOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateReduceOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateStopLimitOrder(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrder(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Hyperliquid) CreateStopLossOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateStopMarketOrder(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrder(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Hyperliquid) CreateStopOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTakeProfitOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTrailingAmountOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTrailingPercentOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTriggerOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) EditLimitBuyOrder(id string, symbol string, amount float64, options ...EditLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitBuyOrder(id, symbol, amount, options...)
-}
-func (this *Hyperliquid) EditLimitOrder(id string, symbol string, side string, amount float64, options ...EditLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitOrder(id, symbol, side, amount, options...)
-}
-func (this *Hyperliquid) EditLimitSellOrder(id string, symbol string, amount float64, options ...EditLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitSellOrder(id, symbol, amount, options...)
-}
-func (this *Hyperliquid) EditOrderWithClientOrderId(clientOrderId string, symbol string, typeVar string, side string, options ...EditOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWithClientOrderId(clientOrderId, symbol, typeVar, side, options...)
-}
-func (this *Hyperliquid) FetchAccounts(params ...any) ([]Account, error) {
-	return this.exchangeTyped.FetchAccounts(params...)
-}
-func (this *Hyperliquid) FetchAllGreeks(options ...FetchAllGreeksOptions) (AllGreeks, error) {
-	return this.exchangeTyped.FetchAllGreeks(options...)
-}
-func (this *Hyperliquid) FetchBidsAsks(options ...FetchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchBidsAsks(options...)
-}
-func (this *Hyperliquid) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {
-	return this.exchangeTyped.FetchBorrowInterest(options...)
-}
-func (this *Hyperliquid) FetchBorrowRate(code string, amount float64, options ...FetchBorrowRateOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchBorrowRate(code, amount, options...)
-}
-func (this *Hyperliquid) FetchConvertCurrencies(params ...any) (Currencies, error) {
-	return this.exchangeTyped.FetchConvertCurrencies(params...)
-}
-func (this *Hyperliquid) FetchConvertQuote(fromCode string, toCode string, options ...FetchConvertQuoteOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertQuote(fromCode, toCode, options...)
-}
-func (this *Hyperliquid) FetchConvertTrade(id string, options ...FetchConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertTrade(id, options...)
-}
-func (this *Hyperliquid) FetchConvertTradeHistory(options ...FetchConvertTradeHistoryOptions) ([]Conversion, error) {
-	return this.exchangeTyped.FetchConvertTradeHistory(options...)
-}
-func (this *Hyperliquid) FetchCrossBorrowRate(code string, options ...FetchCrossBorrowRateOptions) (CrossBorrowRate, error) {
-	return this.exchangeTyped.FetchCrossBorrowRate(code, options...)
-}
-func (this *Hyperliquid) FetchCrossBorrowRates(params ...any) (CrossBorrowRates, error) {
-	return this.exchangeTyped.FetchCrossBorrowRates(params...)
-}
-func (this *Hyperliquid) FetchDepositAddress(code string, options ...FetchDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddress(code, options...)
-}
-func (this *Hyperliquid) FetchDepositAddresses(options ...FetchDepositAddressesOptions) ([]DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddresses(options...)
-}
-func (this *Hyperliquid) FetchDepositAddressesByNetwork(code string, options ...FetchDepositAddressesByNetworkOptions) (DepositAddresses, error) {
-	return this.exchangeTyped.FetchDepositAddressesByNetwork(code, options...)
-}
-func (this *Hyperliquid) FetchDepositsWithdrawals(options ...FetchDepositsWithdrawalsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWithdrawals(options...)
-}
-func (this *Hyperliquid) FetchDepositWithdrawFee(code string, options ...FetchDepositWithdrawFeeOptions) (DepositWithdrawFee, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFee(code, options...)
-}
-func (this *Hyperliquid) FetchDepositWithdrawFees(options ...FetchDepositWithdrawFeesOptions) (DepositWithdrawFees, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFees(options...)
-}
-func (this *Hyperliquid) FetchFreeBalance(params ...any) (Balance, error) {
-	return this.exchangeTyped.FetchFreeBalance(params...)
-}
-func (this *Hyperliquid) FetchFundingInterval(symbol string, options ...FetchFundingIntervalOptions) (FundingRate, error) {
-	return this.exchangeTyped.FetchFundingInterval(symbol, options...)
-}
-func (this *Hyperliquid) FetchFundingIntervals(options ...FetchFundingIntervalsOptions) (FundingRates, error) {
-	return this.exchangeTyped.FetchFundingIntervals(options...)
-}
-func (this *Hyperliquid) FetchGreeks(symbol string, options ...FetchGreeksOptions) (Greeks, error) {
-	return this.exchangeTyped.FetchGreeks(symbol, options...)
-}
-func (this *Hyperliquid) FetchIndexOHLCV(symbol string, options ...FetchIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchIndexOHLCV(symbol, options...)
-}
-func (this *Hyperliquid) FetchIsolatedBorrowRate(symbol string, options ...FetchIsolatedBorrowRateOptions) (IsolatedBorrowRate, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRate(symbol, options...)
-}
-func (this *Hyperliquid) FetchIsolatedBorrowRates(params ...any) (IsolatedBorrowRates, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRates(params...)
-}
-func (this *Hyperliquid) FetchLastPrices(options ...FetchLastPricesOptions) (LastPrices, error) {
-	return this.exchangeTyped.FetchLastPrices(options...)
-}
-func (this *Hyperliquid) FetchLedgerEntry(id string, options ...FetchLedgerEntryOptions) (LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedgerEntry(id, options...)
-}
-func (this *Hyperliquid) FetchLeverage(symbol string, options ...FetchLeverageOptions) (Leverage, error) {
-	return this.exchangeTyped.FetchLeverage(symbol, options...)
-}
-func (this *Hyperliquid) FetchLeverages(options ...FetchLeveragesOptions) (Leverages, error) {
-	return this.exchangeTyped.FetchLeverages(options...)
-}
-func (this *Hyperliquid) FetchLeverageTiers(options ...FetchLeverageTiersOptions) (LeverageTiers, error) {
-	return this.exchangeTyped.FetchLeverageTiers(options...)
-}
-func (this *Hyperliquid) FetchLiquidations(symbol string, options ...FetchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchLiquidations(symbol, options...)
-}
-func (this *Hyperliquid) FetchLongShortRatio(symbol string, options ...FetchLongShortRatioOptions) (LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatio(symbol, options...)
-}
-func (this *Hyperliquid) FetchLongShortRatioHistory(options ...FetchLongShortRatioHistoryOptions) ([]LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatioHistory(options...)
-}
-func (this *Hyperliquid) FetchMarginAdjustmentHistory(options ...FetchMarginAdjustmentHistoryOptions) ([]MarginModification, error) {
-	return this.exchangeTyped.FetchMarginAdjustmentHistory(options...)
-}
-func (this *Hyperliquid) FetchMarginMode(symbol string, options ...FetchMarginModeOptions) (MarginMode, error) {
-	return this.exchangeTyped.FetchMarginMode(symbol, options...)
-}
-func (this *Hyperliquid) FetchMarginModes(options ...FetchMarginModesOptions) (MarginModes, error) {
-	return this.exchangeTyped.FetchMarginModes(options...)
-}
-func (this *Hyperliquid) FetchMarketLeverageTiers(symbol string, options ...FetchMarketLeverageTiersOptions) ([]LeverageTier, error) {
-	return this.exchangeTyped.FetchMarketLeverageTiers(symbol, options...)
-}
-func (this *Hyperliquid) FetchMarkOHLCV(symbol string, options ...FetchMarkOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchMarkOHLCV(symbol, options...)
-}
-func (this *Hyperliquid) FetchMarkPrice(symbol string, options ...FetchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchMarkPrice(symbol, options...)
-}
-func (this *Hyperliquid) FetchMarkPrices(options ...FetchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchMarkPrices(options...)
-}
-func (this *Hyperliquid) FetchOpenInterestHistory(symbol string, options ...FetchOpenInterestHistoryOptions) ([]OpenInterest, error) {
-	return this.exchangeTyped.FetchOpenInterestHistory(symbol, options...)
-}
-func (this *Hyperliquid) FetchOption(symbol string, options ...FetchOptionOptions) (Option, error) {
-	return this.exchangeTyped.FetchOption(symbol, options...)
-}
-func (this *Hyperliquid) FetchOptionChain(code string, options ...FetchOptionChainOptions) (OptionChain, error) {
-	return this.exchangeTyped.FetchOptionChain(code, options...)
-}
-func (this *Hyperliquid) FetchOrderWithClientOrderId(clientOrderId string, options ...FetchOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Hyperliquid) FetchOrderBooks(options ...FetchOrderBooksOptions) (OrderBooks, error) {
-	return this.exchangeTyped.FetchOrderBooks(options...)
-}
-func (this *Hyperliquid) FetchOrderStatus(id string, options ...FetchOrderStatusOptions) (string, error) {
-	return this.exchangeTyped.FetchOrderStatus(id, options...)
-}
-func (this *Hyperliquid) FetchOrderTrades(id string, options ...FetchOrderTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchOrderTrades(id, options...)
-}
-func (this *Hyperliquid) FetchPaymentMethods(params ...any) ([]map[string]any, error) {
-	return this.exchangeTyped.FetchPaymentMethods(params...)
-}
-func (this *Hyperliquid) FetchPositionHistory(symbol string, options ...FetchPositionHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionHistory(symbol, options...)
-}
-func (this *Hyperliquid) FetchPositionMode(options ...FetchPositionModeOptions) (PositionModeInfo, error) {
-	return this.exchangeTyped.FetchPositionMode(options...)
-}
-func (this *Hyperliquid) FetchPositionsForSymbol(symbol string, options ...FetchPositionsForSymbolOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbol(symbol, options...)
-}
-func (this *Hyperliquid) FetchPositionsHistory(options ...FetchPositionsHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsHistory(options...)
-}
-func (this *Hyperliquid) FetchPositionsRisk(options ...FetchPositionsRiskOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsRisk(options...)
-}
-func (this *Hyperliquid) FetchPremiumIndexOHLCV(symbol string, options ...FetchPremiumIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchPremiumIndexOHLCV(symbol, options...)
-}
-func (this *Hyperliquid) FetchTicker(symbol string, options ...FetchTickerOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchTicker(symbol, options...)
-}
-func (this *Hyperliquid) FetchTradingFees(params ...any) (TradingFees, error) {
-	return this.exchangeTyped.FetchTradingFees(params...)
-}
-func (this *Hyperliquid) FetchTradingLimits(options ...FetchTradingLimitsOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTradingLimits(options...)
-}
-func (this *Hyperliquid) FetchTransactionFee(code string, options ...FetchTransactionFeeOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFee(code, options...)
-}
-func (this *Hyperliquid) FetchTransactionFees(options ...FetchTransactionFeesOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFees(options...)
-}
-func (this *Hyperliquid) FetchTransactions(options ...FetchTransactionsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchTransactions(options...)
-}
-func (this *Hyperliquid) FetchTransfer(id string, options ...FetchTransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfer(id, options...)
-}
-func (this *Hyperliquid) FetchTransfers(options ...FetchTransfersOptions) ([]TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfers(options...)
-}
-func (this *Hyperliquid) SetMargin(symbol string, amount float64, options ...SetMarginOptions) (MarginModification, error) {
-	return this.exchangeTyped.SetMargin(symbol, amount, options...)
-}
-func (this *Hyperliquid) SetPositionMode(hedged bool, options ...SetPositionModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetPositionMode(hedged, options...)
-}
-func (this *Hyperliquid) CancelAllOrdersWs(options ...CancelAllOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelAllOrdersWs(options...)
-}
-func (this *Hyperliquid) CancelOrdersWs(ids []string, options ...CancelOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWs(ids, options...)
-}
-func (this *Hyperliquid) CancelOrderWs(id string, options ...CancelOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWs(id, options...)
-}
-func (this *Hyperliquid) CreateLimitBuyOrderWs(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrderWs(symbol, amount, price, options...)
-}
-func (this *Hyperliquid) CreateLimitOrderWs(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrderWs(symbol, side, amount, price, options...)
-}
-func (this *Hyperliquid) CreateLimitSellOrderWs(symbol string, amount float64, price float64, options ...CreateLimitSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrderWs(symbol, amount, price, options...)
-}
-func (this *Hyperliquid) CreateMarketBuyOrderWs(symbol string, amount float64, options ...CreateMarketBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWs(symbol, amount, options...)
-}
-func (this *Hyperliquid) CreateMarketOrderWithCostWs(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCostWs(symbol, side, cost, options...)
-}
-func (this *Hyperliquid) CreateMarketOrderWs(symbol string, side string, amount float64, options ...CreateMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWs(symbol, side, amount, options...)
-}
-func (this *Hyperliquid) CreateMarketSellOrderWs(symbol string, amount float64, options ...CreateMarketSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWs(symbol, amount, options...)
-}
-func (this *Hyperliquid) CreateOrdersWs(orders []OrderRequest, options ...CreateOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrdersWs(orders, options...)
-}
-func (this *Hyperliquid) CreateOrderWithTakeProfitAndStopLossWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLossWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreatePostOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateReduceOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateStopLimitOrderWs(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrderWs(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Hyperliquid) CreateStopLossOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateStopMarketOrderWs(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrderWs(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Hyperliquid) CreateStopOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTakeProfitOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTrailingAmountOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTrailingPercentOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) CreateTriggerOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Hyperliquid) EditOrderWs(id string, symbol string, typeVar string, side string, options ...EditOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWs(id, symbol, typeVar, side, options...)
-}
-func (this *Hyperliquid) FetchBalanceWs(params ...any) (Balances, error) {
-	return this.exchangeTyped.FetchBalanceWs(params...)
-}
-func (this *Hyperliquid) FetchClosedOrdersWs(options ...FetchClosedOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchClosedOrdersWs(options...)
-}
-func (this *Hyperliquid) FetchDepositsWs(options ...FetchDepositsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWs(options...)
-}
-func (this *Hyperliquid) FetchMyTradesWs(options ...FetchMyTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchMyTradesWs(options...)
-}
-func (this *Hyperliquid) FetchOHLCVWs(symbol string, options ...FetchOHLCVWsOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchOHLCVWs(symbol, options...)
-}
-func (this *Hyperliquid) FetchOpenOrdersWs(options ...FetchOpenOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOpenOrdersWs(options...)
-}
-func (this *Hyperliquid) FetchOrderBookWs(symbol string, options ...FetchOrderBookWsOptions) (OrderBook, error) {
-	return this.exchangeTyped.FetchOrderBookWs(symbol, options...)
-}
-func (this *Hyperliquid) FetchOrdersByStatusWs(status string, options ...FetchOrdersByStatusWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersByStatusWs(status, options...)
-}
-func (this *Hyperliquid) FetchOrdersWs(options ...FetchOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersWs(options...)
-}
-func (this *Hyperliquid) FetchOrderWs(id string, options ...FetchOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWs(id, options...)
-}
-func (this *Hyperliquid) FetchPositionsForSymbolWs(symbol string, options ...FetchPositionsForSymbolWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbolWs(symbol, options...)
-}
-func (this *Hyperliquid) FetchPositionsWs(options ...FetchPositionsWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsWs(options...)
-}
-func (this *Hyperliquid) FetchPositionWs(symbol string, options ...FetchPositionWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionWs(symbol, options...)
-}
-func (this *Hyperliquid) FetchTickersWs(options ...FetchTickersWsOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchTickersWs(options...)
-}
-func (this *Hyperliquid) FetchTickerWs(symbol string, options ...FetchTickerWsOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchTickerWs(symbol, options...)
-}
-func (this *Hyperliquid) FetchTradesWs(symbol string, options ...FetchTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchTradesWs(symbol, options...)
-}
-func (this *Hyperliquid) FetchTradingFeesWs(params ...any) (TradingFees, error) {
-	return this.exchangeTyped.FetchTradingFeesWs(params...)
-}
-func (this *Hyperliquid) FetchWithdrawalsWs(options ...FetchWithdrawalsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchWithdrawalsWs(options...)
-}
-func (this *Hyperliquid) UnWatchBidsAsks(options ...UnWatchBidsAsksOptions) (any, error) {
-	return this.exchangeTyped.UnWatchBidsAsks(options...)
-}
-func (this *Hyperliquid) UnWatchMyTrades(options ...UnWatchMyTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchMyTrades(options...)
-}
-func (this *Hyperliquid) UnWatchOHLCV(symbol string, options ...UnWatchOHLCVOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCV(symbol, options...)
-}
-func (this *Hyperliquid) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...UnWatchOHLCVForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Hyperliquid) UnWatchOrderBook(symbol string, options ...UnWatchOrderBookOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBook(symbol, options...)
-}
-func (this *Hyperliquid) UnWatchOrderBookForSymbols(symbols []string, options ...UnWatchOrderBookForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Hyperliquid) UnWatchOrders(options ...UnWatchOrdersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrders(options...)
-}
-func (this *Hyperliquid) UnWatchTicker(symbol string, options ...UnWatchTickerOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTicker(symbol, options...)
-}
-func (this *Hyperliquid) UnWatchTickers(options ...UnWatchTickersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTickers(options...)
-}
-func (this *Hyperliquid) UnWatchTrades(symbol string, options ...UnWatchTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTrades(symbol, options...)
-}
-func (this *Hyperliquid) UnWatchTradesForSymbols(symbols []string, options ...UnWatchTradesForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTradesForSymbols(symbols, options...)
-}
-func (this *Hyperliquid) WatchBalance(params ...any) (Balances, error) {
-	return this.exchangeTyped.WatchBalance(params...)
-}
-func (this *Hyperliquid) WatchBidsAsks(options ...WatchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchBidsAsks(options...)
-}
-func (this *Hyperliquid) WatchLiquidations(symbol string, options ...WatchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchLiquidations(symbol, options...)
-}
-func (this *Hyperliquid) WatchMarkPrice(symbol string, options ...WatchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchMarkPrice(symbol, options...)
-}
-func (this *Hyperliquid) WatchMarkPrices(options ...WatchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchMarkPrices(options...)
-}
-func (this *Hyperliquid) WatchMyLiquidations(symbol string, options ...WatchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidations(symbol, options...)
-}
-func (this *Hyperliquid) WatchMyLiquidationsForSymbols(symbols []string, options ...WatchMyLiquidationsForSymbolsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidationsForSymbols(symbols, options...)
-}
-func (this *Hyperliquid) WatchMyTrades(options ...WatchMyTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchMyTrades(options...)
-}
-func (this *Hyperliquid) WatchOHLCV(symbol string, options ...WatchOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCV(symbol, options...)
-}
-func (this *Hyperliquid) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...WatchOHLCVForSymbolsOptions) (map[string]map[string][]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Hyperliquid) WatchOrderBook(symbol string, options ...WatchOrderBookOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBook(symbol, options...)
-}
-func (this *Hyperliquid) WatchOrderBookForSymbols(symbols []string, options ...WatchOrderBookForSymbolsOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Hyperliquid) WatchOrders(options ...WatchOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrders(options...)
-}
-func (this *Hyperliquid) WatchOrdersForSymbols(symbols []string, options ...WatchOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrdersForSymbols(symbols, options...)
-}
-func (this *Hyperliquid) WatchPosition(options ...WatchPositionOptions) (Position, error) {
-	return this.exchangeTyped.WatchPosition(options...)
-}
-func (this *Hyperliquid) WatchPositions(options ...WatchPositionsOptions) ([]Position, error) {
-	return this.exchangeTyped.WatchPositions(options...)
-}
-func (this *Hyperliquid) WatchTicker(symbol string, options ...WatchTickerOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchTicker(symbol, options...)
-}
-func (this *Hyperliquid) WatchTickers(options ...WatchTickersOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchTickers(options...)
-}
-func (this *Hyperliquid) WatchTrades(symbol string, options ...WatchTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTrades(symbol, options...)
-}
-func (this *Hyperliquid) WatchTradesForSymbols(symbols []string, options ...WatchTradesForSymbolsOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTradesForSymbols(symbols, options...)
-}
-func (this *Hyperliquid) WithdrawWs(code string, amount float64, address string, options ...WithdrawWsOptions) (Transaction, error) {
-	return this.exchangeTyped.WithdrawWs(code, amount, address, options...)
 }

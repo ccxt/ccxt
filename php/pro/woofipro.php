@@ -18,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class woofipro extends \ccxt\async\woofipro {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -76,11 +76,12 @@ class woofipro extends \ccxt\async\woofipro {
         ));
     }
 
-    public function request_id(string $url): float {
+    public function request_id(string $url): int {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
         return $newValue;
     }
 
@@ -94,7 +95,7 @@ class woofipro extends \ccxt\async\woofipro {
         if ($this->accountId !== null && $this->accountId !== '') {
             $id = $this->accountId;
         }
-        $url = $this->safe_string($this->urls['api']['ws'], 'public') . '/' . $id;
+        $url = $this->safe_string($this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array()), 'public', '') . '/' . $id;
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -123,7 +124,8 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $name = 'orderbook';
         $market = $this->market($symbol);
-        $topic = $market['id'] . '@' . $name;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -158,7 +160,7 @@ class woofipro extends \ccxt\async\woofipro {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $topic = $this->safe_string($message, 'topic');
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book();
@@ -189,7 +191,8 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $name = 'ticker';
         $market = $this->market($symbol);
-        $topic = $market['id'] . '@' . $name;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -379,8 +382,9 @@ class woofipro extends \ccxt\async\woofipro {
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
             $ticker = $this->parse_ws_bid_ask($this->extend($data[$i], array( 'ts' => $timestamp )));
-            if ($ticker['symbol'] !== null) {
-                $this->tickers[$ticker['symbol']] = $ticker;
+            $tickerSymbol = $this->safe_string($ticker, 'symbol');
+            if ($tickerSymbol !== null) {
+                $this->tickers[$tickerSymbol] = $ticker;
             }
             $result[] = $ticker;
         }
@@ -430,7 +434,8 @@ class woofipro extends \ccxt\async\woofipro {
         $market = $this->market($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $name = 'kline';
-        $topic = $market['id'] . '@' . $name . '_' . $interval;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name . '_' . $interval;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -512,7 +517,8 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $market = $this->market($symbol);
         $symbolValue = $market['symbol'];
-        $topic = $market['id'] . '@trade';
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@trade';
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -544,7 +550,7 @@ class woofipro extends \ccxt\async\woofipro {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $trade = $this->parse_ws_trade($this->extend($data, array( 'timestamp' => $timestamp )), $market);
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -596,7 +602,7 @@ class woofipro extends \ccxt\async\woofipro {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string_2($trade, 'executedPrice', 'price');
         $amount = $this->safe_string_2($trade, 'executedQuantity', 'size');
         $cost = Precise::string_mul($price, $amount);
@@ -641,8 +647,8 @@ class woofipro extends \ccxt\async\woofipro {
         //     }
         //
         $messageHash = 'authenticated';
-        $success = $this->safe_bool($message, 'success');
-        if ($success === true) {
+        $success = $this->safe_bool($message, 'success', false);
+        if ($success) {
             // client.resolve (message, messageHash);
             $future = $this->safe_value($client->futures, 'authenticated');
             $future->resolve(true);
@@ -662,7 +668,7 @@ class woofipro extends \ccxt\async\woofipro {
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
-        $url = $this->safe_string($this->urls['api']['ws'], 'private') . '/' . $this->accountId;
+        $url = $this->safe_string($this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array()), 'private', '') . '/' . $this->accountId;
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $event = 'auth';
@@ -670,13 +676,12 @@ class woofipro extends \ccxt\async\woofipro {
         $authenticated = $this->safe_value($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $ts = (string) $this->nonce();
-            $auth = $ts;
             $secret = $this->secret;
-            if (mb_strpos($secret, 'ed25519:') !== false) {
-                $parts = explode('ed25519:', $secret);
+            if (mb_strpos($this->secret, 'ed25519:') !== false) {
+                $parts = explode('ed25519:', $this->secret);
                 $secret = $parts[1];
             }
-            $signature = $this->eddsa($this->encode($auth), $this->base58_to_binary($secret), 'ed25519');
+            $signature = $this->eddsa($this->encode($ts), $this->base58_to_binary($secret), 'ed25519');
             $request = array(
                 'event' => $event,
                 'params' => array(
@@ -697,7 +702,7 @@ class woofipro extends \ccxt\async\woofipro {
 
     private function do_watch_private(string $messageHash, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $url = $this->safe_string($this->urls['api']['ws'], 'private') . '/' . $this->accountId;
+        $url = $this->safe_string($this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array()), 'private', '') . '/' . $this->accountId;
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -712,7 +717,7 @@ class woofipro extends \ccxt\async\woofipro {
 
     private function do_watch_private_multiple(array $messageHashes, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $url = $this->safe_string($this->urls['api']['ws'], 'private') . '/' . $this->accountId;
+        $url = $this->safe_string($this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array()), 'private', '') . '/' . $this->accountId;
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -744,7 +749,7 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
         $topic = 'executionreport';
-        if ($trigger === true) {
+        if ($trigger) {
             $topic = 'algoexecutionreport';
         }
         $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
@@ -755,7 +760,7 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
         if ($symbol !== null) {
-            $messageHash .= ':' . $symbolResolved;
+            $messageHash .= ':' . $this->safe_string($this->market($symbol), 'symbol', '');
         }
         $request = array(
             'event' => 'subscribe',
@@ -793,7 +798,7 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
         $topic = 'executionreport';
-        if ($trigger === true) {
+        if ($trigger) {
             $topic = 'algoexecutionreport';
         }
         $paramsOmitted = $this->omit($params, 'stop');
@@ -804,7 +809,7 @@ class woofipro extends \ccxt\async\woofipro {
         }
         $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : null;
         if ($symbol !== null) {
-            $messageHash .= ':' . $symbolResolved;
+            $messageHash .= ':' . $this->safe_string($this->market($symbol), 'symbol', '');
         }
         $request = array(
             'event' => 'subscribe',
@@ -888,7 +893,7 @@ class woofipro extends \ccxt\async\woofipro {
         $orderId = $this->safe_string($order, 'orderId');
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->market($marketId);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($order, 'timestamp');
         $fee = array(
             'cost' => $this->safe_string($order, 'totalFee'),
@@ -969,19 +974,19 @@ class woofipro extends \ccxt\async\woofipro {
         //         }
         //     }
         //
-        $topic = $this->safe_string($message, 'topic');
-        $data = $this->safe_value($message, 'data');
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+        $topic = $this->safe_string($message, 'topic', '');
+        $dataList = $this->safe_list($message, 'data');
+        if ($dataList !== null) {
             // algoexecutionreport
-            for ($i = 0; $i < count($data); $i++) {
-                $order = $data[$i];
-                $tradeId = $this->omit_zero($this->safe_string($data, 'tradeId'));
+            for ($i = 0; $i < count($dataList); $i++) {
+                $tradeId = $this->omit_zero($this->safe_string($dataList, 'tradeId'));
                 if ($tradeId !== null) {
-                    $this->handle_my_trade($client, $order);
+                    $this->handle_my_trade($client, $this->safe_dict($dataList, $i, array()));
                 }
-                $this->handle_order($client, $order, $topic);
+                $this->handle_order($client, $this->safe_dict($dataList, $i, array()), $topic);
             }
         } else {
+            $data = $this->safe_dict($message, 'data', array());
             // executionreport
             $tradeId = $this->omit_zero($this->safe_string($data, 'tradeId'));
             if ($tradeId !== null) {
@@ -991,7 +996,7 @@ class woofipro extends \ccxt\async\woofipro {
         }
     }
 
-    public function handle_order(Client $client, array $message, ?string $topic) {
+    public function handle_order(Client $client, array $message, string $topic) {
         $parsed = $this->parse_ws_order($message);
         $symbol = $this->safe_string($parsed, 'symbol');
         $orderId = $this->safe_string($parsed, 'id');
@@ -1055,14 +1060,13 @@ class woofipro extends \ccxt\async\woofipro {
         $messageHash = 'myTrades';
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $trade = $this->parse_ws_trade($message, $market);
-        $trades = $this->myTrades;
-        if ($trades === null) {
+        if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $trades = new ArrayCacheBySymbolById($limit);
-            $this->myTrades = $trades;
+            $this->myTrades = new ArrayCacheBySymbolById($limit);
         }
+        $trades = $this->myTrades;
         $trades->append($trade);
         $client->resolve($trades, $messageHash);
         $symbolSpecificMessageHash = $messageHash . ':' . $symbol;
@@ -1104,7 +1108,7 @@ class woofipro extends \ccxt\async\woofipro {
         } else {
             $messageHashes[] = 'positions';
         }
-        $url = $this->safe_string($this->urls['api']['ws'], 'private') . '/' . $this->accountId;
+        $url = $this->safe_string($this->safe_dict($this->safe_dict($this->urls, 'api', array()), 'ws', array()), 'private', '') . '/' . $this->accountId;
         $client = $this->client($url);
         $this->set_positions_cache($client, $symbolsNormalized);
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
@@ -1153,8 +1157,8 @@ class woofipro extends \ccxt\async\woofipro {
             }
         }
         // don't remove the future from the .futures cache
-        if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
-            $future = $client->futures[$messageHash];
+        $future = $this->safe_value($client->futures, $messageHash);
+        if ($future !== null) {
             $future->resolve($cache);
             $client->resolve($cache, 'positions');
         }
@@ -1207,7 +1211,8 @@ class woofipro extends \ccxt\async\woofipro {
             $position = $this->parse_ws_position($rawPosition, $market);
             $newPositions[] = $position;
             $cache->append($position);
-            $messageHash = 'positions::' . $market['symbol'];
+            $positionSymbol = $this->safe_string($market, 'symbol', '');
+            $messageHash = 'positions::' . $positionSymbol;
             $client->resolve($position, $messageHash);
         }
         $client->resolve($newPositions, 'positions');
@@ -1353,30 +1358,34 @@ class woofipro extends \ccxt\async\woofipro {
             $code = $this->safe_currency_code($key);
             $account = $this->account();
             if (($code !== null) && (is_array($this->balance) && array_key_exists($code ?? '', $this->balance))) {
-                $account = $this->balance[$code];
+                $cachedAccount = $this->safe_dict($this->balance, $code);
+                if ($cachedAccount !== null) {
+                    $account = $cachedAccount;
+                }
             }
             $total = $this->safe_string($value, 'holding');
             $used = $this->safe_string($value, 'frozen');
-            $account['total'] = $total;
-            $account['used'] = $used;
-            $account['free'] = Precise::string_sub($total, $used);
             if ($code !== null) {
-                $this->balance[$code] = $account;
+                $this->balance[$code] = $this->extend($account, array(
+                    'total' => $total,
+                    'used' => $used,
+                    'free' => Precise::string_sub($total, $used),
+                ));
             }
         }
         $this->balance = $this->safe_balance($this->balance);
         $client->resolve($this->balance, 'balance');
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         //
         if (!(is_array($message) && array_key_exists('success' ?? '', $message))) {
             return false;
         }
-        $success = $this->safe_bool($message, 'success');
-        if ($success === true) {
+        $success = $this->safe_bool($message, 'success', false);
+        if ($success) {
             return false;
         }
         $errorMessage = $this->safe_string($message, 'errorMsg');

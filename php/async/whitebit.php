@@ -22,7 +22,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class whitebit extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'whitebit',
             'name' => 'WhiteBit',
@@ -465,6 +465,7 @@ class whitebit extends Exchange {
                     'limit must be less than or equal to' => '\\ccxt\\BadRequest',
                     'The Price should be less than or equal to' => '\\ccxt\\InvalidOrder', // {"code":250,"errors":{"price":["The Price should be less than or equal to 1.277"]},"message":"Validation failed"}
                     'The Price should be greater than or equal to' => '\\ccxt\\InvalidOrder', // {"code":250,"errors":{"price":["The Price should be greater than or equal to 0.0029"]},"message":"Validation failed"}
+                    'Price must be a multiple of' => '\\ccxt\\InvalidOrder', // {"code":1,"errors":{"price":["Price must be a multiple of 0.00001."]},"message":"Validation failed"}
                     'This action is unauthorized' => '\\ccxt\\PermissionDenied', // {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
                     'Given amount is less than min amount' => '\\ccxt\\InvalidOrder', // {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
                     'Min amount step' => '\\ccxt\\InvalidOrder', // {"code":32,"errors":{"amount":["Min amount step = 0.01"]},"message":"Validation failed"}
@@ -507,10 +508,14 @@ class whitebit extends Exchange {
         //          "takerFee": "0.1",         // Default taker fee ratio
         //          "minAmount": "0.001",      // Minimal amount of stock to trade
         //          "minTotal": "0.001",       // Minimal amount of money to trade
+        //          "maxTotal": "1000000000",  // Maximum total(amount * price) of money to trade
         //          "tradesEnabled": true,     // Is trading enabled
         //          "isCollateral": true,      // Is margin trading enabled
         //          "type": "spot",            // Market type. Possible values: "spot", "futures"
-        //          "maxTotal": "1000000000"   // Maximum total(amount * price) of money to trade
+        //          "isTradFiFutures": false,  // Indicates whether the market is a traditional-finance (TradFi) futures market
+        //          "delistedAt": 1786752000,  // Announced delisting date as a Unix timestamp in seconds
+        //          "tickSize": "0.01",        // Minimal price step a limit order price must be a multiple of
+        //          "stepSize": "0.001"        // Minimal quantity step an order amount must be a multiple of
         //        },
         //        {
         //          ...
@@ -533,22 +538,21 @@ class whitebit extends Exchange {
             return null;
         }
         $active = $this->safe_bool($market, 'tradesEnabled');
-        $isCollateral = $this->safe_bool($market, 'isCollateral');
+        $isCollateral = $this->safe_bool($market, 'isCollateral', false);
         $typeId = $this->safe_string($market, 'type');
         $type = null;
         $settle = null;
         $settleId = null;
         $symbol = $base . '/' . $quote;
         $swap = ($typeId === 'futures') || ($typeId === 'tradfiFutures');
-        $margin = ($isCollateral === true) && !$swap;
+        $margin = $isCollateral && !$swap;
         $contract = false;
-        $amountPrecision = $this->parse_number($this->parse_precision($this->safe_string($market, 'stockPrec')));
         $linear = null;
         $inverse = null;
         if ($swap) {
             $settleId = $quoteId;
             $settle = $this->safe_currency_code($settleId);
-            $symbol = $symbol . ':' . $settle;
+            $symbol = $base . '/' . $quote . ':' . $quote;
             $type = 'swap';
             $contract = true;
             $linear = true;
@@ -561,6 +565,10 @@ class whitebit extends Exchange {
         $makerFeeRate = $this->safe_string($market, 'makerFee');
         $maker = Precise::string_div($makerFeeRate, '100');
         $isSpot = !$swap;
+        $contractSize = $this->parse_number('1');
+        if ($isSpot) {
+            $contractSize = null;
+        }
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -582,14 +590,14 @@ class whitebit extends Exchange {
             'inverse' => $inverse,
             'taker' => $this->parse_number($taker),
             'maker' => $this->parse_number($maker),
-            'contractSize' => $isSpot ? null : $this->parse_number('1'), // perpetual amounts are denominated in base currency units
+            'contractSize' => $contractSize, // perpetual amounts are denominated in base currency units
             'expiry' => null,
             'expiryDatetime' => null,
             'strike' => null,
             'optionType' => null,
             'precision' => array(
-                'amount' => $amountPrecision,
-                'price' => $this->parse_number($this->parse_precision($this->safe_string($market, 'moneyPrec'))),
+                'amount' => $this->safe_number($market, 'stepSize'),
+                'price' => $this->safe_number($market, 'tickSize'),
             ),
             'limits' => array(
                 'leverage' => array(
@@ -711,7 +719,7 @@ class whitebit extends Exchange {
         $withdrawLimits = $this->safe_dict($networkLimits, 'withdraw', array());
         $allNetworks = $this->array_concat($depositsNetworks, $withdrawsNetworks);
         for ($j = 0; $j < count($allNetworks); $j++) {
-            $networkId = $allNetworks[$j];
+            $networkId = $this->safe_string($allNetworks, $j, '');
             $networkCode = $this->network_id_to_code($networkId, $code);
             $networkDepositLimits = $this->safe_dict($depositLimits, $networkId, array());
             $networkWithdrawLimits = $this->safe_dict($withdrawLimits, $networkId, array());
@@ -766,7 +774,7 @@ class whitebit extends Exchange {
         ));
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_transaction_fees(...))($codes, $params);
     }
 
@@ -941,19 +949,23 @@ class whitebit extends Exchange {
         //
         $depositWithdrawFees = array();
         $codesValue = $this->market_codes($codes);
-        $currencyIds = is_array($response) ? array_keys($response) : array();
+        $feesById = $this->extend(array(), $response);
+        $currencyIds = is_array($feesById) ? array_keys($feesById) : array();
         for ($i = 0; $i < count($currencyIds); $i++) {
             $entry = $currencyIds[$i];
             $splitEntry = explode(' ', $entry);
             $currencyId = $splitEntry[0];
-            $feeInfo = $response[$entry];
+            $feeInfo = $this->safe_dict($feesById, $entry);
             $code = $this->safe_currency_code($currencyId);
             if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
                 $depositWithdrawFee = $this->safe_dict($depositWithdrawFees, $code);
                 if ($depositWithdrawFee === null) {
                     $depositWithdrawFees[$code] = $this->deposit_withdraw_fee(array());
                 }
-                $depositWithdrawFees[$code]['info'][$entry] = $feeInfo;
+                $feeEntry = $this->safe_dict($depositWithdrawFees, $code, array());
+                $feeEntryInfo = $this->safe_dict($feeEntry, 'info', array());
+                $feeEntryInfo[$entry] = $feeInfo;
+                $feeEntry['info'] = $feeEntryInfo;
                 $networkId = $this->safe_string($splitEntry, 1);
                 $withdraw = $this->safe_dict($feeInfo, 'withdraw');
                 $deposit = $this->safe_dict($feeInfo, 'deposit');
@@ -968,19 +980,20 @@ class whitebit extends Exchange {
                     'percentage' => ($depositFee !== null) ? false : null,
                 );
                 if ($networkId !== null) {
-                    $networkLength = count($networkId);
-                    $networkId = mb_substr($networkId, 1, $networkLength - 1 - 1);
-                    $networkCode = $this->network_id_to_code($networkId, $code);
+                    $networkCode = $this->network_id_to_code(mb_substr($networkId, 1, -1 - 1), $code);
                     if ($networkCode !== null) {
-                        $depositWithdrawFees[$code]['networks'][$networkCode] = array(
+                        $feeEntryNetworks = $this->safe_dict($feeEntry, 'networks', array());
+                        $feeEntryNetworks[$networkCode] = array(
                             'withdraw' => $withdrawResult,
                             'deposit' => $depositResult,
                         );
+                        $feeEntry['networks'] = $feeEntryNetworks;
                     }
                 } else {
-                    $depositWithdrawFees[$code]['withdraw'] = $withdrawResult;
-                    $depositWithdrawFees[$code]['deposit'] = $depositResult;
+                    $feeEntry['withdraw'] = $withdrawResult;
+                    $feeEntry['deposit'] = $depositResult;
                 }
+                $depositWithdrawFees[$code] = $feeEntry;
             }
         }
         $depositWithdrawCodes = is_array($depositWithdrawFees) ? array_keys($depositWithdrawFees) : array();
@@ -1111,14 +1124,13 @@ class whitebit extends Exchange {
         //
         $result = array();
         // Process all markets from the loaded markets cache
-        $markets = $this->markets;
-        if ($markets === null) {
+        if ($this->markets === null) {
             throw new ExchangeError($this->id . ' markets not loaded');
         }
-        $marketIds = is_array($markets) ? array_keys($markets) : array();
+        $marketIds = is_array($this->markets) ? array_keys($this->markets) : array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
-            $market = $markets[$marketId];
+            $market = $this->safe_dict($this->markets, $marketId);
             $marketSymbol = $this->safe_string($market, 'symbol');
             if (($market === null) || ($market === null) || ($marketSymbol === null) || ($marketSymbol === '')) {
                 continue; // Skip invalid markets silently
@@ -1126,14 +1138,7 @@ class whitebit extends Exchange {
             $symbol = $marketSymbol;
             // Filter by symbols if specified
             if ($symbols !== null) {
-                $symbolFound = false;
-                for ($j = 0; $j < count($symbols); $j++) {
-                    if ($symbols[$j] === $symbol) {
-                        $symbolFound = true;
-                        break;
-                    }
-                }
-                if (!$symbolFound) {
+                if (!$this->in_array($symbol, $symbols)) {
                     continue; // Skip symbols not in requested list
                 }
             }
@@ -1146,7 +1151,7 @@ class whitebit extends Exchange {
             $hasAmountLimits = ($amountLimits !== null) && ($amountLimits !== null) && $this->safe_number($amountLimits, 'min') !== null && $this->safe_number($amountLimits, 'max') !== null;
             $hasPriceLimits = ($priceLimits !== null) && ($priceLimits !== null) && $this->safe_number($priceLimits, 'min') !== null && $this->safe_number($priceLimits, 'max') !== null;
             $hasCostLimits = ($costLimits !== null) && ($costLimits !== null) && $this->safe_number($costLimits, 'min') !== null && $this->safe_number($costLimits, 'max') !== null;
-            if (($hasAmountLimits === true) && ($hasPriceLimits === true) && ($hasCostLimits === true)) {
+            if (($hasAmountLimits) && ($hasPriceLimits) && ($hasCostLimits)) {
                 $result[$symbol] = array(
                     'info' => $market,
                     'limits' => array(
@@ -1188,10 +1193,10 @@ class whitebit extends Exchange {
             Async\await($this->load_markets());
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        list($currenciesData, $feesData) = Async\await(Promise\all(array(
-            $this->fetch_currencies(),
-            $this->v4PublicGetFee($params),
-        )));
+        $promises = array( $this->fetch_currencies(), $this->v4PublicGetFee($params) );
+        $responses = Async\await(Promise\all($promises));
+        $currenciesData = $this->safe_dict($responses, 0, array());
+        $feesData = $this->safe_dict($responses, 1, array());
         //
         // Currencies response structure (from fetchCurrencies):
         //     {
@@ -1252,7 +1257,7 @@ class whitebit extends Exchange {
         $currencyKeys = is_array($currenciesData) ? array_keys($currenciesData) : array();
         for ($i = 0; $i < count($currencyKeys); $i++) {
             $code = $currencyKeys[$i];
-            $currency = $currenciesData[$code];
+            $currency = $this->safe_dict($currenciesData, $code);
             if ($currency === null) {
                 // Skip invalid currency silently
                 continue;
@@ -1274,50 +1279,57 @@ class whitebit extends Exchange {
             }
             // Build comprehensive funding limits
             $currencyLimits = $this->safe_dict($currency, 'limits', array());
-            $limits = array(
-                'deposit' => array(
-                    'min' => $currencyLimits['deposit']['min'],
-                    'max' => $currencyLimits['deposit']['max'],
-                ),
-                'withdraw' => array(
-                    'min' => $currencyLimits['withdraw']['min'],
-                    'max' => $currencyLimits['withdraw']['max'],
-                ),
+            $depositLimits = $this->safe_dict($currencyLimits, 'deposit', array());
+            $withdrawLimits = $this->safe_dict($currencyLimits, 'withdraw', array());
+            $depositLimitsResult = array(
+                'min' => $depositLimits['min'],
+                'max' => $depositLimits['max'],
+            );
+            $withdrawLimitsResult = array(
+                'min' => $withdrawLimits['min'],
+                'max' => $withdrawLimits['max'],
             );
             // Add fee information if available
             if ($feeData !== null) {
-                $depositFee = $feeData['deposit'];
-                $withdrawFee = $feeData['withdraw'];
+                $depositFee = $this->safe_dict($feeData, 'deposit');
+                $withdrawFee = $this->safe_dict($feeData, 'withdraw');
                 if (($depositFee !== null) && ($depositFee !== null)) {
                     $depositFeeData = array(
                         'fixed' => $this->safe_number($depositFee, 'fixed'),
                     );
-                    if (($depositFee['flex'] !== null) && ($depositFee['flex'] !== null)) {
+                    $depositFlex = $this->safe_dict($depositFee, 'flex');
+                    if ($depositFlex !== null) {
                         $depositFeeData['flex'] = array(
-                            'min' => $this->safe_number($depositFee['flex'], 'min_fee'),
-                            'max' => $this->safe_number($depositFee['flex'], 'max_fee'),
-                            'percent' => $this->safe_number($depositFee['flex'], 'percent'),
+                            'min' => $this->safe_number($depositFlex, 'min_fee'),
+                            'max' => $this->safe_number($depositFlex, 'max_fee'),
+                            'percent' => $this->safe_number($depositFlex, 'percent'),
                         );
                     }
-                    $limits['deposit']['fee'] = $depositFeeData;
+                    $depositLimitsResult['fee'] = $depositFeeData;
                 }
                 if (($withdrawFee !== null) && ($withdrawFee !== null)) {
                     $withdrawFeeData = array(
                         'fixed' => $this->safe_number($withdrawFee, 'fixed'),
                     );
-                    if (($withdrawFee['flex'] !== null) && ($withdrawFee['flex'] !== null)) {
+                    $withdrawFlex = $this->safe_dict($withdrawFee, 'flex');
+                    if ($withdrawFlex !== null) {
                         $withdrawFeeData['flex'] = array(
-                            'min' => $this->safe_number($withdrawFee['flex'], 'min_fee'),
-                            'max' => $this->safe_number($withdrawFee['flex'], 'max_fee'),
-                            'percent' => $this->safe_number($withdrawFee['flex'], 'percent'),
+                            'min' => $this->safe_number($withdrawFlex, 'min_fee'),
+                            'max' => $this->safe_number($withdrawFlex, 'max_fee'),
+                            'percent' => $this->safe_number($withdrawFlex, 'percent'),
                         );
                     }
-                    $limits['withdraw']['fee'] = $withdrawFeeData;
+                    $withdrawLimitsResult['fee'] = $withdrawFeeData;
                 }
             }
             // Add network-specific limits if available
-            if ($currency['networks'] !== null) {
-                $limits['networks'] = $currency['networks'];
+            $limits = array(
+                'deposit' => $depositLimitsResult,
+                'withdraw' => $withdrawLimitsResult,
+            );
+            $currencyNetworks = $this->safe_dict($currency, 'networks');
+            if ($currencyNetworks !== null) {
+                $limits['networks'] = $currencyNetworks;
             }
             $result[$code] = array(
                 'info' => $currency,
@@ -1520,18 +1532,18 @@ class whitebit extends Exchange {
             $request['market'] = $market['id'];
         }
         // Try active orders first (if enabled)
-        if ($checkActive === true) {
+        if ($checkActive) {
             try {
                 $response = Async\await($this->v4PrivatePostOrders($this->extend($request, $paramsOmitted)));
                 // Search for order in active orders response (array format)
                 $orders = $this->to_array($response);
                 for ($i = 0; $i < count($orders); $i++) {
                     $order = $orders[$i];
-                    $orderId = $this->safe_string($order, 'orderId');
+                    $orderId = $this->safe_string($order, 'orderId', '');
                     if ($orderId === $id) {
                         $marketId = $this->safe_string($order, 'market');
                         $marketNew = $this->safe_market($marketId, null, '_');
-                        return $this->parse_order($order, $marketNew);
+                        return $this->parse_order($this->safe_dict($orders, $i, array()), $marketNew);
                     }
                 }
             } catch (Exception $error) {
@@ -1541,20 +1553,21 @@ class whitebit extends Exchange {
             }
         }
         // Try executed orders (if enabled)
-        if ($checkExecuted === true) {
+        if ($checkExecuted) {
             try {
                 $response = Async\await($this->v4PrivatePostTradeAccountOrderHistory($this->extend($request, $paramsOmitted)));
                 // Search for order in executed orders response (object format)
-                $marketIds = is_array($response) ? array_keys($response) : array();
+                $executedById = $this->extend(array(), $response);
+                $marketIds = is_array($executedById) ? array_keys($executedById) : array();
                 for ($i = 0; $i < count($marketIds); $i++) {
                     $marketId = $marketIds[$i];
                     $marketNew = $this->safe_market($marketId, null, '_');
                     $marketOrders = $this->safe_list($response, $marketId, array());
                     for ($j = 0; $j < count($marketOrders); $j++) {
                         $order = $marketOrders[$j];
-                        $orderId = $this->safe_string($order, 'id');
+                        $orderId = $this->safe_string($order, 'id', '');
                         if ($orderId === $id) {
-                            return $this->parse_order($order, $marketNew);
+                            return $this->parse_order($this->safe_dict($marketOrders, $j, array()), $marketNew);
                         }
                     }
                 }
@@ -1593,7 +1606,7 @@ class whitebit extends Exchange {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
                 $symbol = $symbolsNormalized[$i];
                 $market = $this->market($symbol);
-                if ($market['contract'] !== true) {
+                if (!$this->safe_bool($market, 'contract', false)) {
                     $onlyContractSymbols = false;
                     break;
                 }
@@ -1678,8 +1691,8 @@ class whitebit extends Exchange {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $ticker = $this->parse_ticker($response[$marketId], $market);
-            $symbol = $ticker['symbol'];
+            $ticker = $this->parse_ticker($this->safe_dict($response, $marketId, array()), $market);
+            $symbol = $this->safe_string($ticker, 'symbol');
             $result[$symbol] = $ticker;
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
@@ -1840,7 +1853,8 @@ class whitebit extends Exchange {
             return $this->parse_trades($response, $market, $since, $limit);
         } else {
             $results = array();
-            $keys = is_array($response) ? array_keys($response) : array();
+            $tradesById = $this->extend(array(), $response);
+            $keys = is_array($tradesById) ? array_keys($tradesById) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $marketId = $keys[$i];
                 $marketNew = $this->safe_market($marketId, null, '_');
@@ -1905,7 +1919,7 @@ class whitebit extends Exchange {
         $amount = $this->safe_string_2($trade, 'amount', 'quote_volume');
         $id = $this->safe_string_2($trade, 'id', 'tradeID');
         $side = $this->safe_string_2($trade, 'type', 'side');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $role = $this->safe_integer($trade, 'role');
         $takerOrMaker = null;
         if ($role !== null) {
@@ -1951,6 +1965,7 @@ class whitebit extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1961,17 +1976,41 @@ class whitebit extends Exchange {
             'market' => $market['id'],
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
-        $maxLimit = 1440;
-        $sinceLimit = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
-        $limitResolved = ($since !== null) ? $sinceLimit : $limit;
+        $cappedLimit = 1440;
+        if (($limit !== null) && ($limit < 1440)) {
+            $cappedLimit = $limit;
+        }
+        $limitResolved = $limit;
         if ($since !== null) {
-            $start = $this->parse_to_int($since / 1000);
-            $request['start'] = $start;
+            $limitResolved = $cappedLimit;
         }
-        if ($limitResolved !== null) {
-            $request['limit'] = min($limitResolved, 1440);
+        $until = $this->safe_integer($params, 'until');
+        $paramsOmitted = $this->omit($params, 'until');
+        if (($since !== null) || ($until !== null)) {
+            // the exchange ignores a start alone: it returns the last candles that closed by the end.
+            // It refuses an end past its own clock, which may be behind this one, so an end within a
+            // timeframe of now is left out, and the latest candles it then returns cover the range
+            $duration = $this->parse_timeframe($timeframe);
+            $endTime = null;
+            if ($until !== null) {
+                $endTime = $this->parse_to_int($this->sum($this->parse_to_int($until / 1000), $duration));
+            }
+            if ($since !== null) {
+                $start = $this->parse_to_int($since / 1000);
+                $request['start'] = $start;
+                $rangeEnd = $this->parse_to_int($this->sum($start, $duration * $cappedLimit));
+                if (($endTime === null) || ($rangeEnd < $endTime)) {
+                    $endTime = $rangeEnd;
+                }
+            }
+            if (($endTime !== null) && ($this->sum($endTime, $duration) < $this->seconds())) {
+                $request['end'] = $endTime;
+            }
         }
-        $response = Async\await($this->v1PublicGetKline($this->extend($request, $params)));
+        if (($since !== null) || ($until !== null) || ($limit !== null)) {
+            $request['limit'] = $cappedLimit;
+        }
+        $response = Async\await($this->v1PublicGetKline($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "success":true,
@@ -2312,7 +2351,7 @@ class whitebit extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'market' => $market['id'],
-            'orderId' => intval($id),
+            'orderId' => $this->parse_to_int($id),
         );
         $response = Async\await($this->v4PrivatePostOrderCancel($this->extend($request, $params)));
         //
@@ -2407,16 +2446,15 @@ class whitebit extends Exchange {
             Async\await($this->load_markets());
         }
         // Fetch both open and closed orders in parallel
-        list($openOrders, $closedOrders) = Async\await(Promise\all(array(
-            $this->fetch_open_orders($symbol, $since, $limit, $params),
-            $this->fetch_closed_orders($symbol, $since, $limit, $params),
-        )));
+        $promises = array( $this->fetch_open_orders($symbol, $since, $limit, $params), $this->fetch_closed_orders($symbol, $since, $limit, $params) );
+        list($openOrders, $closedOrders) = Async\await(Promise\all($promises));
         $allOrders = $this->array_concat($openOrders, $closedOrders);
         // Sort by timestamp (most recent first)
         $sortedOrders = $this->sort_by($allOrders, 'timestamp', true);
         // Apply limit if specified (since and symbol filtering already handled by individual methods)
-        if ($limit !== null && strlen($sortedOrders) > $limit) {
-            return mb_substr($sortedOrders, 0, $limit - 0);
+        $sortedOrdersLength = count($sortedOrders);
+        if ($limit !== null && $sortedOrdersLength > $limit) {
+            return $this->array_slice($sortedOrders, 0, $limit);
         }
         return $sortedOrders;
     }
@@ -2470,13 +2508,13 @@ class whitebit extends Exchange {
         return $response;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balanceKeys = is_array($response) ? array_keys($response) : array();
         $result = array();
         for ($i = 0; $i < count($balanceKeys); $i++) {
             $id = $balanceKeys[$i];
             $code = $this->safe_currency_code($id);
-            $balance = $response[$id];
+            $balance = $this->safe_value($response, $id);
             if ($balance !== null && $this->is_dictionary($balance)) {
                 $account = $this->account();
                 $account['free'] = $this->safe_string_2($balance, 'available', 'main_balance');
@@ -2517,8 +2555,7 @@ class whitebit extends Exchange {
         if ($marketType === 'swap') {
             $response = Async\await($this->v4PrivatePostCollateralAccountBalance($paramsMarketType));
         } else {
-            $options = $this->safe_dict($this->options, 'fetchBalance', array());
-            $defaultAccount = $this->safe_string($options, 'account');
+            $defaultAccount = $this->safe_string($this->options['fetchBalance'], 'account');
             $account = $this->safe_string_2($paramsMarketType, 'account', 'type', $defaultAccount);
             $paramsOmitted = $this->omit($paramsMarketType, array( 'account', 'type' ));
             if ($account === 'main' || $account === 'funding') {
@@ -2658,16 +2695,15 @@ class whitebit extends Exchange {
             $marketNew = $this->safe_market($marketId, null, '_');
             $orders = $this->safe_list($response, $marketId, array());
             for ($j = 0; $j < count($orders); $j++) {
-                $order = $this->parse_order($orders[$j], $marketNew);
+                $order = $this->parse_order($this->safe_dict($orders, $j, array()), $marketNew);
                 $results[] = $this->extend($order, array( 'status' => 'closed' ));
             }
         }
-        $results = $this->sort_by($results, 'timestamp');
-        $results = $this->filter_by_symbol_since_limit($results, $symbolResolved, $since, $limit);
-        return $results;
+        $sorted = $this->sort_by($results, 'timestamp');
+        return $this->filter_by_symbol_since_limit($sorted, $symbolResolved, $since, $limit);
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'limit' => 'limit',
             'market' => 'market',
@@ -2722,7 +2758,7 @@ class whitebit extends Exchange {
         //
         $marketId = $this->safe_string($order, 'market');
         $marketResolved = $this->safe_market($marketId, $market, '_');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $side = $this->safe_string($order, 'side');
         $filled = $this->safe_string($order, 'dealStock');
         $remaining = $this->safe_string($order, 'left');
@@ -2754,9 +2790,9 @@ class whitebit extends Exchange {
         $timestamp = $this->safe_timestamp_2($order, 'ctime', 'timestamp');
         $lastTradeTimestamp = $this->safe_timestamp($order, 'ftime');
         $postOnly = $this->safe_bool($order, 'postOnly');
-        $ioc = $this->safe_bool($order, 'ioc');
+        $ioc = $this->safe_bool($order, 'ioc', false);
         $timeInForce = null;
-        if ($ioc === true) {
+        if ($ioc) {
             $timeInForce = 'IOC';
         } elseif ($postOnly === true) {
             $timeInForce = 'PO';
@@ -2786,7 +2822,7 @@ class whitebit extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'CANCELED' => 'canceled',
             'OPEN' => 'open',
@@ -2817,7 +2853,7 @@ class whitebit extends Exchange {
             Async\await($this->load_markets());
         }
         $request = array(
-            'orderId' => intval($id),
+            'orderId' => $this->parse_to_int($id),
         );
         $market = null;
         if ($symbol !== null) {
@@ -3009,7 +3045,7 @@ class whitebit extends Exchange {
                 throw new ArgumentsRequired($this->id . ' fetchDepositAddress() requires an amount when the ticker is fiat');
             }
             $request['amount'] = $amount;
-            $uniqueId = $this->safe_value($params, 'uniqueId');
+            $uniqueId = $this->safe_string($params, 'uniqueId');
             if ($uniqueId === null) {
                 throw new ArgumentsRequired($this->id . ' fetchDepositAddress() requires an uniqueId when the ticker is fiat');
             }
@@ -3225,9 +3261,8 @@ class whitebit extends Exchange {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
-        $accountsByType = $this->safe_dict($this->options, 'accountsByType');
-        $fromAccountId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
-        $toAccountId = $this->safe_string($accountsByType, $toAccount, $toAccount);
+        $fromAccountId = $this->safe_string($this->options['accountsByType'], $fromAccount, $fromAccount);
+        $toAccountId = $this->safe_string($this->options['accountsByType'], $toAccount, $toAccount);
         $amountString = $this->currency_to_precision($code, $amount);
         $request = array(
             'ticker' => $currency['id'],
@@ -3239,7 +3274,9 @@ class whitebit extends Exchange {
         //
         //    []
         //
-        return $this->parse_transfer($response, $currency);
+        return $this->extend($this->parse_transfer(array(), $currency), array(
+            'info' => $response,
+        ));
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -3259,11 +3296,11 @@ class whitebit extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
          *
@@ -3272,10 +3309,11 @@ class whitebit extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
+        list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -3285,22 +3323,20 @@ class whitebit extends Exchange {
             'amount' => $this->currency_to_precision($code, $amount),
             'address' => $address,
         );
-        $uniqueId = $this->safe_value($params, 'uniqueId');
-        if ($uniqueId === null) {
-            $uniqueId = $this->uuid22();
-        }
+        $uniqueIdParam = $this->safe_value($paramsWithdrawTag, 'uniqueId');
+        $uniqueId = ($uniqueIdParam === null) ? $this->uuid22() : $uniqueIdParam;
         $request['uniqueId'] = $uniqueId;
         if ($tag !== null) {
             $request['memo'] = $tag;
         }
         if ($this->is_fiat($code)) {
-            $provider = $this->safe_value($params, 'provider');
+            $provider = $this->safe_string($paramsWithdrawTag, 'provider');
             if ($provider === null) {
                 throw new ArgumentsRequired($this->id . ' withdraw() requires a provider when the ticker is fiat');
             }
             $request['provider'] = $provider;
         }
-        $response = Async\await($this->v4PrivatePostMainAccountWithdraw($this->extend($request, $params)));
+        $response = Async\await($this->v4PrivatePostMainAccountWithdraw($this->extend($request, $paramsWithdrawTag)));
         //
         // empty array with a success status
         // go to deposit/withdraw history and check you request status by uniqueId
@@ -3348,15 +3384,22 @@ class whitebit extends Exchange {
         $currencyId = $this->safe_string($transaction, 'ticker');
         $status = $this->safe_string($transaction, 'status');
         $method = $this->safe_string($transaction, 'method');
+        $addressFrom = null;
+        $addressTo = null;
+        if ($method === '1') {
+            $addressFrom = $address;
+        } elseif ($method === '2') {
+            $addressTo = $address;
+        }
         return array(
             'id' => $this->safe_string($transaction, 'uniqueId'),
             'txid' => $this->safe_string($transaction, 'transactionId'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'network' => $this->safe_string($transaction, 'network'),
-            'addressFrom' => ($method === '1') ? $address : null,
+            'network' => $this->network_id_to_code($this->safe_string($transaction, 'network'), $this->safe_currency_code($currencyId, $currencyResolved)),
+            'addressFrom' => $addressFrom,
             'address' => $address,
-            'addressTo' => ($method === '2') ? $address : null,
+            'addressTo' => $addressTo,
             'amount' => $this->safe_number($transaction, 'amount'),
             'type' => ($method === '1') ? 'deposit' : 'withdrawal',
             'currency' => $this->safe_currency_code($currencyId, $currencyResolved),
@@ -3375,7 +3418,7 @@ class whitebit extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             '1' => 'pending',
             '2' => 'pending',
@@ -3725,7 +3768,7 @@ class whitebit extends Exchange {
         return $this->parse_funding_rates($data, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         // {
         //     "ticker_id":"ADA_PERP",
@@ -3842,7 +3885,7 @@ class whitebit extends Exchange {
         return $this->parse_funding_histories($data, $market, $since, $limit);
     }
 
-    public function parse_funding_history(?array $contract, ?array $market = null) {
+    public function parse_funding_history(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "market": "BTC_PERP",
@@ -4418,7 +4461,7 @@ class whitebit extends Exchange {
         $maxLimit = 100;
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $paramsPaginate, $maxLimit));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, $maxLimit));
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -4430,7 +4473,7 @@ class whitebit extends Exchange {
         if ($since !== null) {
             $request['startDate'] = (int) round($since / 1000);
         }
-        list($requestUntil, $paramsUntil) = $this->handle_until_option('until_timestamp', $request, $paramsPaginate, 0.001);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endDate', $request, $paramsPaginate, 0.001);
         if ($limit !== null) {
             $requestUntil['limit'] = $limit;
         }
@@ -4449,7 +4492,7 @@ class whitebit extends Exchange {
         return $this->parse_funding_rate_histories($response, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
         $marketId = $this->safe_string($info, 'market');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($info, 'fundingTime');
@@ -4462,18 +4505,18 @@ class whitebit extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
-    public function sign(string $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $query = $this->omit($params, $this->extract_params($path));
-        $version = $this->safe_value($api, 0);
-        $accessibility = $this->safe_string($api, 1);
-        $publicHeaders = ($headers === null) ? array() : $headers;
+        $version = $api[0];
+        $accessibility = $api[1];
+        $publicHeaders = array();
         $publicHeaders['User-Agent'] = 'ccxt/' . $this->id . '-' . $this->version;
         $pathWithParams = '/' . $this->implode_params($path, $params);
-        $apiUrl = $this->safe_string($this->urls['api'][$version], $accessibility);
+        $apiUrl = $this->safe_string($this->safe_dict($this->urls['api'], $version), $accessibility);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -4503,18 +4546,14 @@ class whitebit extends Exchange {
             );
         }
         $isPrivate = ($accessibility === 'private');
-        $requestBody = $body;
+        $requestBody = null;
         if ($isPrivate) {
             $requestBody = $privateBody;
         }
-        $requestHeaders = $publicHeaders;
-        if ($isPrivate) {
-            $requestHeaders = $privateHeaders;
-        }
-        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => ($isPrivate) ? $privateHeaders : $publicHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($code === 418) || ($code === 429)) {
             throw new DDoSProtection($this->id . ' ' . (string) $code . ' ' . $reason . ' ' . $body);
         }
@@ -4542,10 +4581,9 @@ class whitebit extends Exchange {
                     $errorKeys = is_array($errorObject) ? array_keys($errorObject) : array();
                     $errorsLength = count($errorKeys);
                     if ($errorsLength > 0) {
-                        $errorKey = $errorKeys[0];
+                        $errorKey = $this->safe_string($errorKeys, 0, '');
                         $errorMessageArray = $this->safe_list($errorObject, $errorKey, array());
-                        $errorMessageLength = count($errorMessageArray);
-                        $errorInfo = ($errorMessageLength > 0) ? $errorMessageArray[0] : $body;
+                        $errorInfo = $this->safe_string($errorMessageArray, 0, $body);
                     }
                 }
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
@@ -4554,19 +4592,22 @@ class whitebit extends Exchange {
             }
             // {"success":false,"message":{"limit":["limit must be less than or equal to 100"]},"result":null}
             $success = $this->safe_bool($response, 'success', true);
-            if ($success !== true) {
+            if (!$success) {
                 $errMsg = $this->safe_dict($response, 'message', array());
                 $errKeys = is_array($errMsg) ? array_keys($errMsg) : array();
                 $errKeysLength = count($errKeys);
-                $errorInfo = $body;
+                $errorInfo = null;
                 if ($errKeysLength > 0) {
-                    $errorKey = $errKeys[0];
+                    $errorKey = $this->safe_string($errKeys, 0, '');
                     $errorMessageArray = $this->safe_list($errMsg, $errorKey, array());
-                    $errorMessageLength = count($errorMessageArray);
-                    $errorInfo = ($errorMessageLength > 0) ? $errorMessageArray[0] : $body;
+                    $errorInfo = $this->safe_string($errorMessageArray, 0, $body);
                 }
                 $feedback = $this->id . ' ' . $body;
-                $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
+                if ($errorInfo !== null) {
+                    $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorInfo, $feedback);
+                } else {
+                    $this->throw_exactly_matched_exception($this->exceptions['exact'], $body, $feedback);
+                }
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
                 throw new ExchangeError($feedback);
             }

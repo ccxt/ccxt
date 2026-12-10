@@ -134,11 +134,12 @@ export default class p2b extends p2bRest {
         const name = this.safeString(watchTickerOptions, 'name', 'state'); // or price
         const [nameOption, paramsName] = this.handleOptionStringAndParams(params, 'watchTicker', 'name', name);
         const market = this.market(symbol);
-        this.options['tickerSubs'][market['id']] = true; // we need to re-subscribe to all tickers upon watching a new ticker
-        const tickerSubs = this.options['tickerSubs'];
+        const tickerSubs = this.safeDict(this.options, 'tickerSubs', {});
+        const tickerSubId = this.safeString(market, 'id', '');
+        tickerSubs[tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         const request = Object.keys(tickerSubs);
-        const messageHash = nameOption + '::' + market['symbol'];
-        return await this.subscribe(nameOption + '.subscribe', messageHash, request, paramsName);
+        this.options['tickerSubs'] = tickerSubs;
+        return await this.subscribe(nameOption + '.subscribe', nameOption + '::' + this.safeString(market, 'symbol', ''), request, paramsName);
     }
     /**
      * @method
@@ -163,7 +164,7 @@ export default class p2b extends p2bRest {
         const args = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
-            messageHashes.push(nameOption + '::' + market['symbol']);
+            messageHashes.push(nameOption + '::' + this.safeString(market, 'symbol', ''));
             args.push(market['id']);
         }
         const url = this.urls['api']['ws'];
@@ -186,8 +187,8 @@ export default class p2b extends p2bRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -275,8 +276,8 @@ export default class p2b extends p2bRest {
         //        "id": null
         //    }
         //
-        let data = this.safeList(message, 'params');
-        data = this.safeList(data, 0);
+        const params = this.safeList(message, 'params');
+        const data = this.safeList(params, 0);
         const method = this.safeString(message, 'method');
         const splitMethod = method.split('.');
         const channel = this.safeString(splitMethod, 0);
@@ -286,7 +287,7 @@ export default class p2b extends p2bRest {
         const timeframe = this.findTimeframe(channel, timeframes);
         const symbol = this.safeString(market, 'symbol');
         const parsed = this.parseOHLCV(data, market);
-        this.ohlcvs[symbol] = this.safeValue(this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
         let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
         if (symbol !== undefined) {
             if (stored === undefined) {
@@ -323,10 +324,10 @@ export default class p2b extends p2bRest {
         //    }
         //
         const data = this.safeList(message, 'params', []);
-        const trades = this.safeList(data, 1);
+        const trades = this.safeList(data, 1, []);
         const marketId = this.safeString(data, 0);
         const market = this.safeMarket(marketId);
-        const symbol = this.safeString(market, 'symbol');
+        const symbol = this.safeString(market, 'symbol', '');
         let tradesArray = this.safeValue(this.trades, symbol);
         if (tradesArray === undefined) {
             const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -334,8 +335,7 @@ export default class p2b extends p2bRest {
             this.trades[symbol] = tradesArray;
         }
         for (let i = 0; i < trades.length; i++) {
-            const item = trades[i];
-            const trade = this.parseTrade(item, market);
+            const trade = this.parseTrade(this.safeDict(trades, i, {}), market);
             tradesArray.append(trade);
         }
         const messageHash = 'deals::' + symbol;
@@ -394,7 +394,7 @@ export default class p2b extends p2bRest {
         else {
             ticker = this.parseTicker(tickerData, market);
         }
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol', '');
         this.tickers[symbol] = ticker;
         if (messageHashStart !== undefined) {
             const messageHash = messageHashStart + '::' + symbol;
@@ -428,8 +428,8 @@ export default class p2b extends p2bRest {
         const bids = this.safeList(data, 'bids');
         const marketId = this.safeString(params, 2);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        const messageHash = 'orderbook::' + market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'orderbook::' + symbol;
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
         const limit = this.safeInteger(subscription, 'limit');
         let orderbook = this.safeValue(this.orderbooks, symbol);
@@ -437,7 +437,7 @@ export default class p2b extends p2bRest {
             this.orderbooks[symbol] = this.orderBook({}, limit);
             orderbook = this.orderbooks[symbol];
         }
-        if (isFullUpdate === true) {
+        if (isFullUpdate) {
             // the first parameter signals whether the message carries all
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger

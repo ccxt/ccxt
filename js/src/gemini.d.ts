@@ -6,7 +6,7 @@ import type { OpenInterest } from './base/types.js';
  * @augments Exchange
  */
 export default class gemini extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name gemini#fetchCurrencies
@@ -89,7 +89,7 @@ export default class gemini extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     fetchTrades(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    parseBalance(response: any): Balances;
+    parseBalanceList(response: Dict[]): Balances;
     /**
      * @method
      * @name gemini#fetchTradingFees
@@ -177,12 +177,12 @@ export default class gemini extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    withdraw(code: string, amount: number, address: string, tag?: Str, params?: Dict): Promise<Transaction>;
-    nonce(): number;
+    withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
+    nonce(): int;
     /**
      * @method
      * @name gemini#fetchDepositsWithdrawals
@@ -220,8 +220,8 @@ export default class gemini extends Exchange {
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
     fetchDepositAddressesByNetwork(code: string, params?: Dict): Promise<DepositAddresses>;
-    sign(path: string, api?: string, method?: string, params?: Dict, headers?: NullableDict, body?: Str): Dict;
-    handleErrors(httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @method
      * @name gemini#createDepositAddress
@@ -235,12 +235,12 @@ export default class gemini extends Exchange {
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -255,5 +255,5 @@ export default class gemini extends Exchange {
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     fetchOpenInterest(symbol: string, params?: Dict): Promise<OpenInterest>;
-    parseOpenInterest(interest: any, market?: Market): OpenInterest;
+    parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
 }

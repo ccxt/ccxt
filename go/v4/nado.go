@@ -7,16 +7,14 @@ import "strings"
 
 type Nado struct {
 	Exchange
-	exchangeTyped *ExchangeTyped
 }
 
 func newNado() *Nado {
 	p := &Nado{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Nado) Describe() any {
+func (this *Nado) Describe() map[string]any {
 	return this.DeepExtend(this.Exchange.Describe(), map[string]any{
 		"id":            "nado",
 		"name":          "Nado",
@@ -93,7 +91,14 @@ func (this *Nado) Describe() any {
 							"cost": 2,
 						},
 						"query": map[string]any{
-							"cost": 1,
+							"cost": 2,
+							"byType": map[string]any{
+								"status":            1,
+								"contracts":         1,
+								"order":             1,
+								"subaccount_orders": 2,
+								"subaccount_info":   2,
+							},
 						},
 						"edge/query": map[string]any{
 							"cost": 1,
@@ -101,7 +106,14 @@ func (this *Nado) Describe() any {
 					},
 					"post": map[string]any{
 						"query": map[string]any{
-							"cost": 1,
+							"cost": 2,
+							"byType": map[string]any{
+								"status":            1,
+								"contracts":         1,
+								"order":             1,
+								"subaccount_orders": 2,
+								"subaccount_info":   2,
+							},
 						},
 						"edge/query": map[string]any{
 							"cost": 1,
@@ -123,7 +135,7 @@ func (this *Nado) Describe() any {
 							"cost": 2,
 						},
 						"pairs": map[string]any{
-							"cost": 1,
+							"cost": 2,
 						},
 						"orderbook": map[string]any{
 							"cost": 1,
@@ -134,7 +146,14 @@ func (this *Nado) Describe() any {
 			"archive": map[string]any{
 				"post": map[string]any{
 					"": map[string]any{
-						"cost": 1,
+						"cost": 2,
+						"byQuery": map[string]any{
+							"candlesticks":         []any{2, 100},
+							"events":               []any{2, 10},
+							"matches":              []any{2, 10},
+							"orders":               []any{2, 20},
+							"interest_and_funding": []any{5},
+						},
 					},
 				},
 			},
@@ -142,16 +161,17 @@ func (this *Nado) Describe() any {
 				"public": map[string]any{
 					"get": map[string]any{
 						"tickers": map[string]any{
-							"cost": 1,
+							"cost": 2,
 						},
 						"contracts": map[string]any{
-							"cost": 1,
+							"cost": 2,
 						},
 						"trades": map[string]any{
-							"cost": 1,
+							"cost":   4,
+							"byRows": []any{2, 50},
 						},
 						"symbols": map[string]any{
-							"cost": 1,
+							"cost": 2,
 						},
 					},
 				},
@@ -206,7 +226,91 @@ func (this *Nado) Describe() any {
 			"1w":  604800,
 			"4w":  2419200,
 		},
-		"features": map[string]any{},
+		"features": map[string]any{
+			"default": map[string]any{
+				"sandbox": true,
+				"createOrder": map[string]any{
+					"marginMode":                 false,
+					"triggerPrice":               true,
+					"triggerPriceType":           nil,
+					"triggerDirection":           true,
+					"stopLossPrice":              true,
+					"takeProfitPrice":            true,
+					"attachedStopLossTakeProfit": nil,
+					"timeInForce": map[string]any{
+						"IOC": true,
+						"FOK": true,
+						"PO":  true,
+						"GTD": false,
+					},
+					"hedged":                 false,
+					"trailing":               false,
+					"leverage":               false,
+					"marketBuyByCost":        false,
+					"marketBuyRequiresPrice": false,
+					"selfTradePrevention":    false,
+					"iceberg":                false,
+				},
+				"createOrders": nil,
+				"fetchMyTrades": map[string]any{
+					"marginMode":     false,
+					"limit":          500,
+					"daysBack":       nil,
+					"untilDays":      nil,
+					"symbolRequired": false,
+				},
+				"fetchOrder": map[string]any{
+					"marginMode":     false,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOpenOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          nil,
+					"trigger":        true,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          500,
+					"daysBack":       nil,
+					"untilDays":      nil,
+					"trigger":        true,
+					"trailing":       false,
+					"symbolRequired": false,
+				},
+				"fetchClosedOrders": map[string]any{
+					"marginMode":       false,
+					"limit":            500,
+					"daysBack":         nil,
+					"daysBackCanceled": nil,
+					"untilDays":        nil,
+					"trigger":          true,
+					"trailing":         false,
+					"symbolRequired":   false,
+				},
+				"fetchOHLCV": map[string]any{
+					"limit": 500,
+				},
+			},
+			"spot": map[string]any{
+				"extends": "default",
+				"createOrder": map[string]any{
+					"triggerPrice":     false,
+					"triggerDirection": false,
+					"stopLossPrice":    false,
+					"takeProfitPrice":  false,
+				},
+			},
+			"swap": map[string]any{
+				"linear": map[string]any{
+					"extends": "default",
+				},
+				"inverse": nil,
+			},
+		},
 		"exceptions": map[string]any{
 			"exact": map[string]any{
 				"1000": RateLimitExceeded,
@@ -384,33 +488,38 @@ func (this *Nado) Describe() any {
  * @param {int} [params.id] client-provided request id, returned by the exchange in the response
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
  */
-func (this *Nado) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Nado) createOrderBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Nado) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 
 	r1 := <-this.CreateOrderRequestAsync(symbol, typeVar, side, amount, price, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	request := r1.Raw
-	var placeOrder map[string]any = this.SafeDictMap(request, "place_order", map[string]any{})
-	var isTriggerOrder bool = (func() bool { _, ok := placeOrder["trigger"]; return ok }())
+	var request map[string]any = r1.Value
+	var placeOrder map[string]any
+	placeOrder, _ = request["place_order"].(map[string]any)
+	if placeOrder == nil {
+		placeOrder = map[string]any{}
+	}
+	_, has1 := placeOrder["trigger"]
+	var isTriggerOrder bool = has1
 	var response map[string]any = nil
 	if isTriggerOrder {
 
@@ -439,9 +548,9 @@ func (this *Nado) createOrderBody(ch chan AsyncResult[map[string]any], symbol st
 	//         "id": 100
 	//     }
 	//
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(this.Extend(map[string]any{
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{
 		"place_order": placeOrder,
-	}, response), market))}
+	}, response), market)}
 	return nil
 }
 
@@ -458,40 +567,40 @@ func (this *Nado) createOrderBody(ch chan AsyncResult[map[string]any], symbol st
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the request payload for the place_order execute
  */
-func (this *Nado) CreateOrderRequestAsync(symbol any, typeVar any, side any, amount any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Nado) CreateOrderRequestAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.createOrderRequestBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any], symbol any, typeVar any, side any, amount any, optionalArgs ...any) any {
+func (this *Nado) createOrderRequestBody(ch chan AsyncResult[map[string]any], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var market map[string]any = this.Market(symbol)
-	if !IsEqual(typeVar, "limit") {
+	var market map[string]any = this.Market(&symbol)
+	if typeVar != "limit" {
 		panic(InvalidOrder(this.Id + " createOrder() supports limit orders only"))
 	}
 	if price == nil {
 		panic(ArgumentsRequired(this.Id + " createOrder() requires a price argument"))
 	}
 	var productId int64 = this.ParseToInt(market["id"])
-	var priceString *string = this.PriceToPrecision(symbol, price)
-	var amountString *string = this.AmountToPrecision(symbol, amount)
-	var priceX18 any = this.ConvertToX18(priceString)
-	var amountX18 any = this.ConvertToX18(amountString)
-	if IsEqual(side, "sell") {
+	var priceString *string = this.PriceToPrecision(&symbol, price)
+	var amountString *string = this.AmountToPrecision(&symbol, amount)
+	var priceX18 *string = this.ConvertToX18(priceString)
+	var amountX18 *string = this.ConvertToX18(amountString)
+	if side == "sell" {
 		amountX18 = Precise.StringMul(amountX18, "-1")
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "createOrder", "subaccount", "default")
 	expiration, paramsExpiration := this.HandleOptionStringAndParams(paramsSubaccount, "createOrder", "expiration", "4294967295")
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(paramsExpiration, "createOrder", "recvWindow", 5000)
-	var nonce any = this.CreateOrderNonce(recvWindow)
+	var nonce *string = this.CreateOrderNonce(recvWindow)
 	var requestId *int64 = this.SafeInteger(paramsRecvWindow, "id")
 	var spotLeverage *bool = this.SafeBool2(paramsRecvWindow, "spotLeverage", "spot_leverage")
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	var order map[string]any = map[string]any{
 		"sender":     sender,
 		"priceX18":   priceX18,
@@ -508,7 +617,7 @@ func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any],
 	if spotLeverage != nil {
 		placeOrder["spot_leverage"] = spotLeverage
 	}
-	var isBuy bool = (IsEqual(side, "buy"))
+	var isBuy bool = (side == "buy")
 	var triggerPrice *string = this.SafeString2(paramsRecvWindow, "triggerPrice", "stopPrice")
 	var stopLossTriggerPrice *string = this.SafeString(paramsRecvWindow, "stopLossPrice")
 	var takeProfitTriggerPrice *string = this.SafeString(paramsRecvWindow, "takeProfitPrice")
@@ -518,15 +627,15 @@ func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any],
 	var isTriggerOrder bool = isStopOrder || isStopLossOrder || isTakeProfitOrder
 	if isStopOrder {
 		// the final omit drops triggerDirection from the request
-		var triggerDirectionAndParams any = this.HandleTriggerDirectionAndParams(paramsRecvWindow)
-		var triggerDirection any = GetValue(triggerDirectionAndParams, 0)
+		triggerDirection, _ := this.HandleTriggerDirectionAndParams(paramsRecvWindow, "", false)
 		var directionSuffix string = "below"
-		if triggerDirection == "ascending" {
+		if triggerDirection != nil && *triggerDirection == "ascending" {
 			directionSuffix = "above"
 		}
-		var triggerPriceX18 any = this.ConvertToX18(triggerPrice)
+		var triggerPriceX18 *string = this.ConvertToX18(triggerPrice)
 		var priceRequirement map[string]any = map[string]any{}
-		AddElementToObject(priceRequirement, "oracle_price_"+directionSuffix, triggerPriceX18)
+		var oracleKey string = "oracle_price_" + directionSuffix
+		priceRequirement[oracleKey] = triggerPriceX18
 		var trigger map[string]any = map[string]any{
 			"price_trigger": map[string]any{
 				"price_requirement": priceRequirement,
@@ -536,28 +645,27 @@ func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any],
 	} else if isStopLossOrder || isTakeProfitOrder {
 		var oracleSide string = ""
 		if isBuy {
-			oracleSide = func() string {
-				if isStopLossOrder {
-					return "above"
-				}
-				return "below"
-			}()
+			if isStopLossOrder {
+				oracleSide = "above"
+			} else {
+				oracleSide = "below"
+			}
 		} else {
-			oracleSide = func() string {
-				if isStopLossOrder {
-					return "below"
-				}
-				return "above"
-			}()
+			if isStopLossOrder {
+				oracleSide = "below"
+			} else {
+				oracleSide = "above"
+			}
 		}
 		if isStopLossOrder {
 			triggerPrice = stopLossTriggerPrice
 		} else {
 			triggerPrice = takeProfitTriggerPrice
 		}
-		var triggerPriceX18 any = this.ConvertToX18(triggerPrice)
+		var triggerPriceX18 *string = this.ConvertToX18(triggerPrice)
 		var priceRequirement map[string]any = map[string]any{}
-		AddElementToObject(priceRequirement, "oracle_price_"+oracleSide, triggerPriceX18)
+		var oracleKey string = "oracle_price_" + oracleSide
+		priceRequirement[oracleKey] = triggerPriceX18
 		var trigger map[string]any = map[string]any{
 			"price_trigger": map[string]any{
 				"price_requirement": priceRequirement,
@@ -565,8 +673,9 @@ func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any],
 		}
 		placeOrder["trigger"] = trigger
 	}
-	var appendix any = DerefScalar(this.SafeString(paramsRecvWindow, "appendix"))
-	if IsEqual(appendix, nil) {
+	var rawAppendix *string = this.SafeString(paramsRecvWindow, "appendix")
+	var appendix *string = rawAppendix
+	if rawAppendix == nil {
 		appendix = this.CreateOrderAppendix(isTriggerOrder, paramsRecvWindow)
 	}
 	order["appendix"] = appendix
@@ -575,18 +684,17 @@ func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any],
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var contracts map[string]any = MapTyped(r.Value)
+	var contracts map[string]any = r.Value
 	var chainId *string = this.SafeString(contracts, "chain_id")
-	var signature any = this.SignOrder(order, productId, chainId)
+	var signature string = this.SignOrder(order, productId, chainId)
 	placeOrder["order"] = order
 	placeOrder["signature"] = signature
-	var paramsOmitted any = this.Omit(paramsRecvWindow, []any{"expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "triggerPrice", "stopPrice", "triggerDirection", "stopLossPrice", "takeProfitPrice"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsRecvWindow, []any{"expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "triggerPrice", "stopPrice", "triggerDirection", "stopLossPrice", "takeProfitPrice"})
 	var request map[string]any = map[string]any{
 		"place_order": placeOrder,
 	}
 
-	chValue := this.Extend(request, paramsOmitted)
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
 	return nil
 }
 
@@ -614,12 +722,12 @@ func (this *Nado) createOrderRequestBody(ch chan EndpointResult[map[string]any],
  * @param {float} [params.triggerPrice] not supported, editing trigger orders throws NotSupported, the same applies to params.stopPrice, params.stopLossPrice and params.takeProfitPrice
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
  */
-func (this *Nado) EditOrderAsync(id string, symbol any, typeVar any, side any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Nado) editOrderBody(ch chan AsyncResult[map[string]any], id string, symbol any, typeVar any, side any, optionalArgs ...any) any {
+func (this *Nado) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -628,25 +736,25 @@ func (this *Nado) editOrderBody(ch chan AsyncResult[map[string]any], id string, 
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 
 	r1 := <-this.EditOrderRequestAsync(id, symbol, typeVar, side, amount, price, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	request := r1.Raw
+	var request map[string]any = r1.Value
 
 	r2 := <-this.GatewayPrivatePostExecute(request)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Raw
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "status": "success",
@@ -657,12 +765,16 @@ func (this *Nado) editOrderBody(ch chan AsyncResult[map[string]any], id string, 
 	//         "request_type": "execute_cancel_and_place"
 	//     }
 	//
-	var cancelAndPlace map[string]any = SafeMapTyped(request, "cancel_and_place")
-	var placeOrder map[string]any = this.SafeDictMap(cancelAndPlace, "place_order", map[string]any{})
+	var cancelAndPlace, _ = request["cancel_and_place"].(map[string]any)
+	var placeOrder map[string]any
+	placeOrder, _ = cancelAndPlace["place_order"].(map[string]any)
+	if placeOrder == nil {
+		placeOrder = map[string]any{}
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(this.Extend(map[string]any{
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{
 		"place_order": placeOrder,
-	}, response), market))}
+	}, response), market)}
 	return nil
 }
 
@@ -680,22 +792,22 @@ func (this *Nado) editOrderBody(ch chan AsyncResult[map[string]any], id string, 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the request payload for the cancel_and_place execute
  */
-func (this *Nado) EditOrderRequestAsync(id any, symbol any, typeVar any, side any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Nado) EditOrderRequestAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.editOrderRequestBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Nado) editOrderRequestBody(ch chan EndpointResult[map[string]any], id any, symbol any, typeVar any, side any, optionalArgs ...any) any {
+func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = amount
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 1, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var market map[string]any = this.Market(symbol)
-	if !IsEqual(typeVar, "limit") {
+	var market map[string]any = this.Market(&symbol)
+	if typeVar != "limit" {
 		panic(InvalidOrder(this.Id + " editOrder() supports limit orders only"))
 	}
 	var triggerPrice *string = this.SafeStringN(params, []any{"triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice"})
@@ -709,28 +821,29 @@ func (this *Nado) editOrderRequestBody(ch chan EndpointResult[map[string]any], i
 		panic(ArgumentsRequired(this.Id + " editOrder() requires a price argument"))
 	}
 	var productId int64 = this.ParseToInt(market["id"])
-	var priceString *string = this.PriceToPrecision(symbol, price)
-	var amountString *string = this.AmountToPrecision(symbol, amount)
-	var priceX18 any = this.ConvertToX18(priceString)
-	var amountX18 any = this.ConvertToX18(amountString)
-	if IsEqual(side, "sell") {
+	var priceString *string = this.PriceToPrecision(&symbol, price)
+	var amountString *string = this.AmountToPrecision(&symbol, amount)
+	var priceX18 *string = this.ConvertToX18(priceString)
+	var amountX18 *string = this.ConvertToX18(amountString)
+	if side == "sell" {
 		amountX18 = Precise.StringMul(amountX18, "-1")
 	}
-	var editOrderOptions map[string]any = SafeMapTyped(this.Options, "editOrder")
+	var editOrderOptions, _ = SafeMapGet(this.Options, "editOrder").(map[string]any)
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "editOrder", "subaccount", "default")
 	expiration, paramsExpiration := this.HandleOptionStringAndParams(paramsSubaccount, "editOrder", "expiration", "4294967295")
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(paramsExpiration, "editOrder", "recvWindow", 5000)
-	var cancelNonce any = this.CreateOrderNonce(recvWindow)
+	var cancelNonce *string = this.CreateOrderNonce(recvWindow)
 	var orderNonce *string = Precise.StringAdd(cancelNonce, "1")
-	var appendix any = DerefScalar(this.SafeString(paramsRecvWindow, "appendix"))
-	if IsEqual(appendix, nil) {
+	var rawAppendix *string = this.SafeString(paramsRecvWindow, "appendix")
+	var appendix *string = rawAppendix
+	if rawAppendix == nil {
 		appendix = this.CreateOrderAppendix(false, paramsRecvWindow)
 	}
 	var requestId *int64 = this.SafeInteger(paramsRecvWindow, "id")
 	var spotLeverage *bool = this.SafeBool2(paramsRecvWindow, "spotLeverage", "spot_leverage")
 	var placeRequiresUnfilled *bool = this.SafeBool2(paramsRecvWindow, "placeRequiresUnfilled", "place_requires_unfilled", this.SafeBool(editOrderOptions, "placeRequiresUnfilled", true))
-	var paramsOmitted any = this.Omit(paramsRecvWindow, []any{"expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "placeRequiresUnfilled", "place_requires_unfilled"})
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var paramsOmitted map[string]any = this.OmitDict(paramsRecvWindow, []any{"expiration", "nonce", "appendix", "reduceOnly", "postOnly", "timeInForce", "id", "spotLeverage", "spot_leverage", "placeRequiresUnfilled", "place_requires_unfilled"})
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	var cancelTx map[string]any = map[string]any{
 		"sender":     sender,
 		"productIds": []any{productId},
@@ -750,14 +863,14 @@ func (this *Nado) editOrderRequestBody(ch chan EndpointResult[map[string]any], i
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var contracts map[string]any = MapTyped(r.Value)
+	var contracts map[string]any = r.Value
 	var chainId *string = this.SafeString(contracts, "chain_id")
 	var endpointAddress *string = this.SafeString(contracts, "endpoint_addr")
 	if endpointAddress == nil {
 		panic(ExchangeError(this.Id + " editOrder() requires endpoint_addr from contracts query"))
 	}
-	var cancelSignature any = this.SignCancellation(cancelTx, chainId, endpointAddress)
-	var orderSignature any = this.SignOrder(order, productId, chainId)
+	var cancelSignature string = this.SignCancellation(cancelTx, chainId, *endpointAddress)
+	var orderSignature string = this.SignOrder(order, productId, chainId)
 	var placeOrder map[string]any = map[string]any{
 		"product_id": productId,
 		"order":      order,
@@ -779,8 +892,7 @@ func (this *Nado) editOrderRequestBody(ch chan EndpointResult[map[string]any], i
 		"cancel_and_place": cancelAndPlace,
 	}
 
-	chValue := this.Extend(request, paramsOmitted)
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
 	return nil
 }
 
@@ -797,12 +909,12 @@ func (this *Nado) editOrderRequestBody(ch chan EndpointResult[map[string]any], i
  * @param {int} [params.id] client-provided request id, returned by the exchange in the response
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) CancelOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Nado) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -810,15 +922,18 @@ func (this *Nado) cancelOrderBody(ch chan AsyncResult[map[string]any], id any, o
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.CancelOrdersAsync([]any{id}, symbol, params)
+	r := <-this.CancelOrdersAsync([]string{id}, symbol, params)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	listRecv779, _ := r.Value.([]any)
-	var orders []any = listRecv779
-	var canceled map[string]any = SafeMapTyped(orders, 0)
+	ordersRecv, _ := OrdersToList(r.Value), r.Value != nil
+	var orders []any = ordersRecv
+	var canceled map[string]any
+	if 0 < len(orders) {
+		canceled, _ = orders[0].(map[string]any)
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: canceled}
+	ch <- AsyncResult[Order]{Value: OrderFromMap(canceled)}
 	return nil
 }
 
@@ -834,21 +949,21 @@ func (this *Nado) cancelOrderBody(ch chan AsyncResult[map[string]any], id any, o
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) CancelAllOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelAllOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -863,7 +978,7 @@ func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[any], optionalArgs ...
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	request := r1.Raw
+	var request map[string]any = r1.Value
 	var response map[string]any = nil
 	if trigger != nil && *trigger == true {
 
@@ -880,21 +995,17 @@ func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[any], optionalArgs ...
 		}
 		response = r3.Value
 	}
-	var data map[string]any = SafeMapTyped(response, "data")
-	var cancelledOrders []any = SafeListTyped(data, "cancelled_orders")
+	var data, _ = response["data"].(map[string]any)
+	var cancelledOrders []any
+	cancelledOrders, _ = data["cancelled_orders"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(cancelledOrders); i++ {
 		result = append(result, OrderToMap(this.ParseOrder(this.Extend(map[string]any{
 			"status": "canceled",
-		}, func() any {
-			if i >= 0 && i < len(cancelledOrders) {
-				return DerefScalar(cancelledOrders[i])
-			}
-			return nil
-		}()), market)))
+		}, cancelledOrders[i]), market)))
 	}
 
-	ch <- AsyncResult[any]{Value: result}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(result)}
 	return nil
 }
 
@@ -907,14 +1018,14 @@ func (this *Nado) cancelAllOrdersBody(ch chan AsyncResult[any], optionalArgs ...
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the request payload for the cancel_product_orders execute
  */
-func (this *Nado) CancelAllOrdersRequestAsync(optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Nado) CancelAllOrdersRequestAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.cancelAllOrdersRequestBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelAllOrdersRequestBody(ch chan EndpointResult[map[string]any], optionalArgs ...any) any {
+func (this *Nado) cancelAllOrdersRequestBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -925,9 +1036,9 @@ func (this *Nado) cancelAllOrdersRequestBody(ch chan EndpointResult[map[string]a
 		productIds = append(productIds, this.ParseToInt(market["id"]))
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "cancelAllOrders", "subaccount", "default")
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(paramsSubaccount, "cancelAllOrders", "recvWindow", 5000)
-	var nonce any = this.CreateOrderNonce(recvWindow)
+	var nonce *string = this.CreateOrderNonce(recvWindow)
 	var tx map[string]any = map[string]any{
 		"sender":     sender,
 		"productIds": productIds,
@@ -938,15 +1049,15 @@ func (this *Nado) cancelAllOrdersRequestBody(ch chan EndpointResult[map[string]a
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var contracts map[string]any = MapTyped(r.Value)
+	var contracts map[string]any = r.Value
 	var chainId *string = this.SafeString(contracts, "chain_id")
 	var endpointAddress *string = this.SafeString(contracts, "endpoint_addr")
 	if endpointAddress == nil {
 		panic(ExchangeError(this.Id + " cancelAllOrders() requires endpoint_addr from contracts query"))
 	}
-	var signature any = this.SignCancellationProducts(tx, chainId, endpointAddress)
+	var signature string = this.SignCancellationProducts(tx, chainId, *endpointAddress)
 	var requestId *int64 = this.SafeInteger(paramsRecvWindow, "id")
-	var paramsOmitted any = this.Omit(paramsRecvWindow, []any{"id"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsRecvWindow, []any{"id"})
 	var cancelProductOrders map[string]any = map[string]any{
 		"tx":        tx,
 		"signature": signature,
@@ -958,8 +1069,7 @@ func (this *Nado) cancelAllOrdersRequestBody(ch chan EndpointResult[map[string]a
 		"cancel_product_orders": cancelProductOrders,
 	}
 
-	chValue := this.Extend(request, paramsOmitted)
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
 	return nil
 }
 
@@ -977,24 +1087,24 @@ func (this *Nado) cancelAllOrdersRequestBody(ch chan EndpointResult[map[string]a
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) CancelOrdersAsync(ids any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrdersBody(ch chan AsyncResult[any], ids any, optionalArgs ...any) any {
+func (this *Nado) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " cancelOrders() requires a symbol argument"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1006,7 +1116,7 @@ func (this *Nado) cancelOrdersBody(ch chan AsyncResult[any], ids any, optionalAr
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	request := r1.Raw
+	var request map[string]any = r1.Value
 	var response map[string]any = nil
 	if trigger != nil && *trigger == true {
 
@@ -1023,21 +1133,17 @@ func (this *Nado) cancelOrdersBody(ch chan AsyncResult[any], ids any, optionalAr
 		}
 		response = r3.Value
 	}
-	var data map[string]any = SafeMapTyped(response, "data")
-	var cancelledOrders []any = SafeListTyped(data, "cancelled_orders")
+	var data, _ = response["data"].(map[string]any)
+	var cancelledOrders []any
+	cancelledOrders, _ = data["cancelled_orders"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(cancelledOrders); i++ {
 		result = append(result, OrderToMap(this.ParseOrder(this.Extend(map[string]any{
 			"status": "canceled",
-		}, func() any {
-			if i >= 0 && i < len(cancelledOrders) {
-				return DerefScalar(cancelledOrders[i])
-			}
-			return nil
-		}()), market)))
+		}, cancelledOrders[i]), market)))
 	}
 
-	ch <- AsyncResult[any]{Value: result}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(result)}
 	return nil
 }
 
@@ -1051,14 +1157,14 @@ func (this *Nado) cancelOrdersBody(ch chan AsyncResult[any], ids any, optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} the request payload for the cancel_orders execute
  */
-func (this *Nado) CancelOrdersRequestAsync(ids any, optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Nado) CancelOrdersRequestAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.cancelOrdersRequestBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Nado) cancelOrdersRequestBody(ch chan EndpointResult[map[string]any], ids any, optionalArgs ...any) any {
+func (this *Nado) cancelOrdersRequestBody(ch chan AsyncResult[map[string]any], ids []string, optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
@@ -1066,17 +1172,17 @@ func (this *Nado) cancelOrdersRequestBody(ch chan EndpointResult[map[string]any]
 	var market map[string]any = this.Market(symbol)
 	var productId int64 = this.ParseToInt(market["id"])
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "cancelOrders", "subaccount", "default")
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	var productIds []any = []any{}
-	for i := 0; i < GetArrayLength(ids); i++ {
+	for i := 0; i < len(ids); i++ {
 		productIds = append(productIds, productId)
 	}
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(paramsSubaccount, "cancelOrders", "recvWindow", 5000)
-	var nonce any = this.CreateOrderNonce(recvWindow)
+	var nonce *string = this.CreateOrderNonce(recvWindow)
 	var tx map[string]any = map[string]any{
 		"sender":     sender,
 		"productIds": productIds,
-		"digests":    ids,
+		"digests":    StringSliceToList(ids),
 		"nonce":      nonce,
 	}
 
@@ -1084,17 +1190,17 @@ func (this *Nado) cancelOrdersRequestBody(ch chan EndpointResult[map[string]any]
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var contracts map[string]any = MapTyped(r.Value)
+	var contracts map[string]any = r.Value
 	var chainId *string = this.SafeString(contracts, "chain_id")
 	var endpointAddress *string = this.SafeString(contracts, "endpoint_addr")
 	if endpointAddress == nil {
 		panic(ExchangeError(this.Id + " cancelOrders() requires endpoint_addr from contracts query"))
 	}
-	var signature any = this.SignCancellation(tx, chainId, endpointAddress)
+	var signature string = this.SignCancellation(tx, chainId, *endpointAddress)
 	var requestId *int64 = this.SafeInteger(paramsRecvWindow, "id")
 	var requiredUnfilledAmountRaw *string = this.SafeString(paramsRecvWindow, "required_unfilled_amount")
 	var requiredUnfilledAmount *string = this.SafeString(paramsRecvWindow, "requiredUnfilledAmount")
-	var paramsOmitted any = this.Omit(paramsRecvWindow, []any{"id", "requiredUnfilledAmount", "required_unfilled_amount"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsRecvWindow, []any{"id", "requiredUnfilledAmount", "required_unfilled_amount"})
 	var cancelOrders map[string]any = map[string]any{
 		"tx":        tx,
 		"signature": signature,
@@ -1111,8 +1217,7 @@ func (this *Nado) cancelOrdersRequestBody(ch chan EndpointResult[map[string]any]
 		"cancel_orders": cancelOrders,
 	}
 
-	chValue := this.Extend(request, paramsOmitted)
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+	ch <- AsyncResult[map[string]any]{Value: this.Extend(request, paramsOmitted)}
 	return nil
 }
 
@@ -1126,12 +1231,12 @@ func (this *Nado) cancelOrdersRequestBody(ch chan EndpointResult[map[string]any]
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) FetchOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
+	ch := make(chan AsyncResult[Order], 1)
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Nado) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1142,7 +1247,7 @@ func (this *Nado) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, op
 		panic(ArgumentsRequired(this.Id + " fetchOrder() requires a symbol argument"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1177,9 +1282,13 @@ func (this *Nado) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, op
 	//         "request_type": "query_order"
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: OrderToMap(this.ParseOrder(data, market))}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
 	return nil
 }
 
@@ -1196,24 +1305,19 @@ func (this *Nado) fetchOrderBody(ch chan AsyncResult[map[string]any], id any, op
  * @param {boolean} [params.trigger] set to true if you would like to fetch portfolio margin account trigger or conditional orders
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+func (this *Nado) FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1221,10 +1325,10 @@ func (this *Nado) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any)
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
-		productIds = append(productIds, this.ParseToInt(market["id"]))
+		productIds = append(productIds, this.ParseToInt(this.SafeString(market, "id")))
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "fetchOrders", "subaccount", "default")
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	var trigger *bool = this.SafeBool2(paramsSubaccount, "stop", "trigger")
 	var paramsOmitted map[string]any = this.OmitDict(paramsSubaccount, []any{"stop", "trigger"})
 	if trigger == nil || *trigger != true {
@@ -1233,7 +1337,7 @@ func (this *Nado) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any)
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(paramsOmitted, "fetchOrders", "recvWindow", 5000)
 	var tx map[string]any = map[string]any{
 		"sender":   sender,
-		"recvTime": this.NumberToString(Add(this.Milliseconds(), recvWindow)),
+		"recvTime": this.NumberToString(this.Sum(this.Milliseconds(), recvWindow)),
 	}
 	var request map[string]any = map[string]any{
 		"tx":          tx,
@@ -1241,17 +1345,17 @@ func (this *Nado) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any)
 		"product_ids": productIds,
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, 500)
+		request["limit"] = min(*limit, 500)
 	}
 
 	r1 := <-this.QueryContractsAsync()
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var contracts map[string]any = MapTyped(r1.Value)
+	var contracts map[string]any = r1.Value
 	var chainId *string = this.SafeString(contracts, "chain_id")
 	var endpointAddress *string = this.SafeString(contracts, "endpoint_addr")
-	var signature any = this.SignFetchTriggerOrders(tx, chainId, endpointAddress)
+	var signature string = this.SignFetchTriggerOrders(tx, chainId, endpointAddress)
 	request["signature"] = signature
 
 	r2 := <-this.TriggerPrivatePostQuery(this.Extend(request, paramsRecvWindow))
@@ -1288,10 +1392,14 @@ func (this *Nado) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any)
 	//     "request_type": "query_list_trigger_orders"
 	// }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
-	var orders []any = SafeListTypedDefault(data, "orders", []any{})
+	var data, _ = response["data"].(map[string]any)
+	var orders []any
+	orders, _ = data["orders"].([]any)
+	if orders == nil {
+		orders = []any{}
+	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOrders(orders, market, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
 	return nil
 }
 
@@ -1309,32 +1417,27 @@ func (this *Nado) fetchOrdersBody(ch chan AsyncResult[any], optionalArgs ...any)
  * @param {boolean} [params.trigger] whether the order is a trigger order
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+func (this *Nado) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if IsEqual(this.WalletAddress, nil) {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " fetchOpenOrders() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "fetchOpenOrders", "subaccount", "default")
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	var trigger *bool = this.SafeBool2(paramsSubaccount, "stop", "trigger")
 	if trigger != nil && *trigger == true {
 
@@ -1344,11 +1447,11 @@ func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes104919 []any = ListTyped(r1.Value)
-		if retRes104919 == nil {
-			ch <- AsyncResult[any]{Value: nil}
+		var retRes116619 []any = OrdersToList(r1.Value)
+		if retRes116619 == nil {
+			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[any]{Value: retRes104919}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes116619)}
 		}
 		return nil
 	}
@@ -1394,12 +1497,16 @@ func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...
 	//         "request_type": "query_subaccount_orders"
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
-	var orders []any = SafeListTypedDefault(data, "orders", []any{})
+	var data, _ = response["data"].(map[string]any)
+	var orders []any
+	orders, _ = data["orders"].([]any)
+	if orders == nil {
+		orders = []any{}
+	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOrders(orders, market, since, limit, map[string]any{
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit, map[string]any{
 		"status": "open",
-	})}
+	}))}
 	return nil
 }
 
@@ -1418,27 +1525,22 @@ func (this *Nado) fetchOpenOrdersBody(ch chan AsyncResult[any], optionalArgs ...
  * @param {boolean} [params.trigger] whether the order is a trigger order
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
  */
-func (this *Nado) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+func (this *Nado) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if IsEqual(this.WalletAddress, nil) {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " fetchClosedOrders() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1447,7 +1549,7 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs .
 		market = this.Market(symbol)
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "fetchClosedOrders", "subaccount", "default")
-	var sender any = this.CreateSubaccount(this.WalletAddress, subaccount)
+	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
 	var trigger *bool = this.SafeBool2(paramsSubaccount, "stop", "trigger")
 	if trigger != nil && *trigger == true {
 
@@ -1457,11 +1559,11 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs .
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes112519 []any = ListTyped(r1.Value)
-		if retRes112519 == nil {
-			ch <- AsyncResult[any]{Value: nil}
+		var retRes124219 []any = OrdersToList(r1.Value)
+		if retRes124219 == nil {
+			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[any]{Value: retRes112519}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes124219)}
 		}
 		return nil
 	}
@@ -1469,12 +1571,12 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs .
 		"subaccounts": []any{sender},
 	}
 	if market != nil {
-		ordersRequest["product_ids"] = []any{this.ParseToInt(market["id"])}
+		ordersRequest["product_ids"] = []any{this.ParseToInt(this.SafeString(market, "id"))}
+	}
+	if limit != nil {
+		ordersRequest["limit"] = min(*limit, 500)
 	}
 	ordersRequestUntil, paramsUntil := this.HandleUntilOption("max_time", ordersRequest, paramsSubaccount, 0.001)
-	if limit != nil {
-		AddElementToObject(ordersRequestUntil, "limit", mathMin(limit, 500))
-	}
 	var request map[string]any = map[string]any{
 		"orders": ordersRequestUntil,
 	}
@@ -1504,14 +1606,10 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs .
 	//     }
 	//
 	var closedOrders []any = []any{}
-	var orders []any = SafeListTyped(response, "orders")
+	var orders []any
+	orders, _ = response["orders"].([]any)
 	for i := 0; i < len(orders); i++ {
-		var order any = func() any {
-			if i >= 0 && i < len(orders) {
-				return DerefScalar(orders[i])
-			}
-			return nil
-		}()
+		var order any = orders[i]
 		if this.IsArchiveOrderClosed(order) {
 			closedOrders = append(closedOrders, this.Extend(map[string]any{
 				"status": "closed",
@@ -1519,7 +1617,7 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs .
 		}
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOrders(closedOrders, market, since, limit)}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(closedOrders, market, since, limit))}
 	return nil
 }
 
@@ -1534,12 +1632,12 @@ func (this *Nado) fetchClosedOrdersBody(ch chan AsyncResult[any], optionalArgs .
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Nado) FetchCanceledOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1558,11 +1656,11 @@ func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes118915 []any = ListTyped(r.Value)
-	if retRes118915 == nil {
-		ch <- AsyncResult[[]any]{Value: nil}
+	var retRes130615 []any = OrdersToList(r.Value)
+	if retRes130615 == nil {
+		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]any]{Value: retRes118915}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes130615)}
 	}
 	return nil
 }
@@ -1578,12 +1676,12 @@ func (this *Nado) fetchCanceledOrdersBody(ch chan AsyncResult[[]any], optionalAr
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Nado) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Nado) FetchCanceledAndClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchCanceledAndClosedOrdersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1602,11 +1700,11 @@ func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]any], o
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes120915 []any = ListTyped(r.Value)
-	if retRes120915 == nil {
-		ch <- AsyncResult[[]any]{Value: nil}
+	var retRes132615 []any = OrdersToList(r.Value)
+	if retRes132615 == nil {
+		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]any]{Value: retRes120915}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes132615)}
 	}
 	return nil
 }
@@ -1624,27 +1722,22 @@ func (this *Nado) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]any], o
  * @param {int} [params.until] timestamp in ms of the latest trade to fetch
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
  */
-func (this *Nado) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+func (this *Nado) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	if IsEqual(this.WalletAddress, nil) {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1657,12 +1750,12 @@ func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...an
 		"subaccounts": []any{this.CreateSubaccount(this.WalletAddress, subaccount)},
 	}
 	if market != nil {
-		matchesRequest["product_ids"] = []any{this.ParseToInt(market["id"])}
+		matchesRequest["product_ids"] = []any{this.ParseToInt(this.SafeString(market, "id"))}
+	}
+	if limit != nil {
+		matchesRequest["limit"] = min(*limit, 500)
 	}
 	matchesRequestUntil, paramsUntil := this.HandleUntilOption("max_time", matchesRequest, paramsSubaccount, 0.001)
-	if limit != nil {
-		AddElementToObject(matchesRequestUntil, "limit", mathMin(limit, 500))
-	}
 	var request map[string]any = map[string]any{
 		"matches": matchesRequestUntil,
 	}
@@ -1700,23 +1793,26 @@ func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...an
 	//         ]
 	//     }
 	//
-	var matches []any = SafeListTyped(response, "matches")
-	var txs []any = SafeListTyped(response, "txs")
+	var matches []any
+	matches, _ = response["matches"].([]any)
+	var txs []any
+	txs, _ = response["txs"].([]any)
 	var txsBySubmission map[string]any = this.IndexBy(txs, "submission_idx")
 	var trades []any = []any{}
 	for i := 0; i < len(matches); i++ {
-		var match any = func() any {
-			if i >= 0 && i < len(matches) {
-				return DerefScalar(matches[i])
-			}
-			return nil
-		}()
+		var match, _ = matches[i].(map[string]any)
 		var submissionIdx *string = this.SafeString(match, "submission_idx")
-		var tx map[string]any = this.SafeDictMap(txsBySubmission, submissionIdx, map[string]any{})
-		trades = append(trades, this.Extend(tx, match))
+		var tx map[string]any
+		if submissionIdx != nil {
+			tx, _ = txsBySubmission[*submissionIdx].(map[string]any)
+		}
+		if tx == nil {
+			tx = map[string]any{}
+		}
+		trades = append(trades, this.Extend(tx, matches[i]))
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseTrades(trades, market, since, limit)}
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil
 }
 
@@ -1729,21 +1825,21 @@ func (this *Nado) fetchMyTradesBody(ch chan AsyncResult[any], optionalArgs ...an
  * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
  * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
  */
-func (this *Nado) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchBalanceAsync(optionalArgs ...any) <-chan AsyncResult[Balances] {
+	ch := make(chan AsyncResult[Balances], 1)
 	go this.fetchBalanceBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if IsEqual(this.WalletAddress, nil) {
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " fetchBalance() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1777,9 +1873,13 @@ func (this *Nado) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs ...any
 	//         "request_type": "query_subaccount_info"
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
-	ch <- AsyncResult[any]{Value: this.ParseBalance(data)}
+	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseBalance(data))}
 	return nil
 }
 
@@ -1796,12 +1896,12 @@ func (this *Nado) fetchBalanceBody(ch chan AsyncResult[any], optionalArgs ...any
  * @param {int} [params.until] timestamp in ms of the latest deposit to fetch
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
  */
-func (this *Nado) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchDepositsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.fetchDepositsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchDepositsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1817,11 +1917,11 @@ func (this *Nado) fetchDepositsBody(ch chan AsyncResult[any], optionalArgs ...an
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes135415 []any = r.Value
-	if retRes135415 == nil {
-		ch <- AsyncResult[any]{Value: nil}
+	var retRes147115 []any = TransactionsToList(r.Value)
+	if retRes147115 == nil {
+		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[any]{Value: retRes135415}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes147115)}
 	}
 	return nil
 }
@@ -1839,12 +1939,12 @@ func (this *Nado) fetchDepositsBody(ch chan AsyncResult[any], optionalArgs ...an
  * @param {int} [params.until] timestamp in ms of the latest withdrawal to fetch
  * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
  */
-func (this *Nado) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchWithdrawalsAsync(optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.fetchWithdrawalsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchWithdrawalsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1860,20 +1960,20 @@ func (this *Nado) fetchWithdrawalsBody(ch chan AsyncResult[any], optionalArgs ..
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes137115 []any = r.Value
-	if retRes137115 == nil {
-		ch <- AsyncResult[any]{Value: nil}
+	var retRes148815 []any = TransactionsToList(r.Value)
+	if retRes148815 == nil {
+		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[any]{Value: retRes137115}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes148815)}
 	}
 	return nil
 }
-func (this *Nado) QueryTransactionsByEventTypeAsync(eventType string, transactionType string, methodName string, optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Nado) QueryTransactionsByEventTypeAsync(eventType string, transactionType string, methodName string, optionalArgs ...any) <-chan AsyncResult[[]Transaction] {
+	ch := make(chan AsyncResult[[]Transaction], 1)
 	go this.queryTransactionsByEventTypeBody(ch, eventType, transactionType, methodName, optionalArgs...)
 	return ch
 }
-func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]any], eventType string, transactionType string, methodName string, optionalArgs ...any) any {
+func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]Transaction], eventType string, transactionType string, methodName string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -1884,11 +1984,11 @@ func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]any], e
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if IsEqual(this.WalletAddress, nil) {
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " " + methodName + "() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1897,20 +1997,19 @@ func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]any], e
 		currency = this.Currency(code)
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, methodName, "subaccount", "default")
+	var limitRequest map[string]any = map[string]any{
+		"raw": 100,
+	}
+	if limit != nil {
+		limitRequest["raw"] = min(*limit, 500)
+	}
 	var eventsRequest map[string]any = map[string]any{
 		"subaccounts": []any{this.CreateSubaccount(this.WalletAddress, subaccount)},
 		"event_types": []any{eventType},
-		"limit": map[string]any{
-			"raw": func() any {
-				if limit == nil {
-					return 100
-				}
-				return mathMin(limit, 500)
-			}(),
-		},
+		"limit":       limitRequest,
 	}
 	if currency != nil {
-		eventsRequest["product_ids"] = []any{this.ParseToInt(GetValue(currency, "id"))}
+		eventsRequest["product_ids"] = []any{this.ParseToInt(currency["id"])}
 	}
 	eventsRequestUntil, paramsUntil := this.HandleUntilOption("max_time", eventsRequest, paramsSubaccount, 0.001)
 	var request map[string]any = map[string]any{
@@ -1954,38 +2053,29 @@ func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]any], e
 	//         ]
 	//     }
 	//
-	var events []any = SafeListTyped(response, "events")
-	var txs []any = SafeListTyped(response, "txs")
+	var events []any
+	events, _ = response["events"].([]any)
+	var txs []any
+	txs, _ = response["txs"].([]any)
 	var transactions []any = []any{}
 	for i := 0; i < len(events); i++ {
-		var event any = func() any {
-			if i >= 0 && i < len(events) {
-				return DerefScalar(events[i])
-			}
-			return nil
-		}()
+		var event, _ = events[i].(map[string]any)
 		var submissionIdx *string = this.SafeString(event, "submission_idx")
 		var tx any = map[string]any{}
 		for j := 0; j < len(txs); j++ {
-			var rawTx any = func() any {
-				if j >= 0 && j < len(txs) {
-					return DerefScalar(txs[j])
-				}
-				return nil
-			}()
-			var txSubmissionIdx *string = this.SafeString(rawTx, "submission_idx")
+			var txSubmissionIdx *string = this.SafeString(txs[j], "submission_idx")
 			if txSubmissionIdx == submissionIdx || (txSubmissionIdx != nil && submissionIdx != nil && *txSubmissionIdx == *submissionIdx) {
-				tx = rawTx
+				tx = txs[j]
 				break
 			}
 		}
 		var transaction map[string]any = this.Extend(map[string]any{}, tx)
-		transaction = this.Extend(transaction, event)
+		transaction = this.Extend(transaction, events[i])
 		transaction["transaction_type"] = transactionType
-		transactions = append(transactions, this.ParseTransaction(transaction, currency))
+		transactions = append(transactions, TransactionToMap(this.ParseTransaction(transaction, currency)))
 	}
 
-	ch <- AsyncResult[[]any]{Value: this.FilterByCurrencySinceLimit(transactions, code, since, limit)}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit, false))}
 	return nil
 }
 
@@ -1999,27 +2089,27 @@ func (this *Nado) queryTransactionsByEventTypeBody(ch chan AsyncResult[[]any], e
  * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
  * @returns {Position[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
  */
-func (this *Nado) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchPositionsAsync(optionalArgs ...any) <-chan AsyncResult[[]Position] {
+	ch := make(chan AsyncResult[[]Position], 1)
 	go this.fetchPositionsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchPositionsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if IsEqual(this.WalletAddress, nil) {
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " fetchPositions() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "fetchPositions", "subaccount", "default")
 	var request map[string]any = map[string]any{
 		"type":       "subaccount_info",
@@ -2058,18 +2148,16 @@ func (this *Nado) fetchPositionsBody(ch chan AsyncResult[any], optionalArgs ...a
 	//         "request_type": "query_subaccount_info"
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
-	var positions []any = SafeListTyped(data, "perp_balances")
-	var products []any = SafeListTyped(data, "perp_products")
+	var data, _ = response["data"].(map[string]any)
+	var positions []any
+	positions, _ = data["perp_balances"].([]any)
+	var products []any
+	products, _ = data["perp_products"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(positions); i++ {
-		var position any = func() any {
-			if i >= 0 && i < len(positions) {
-				return DerefScalar(positions[i])
-			}
-			return nil
-		}()
-		var balance map[string]any = SafeMapTyped(position, "balance")
+		var position map[string]any
+		position, _ = positions[i].(map[string]any)
+		var balance, _ = position["balance"].(map[string]any)
 		var amount *string = this.SafeString(balance, "amount")
 		if (amount == nil) || Precise.StringEquals(amount, "0") {
 			continue
@@ -2077,24 +2165,18 @@ func (this *Nado) fetchPositionsBody(ch chan AsyncResult[any], optionalArgs ...a
 		var productId *string = this.SafeString(position, "product_id")
 		var product any = map[string]any{}
 		for j := 0; j < len(products); j++ {
-			var rawProduct any = func() any {
-				if j >= 0 && j < len(products) {
-					return DerefScalar(products[j])
-				}
-				return nil
-			}()
-			var rawProductId *string = this.SafeString(rawProduct, "product_id")
+			var rawProductId *string = this.SafeString(products[j], "product_id")
 			if rawProductId == productId || (rawProductId != nil && productId != nil && *rawProductId == *productId) {
-				product = rawProduct
+				product = products[j]
 				break
 			}
 		}
-		result = append(result, this.ParsePosition(this.Extend(map[string]any{
+		result = append(result, PositionToMap(this.ParsePosition(this.Extend(map[string]any{
 			"product": product,
-		}, position)))
+		}, position))))
 	}
 
-	ch <- AsyncResult[any]{Value: this.FilterByArrayPositions(result, "symbol", symbolsNormalized)}
+	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterByArrayPositions(result, "symbol", symbolsNormalized))}
 	return nil
 }
 
@@ -2146,25 +2228,25 @@ func (this *Nado) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ...any
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
  */
-func (this *Nado) FetchStatusAsync(optionalArgs ...any) <-chan EndpointResult[map[string]any] {
-	ch := make(chan EndpointResult[map[string]any], 1)
+func (this *Nado) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Status] {
+	ch := make(chan AsyncResult[Status], 1)
 	go this.fetchStatusBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchStatusBody(ch chan EndpointResult[map[string]any], optionalArgs ...any) any {
+func (this *Nado) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
 	defer close(ch)
-	defer ReturnPanicErrorT(ch)
+	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var request map[string]any = map[string]any{
 		"type": "status",
 	}
 
-	r := <-this.GatewayPublicGetQuery(this.Extend(request, params))
-	if r.Err != nil {
-		panic(r.Err)
+	responseReply := <-this.GatewayPublicGetQuery(this.Extend(request, params))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r.Raw
+	var response map[string]any = responseReply.Value
 	//
 	//     {
 	//         "status": "success",
@@ -2173,20 +2255,17 @@ func (this *Nado) fetchStatusBody(ch chan EndpointResult[map[string]any], option
 	//     }
 	//
 	var status *string = this.SafeString(response, "data")
-
-	chValue := map[string]any{
-		"status": func() string {
-			if status != nil && *status == "active" {
-				return "ok"
-			}
-			return "error"
-		}(),
+	var ternaryStr170022 string = "error"
+	if status != nil && *status == "active" {
+		ternaryStr170022 = "ok"
+	}
+	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
+		"status":  ternaryStr170022,
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
-		"info":    response,
-	}
-	ch <- EndpointResult[map[string]any]{Value: chValue, Raw: chValue}
+		"info":    responseReply.Raw,
+	})}
 	return nil
 }
 
@@ -2200,97 +2279,102 @@ func (this *Nado) fetchStatusBody(ch chan EndpointResult[map[string]any], option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object[]} an array of objects representing market data
  */
-func (this *Nado) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncResult[[]MarketInterface] {
+	ch := make(chan AsyncResult[[]MarketInterface], 1)
 	go this.fetchMarketsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var symbolsRequest any = this.GatewayPublicGetSymbols(params)
-	var pairsRequest any = this.GatewayV2PublicGetPairs(params)
-	var assetsRequest any = this.GatewayV2PublicGetAssets(params)
+	var symbolsRequest <-chan EndpointResult[[]any] = this.GatewayPublicGetSymbols(params)
+	var pairsRequest <-chan EndpointResult[[]any] = this.GatewayV2PublicGetPairs(params)
+	var assetsRequest <-chan EndpointResult[[]any] = this.GatewayV2PublicGetAssets(params)
 
-	r := <-promiseAll([]any{symbolsRequest, pairsRequest, assetsRequest})
+	r := <-PromiseAllTyped[[]any, EndpointResult[[]any]](symbolsRequest, pairsRequest, assetsRequest)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var responses []any = ListTyped(r.Value)
-	var symbols []any = SafeListTyped(responses, 0)
-	var pairs []any = SafeListTyped(responses, 1)
-	var assets []any = SafeListTyped(responses, 2)
+	var responses [][]any = r.Value
+	var symbols []any
+	if 0 < len(responses) {
+		symbols = responses[0]
+	}
+	var pairs []any
+	if 1 < len(responses) {
+		pairs = responses[1]
+	}
+	var assets []any
+	if 2 < len(responses) {
+		assets = responses[2]
+	}
 	// product_id is a JSON number: JS object keys are always strings but a Python
 	// dict keeps int keys, so indexBy would never match the safeString lookups below
 	var pairsById map[string]any = map[string]any{}
 	for i := 0; i < len(pairs); i++ {
-		var rawPair any = func() any {
-			if i >= 0 && i < len(pairs) {
-				return DerefScalar(pairs[i])
-			}
-			return nil
-		}()
+		var rawPair, _ = pairs[i].(map[string]any)
 		var pairProductId *string = this.SafeString(rawPair, "product_id")
 		if pairProductId != nil {
-			AddElementToObject(pairsById, pairProductId, rawPair)
+			pairsById[*pairProductId] = rawPair
 		}
 	}
 	var assetsById map[string]any = map[string]any{}
 	for i := 0; i < len(assets); i++ {
-		var rawAsset any = func() any {
-			if i >= 0 && i < len(assets) {
-				return DerefScalar(assets[i])
-			}
-			return nil
-		}()
+		var rawAsset, _ = assets[i].(map[string]any)
 		var assetProductId *string = this.SafeString(rawAsset, "product_id")
 		if assetProductId != nil {
-			AddElementToObject(assetsById, assetProductId, rawAsset)
+			assetsById[*assetProductId] = rawAsset
 		}
 	}
 	var assetsByCode map[string]any = map[string]any{}
 	for i := 0; i < len(assets); i++ {
-		var rawAsset any = func() any {
-			if i >= 0 && i < len(assets) {
-				return DerefScalar(assets[i])
-			}
-			return nil
-		}()
+		var rawAsset, _ = assets[i].(map[string]any)
 		var assetSymbol *string = this.SafeString(rawAsset, "symbol")
 		var assetCode *string = this.SafeCurrencyCode(this.RemoveMarketSuffix(assetSymbol))
 		if assetCode == nil {
 			continue
 		}
-		var previous map[string]any = SafeMapTyped(assetsByCode, assetCode)
+		var previous map[string]any
+		if assetCode != nil {
+			previous, _ = assetsByCode[*assetCode].(map[string]any)
+		}
 		if previous == nil {
-			AddElementToObject(assetsByCode, assetCode, rawAsset)
+			assetsByCode[*assetCode] = rawAsset
 		} else {
 			var previousDeposit *bool = this.SafeBool(previous, "can_deposit", false)
 			var previousWithdraw *bool = this.SafeBool(previous, "can_withdraw", false)
 			var currentDeposit *bool = this.SafeBool(rawAsset, "can_deposit", false)
 			var currentWithdraw *bool = this.SafeBool(rawAsset, "can_withdraw", false)
-			if (previousDeposit == nil || *previousDeposit != true) && (previousWithdraw == nil || *previousWithdraw != true) && ((currentDeposit != nil && *currentDeposit == true) || (currentWithdraw != nil && *currentWithdraw == true)) {
-				AddElementToObject(assetsByCode, assetCode, rawAsset)
+			if (!(previousDeposit != nil && *previousDeposit)) && (!(previousWithdraw != nil && *previousWithdraw)) && ((currentDeposit != nil && *currentDeposit) || (currentWithdraw != nil && *currentWithdraw)) {
+				assetsByCode[*assetCode] = rawAsset
 			}
 		}
 	}
 	var markets []any = []any{}
 	for i := 0; i < len(symbols); i++ {
-		var market any = func() any {
-			if i >= 0 && i < len(symbols) {
-				return DerefScalar(symbols[i])
-			}
-			return nil
-		}()
+		var market, _ = symbols[i].(map[string]any)
 		var id *string = this.SafeString(market, "product_id")
-		var pair map[string]any = this.SafeDictMap(pairsById, id, map[string]any{})
-		var asset map[string]any = this.SafeDictMap(assetsById, id, map[string]any{})
+		var pair map[string]any
+		if id != nil {
+			pair, _ = pairsById[*id].(map[string]any)
+		}
+		if pair == nil {
+			pair = map[string]any{}
+		}
+		var asset map[string]any
+		if id != nil {
+			asset, _ = assetsById[*id].(map[string]any)
+		}
+		if asset == nil {
+			asset = map[string]any{}
+		}
 		var rawType *string = this.SafeString(market, "type")
 		var typeVar *string = rawType
 		if rawType != nil && *rawType == "perp" {
-			typeVar = SafeStringPtr("swap")
+			typeVarStr := "swap"
+			typeVar = &typeVarStr
 		}
 		var contract bool = (typeVar != nil && *typeVar == "swap")
 		var tickerId *string = this.SafeString2(pair, "ticker_id", "tickerId")
@@ -2304,69 +2388,63 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any
 		if (base == nil) || (quote == nil) {
 			continue
 		}
-		var baseAsset any = this.SafeDict(assetsByCode, base, asset)
-		var quoteAsset map[string]any = SafeMapTyped(assetsByCode, quote)
+		var baseAsset map[string]any
+		if base != nil {
+			baseAsset, _ = assetsByCode[*base].(map[string]any)
+		}
+		if baseAsset == nil {
+			baseAsset = asset
+		}
+		var quoteAsset map[string]any
+		if quote != nil {
+			quoteAsset, _ = assetsByCode[*quote].(map[string]any)
+		}
 		var baseId *string = this.SafeString(baseAsset, "product_id", rawBaseId)
 		var quoteId *string = this.SafeString(quoteAsset, "product_id", rawQuoteId)
-		var settleId *string = func() *string {
-			if contract {
-				return quoteId
-			}
-			return nil
-		}()
-		var settle any = func() any {
-			if contract {
-				return quote
-			}
-			return nil
-		}()
-		var symbol any = *base + "/" + *quote
+		var settleId *string
 		if contract {
-			symbol = Add(symbol, Add(":", settle))
+			settleId = quoteId
+		} else {
+			settleId = nil
+		}
+		var settle *string
+		if contract {
+			settle = quote
+		} else {
+			settle = nil
+		}
+		var symbol string = *base + "/" + *quote
+		if contract {
+			symbol = *base + "/" + *quote + ":" + *quote
 		}
 		var tradingStatus *string = this.SafeString(market, "trading_status")
 		var active bool = (tradingStatus == nil || *tradingStatus != "not_tradable")
-		var priceIncrement any = this.ParseX18(this.SafeString(market, "price_increment_x18"))
-		var amountIncrement any = this.ParseX18(this.SafeString(market, "size_increment"))
-		var minCost any = this.ParseX18(this.SafeString(market, "min_size"))
-		markets = append(markets, this.SafeMarketStructure(map[string]any{
-			"id":          id,
-			"lowercaseId": nil,
-			"symbol":      symbol,
-			"base":        base,
-			"quote":       quote,
-			"settle":      settle,
-			"baseId":      baseId,
-			"quoteId":     quoteId,
-			"settleId":    settleId,
-			"type":        typeVar,
-			"spot":        (typeVar != nil && *typeVar == "spot"),
-			"margin":      nil,
-			"swap":        contract,
-			"future":      false,
-			"option":      false,
-			"active":      active,
-			"contract":    contract,
-			"linear": func() any {
-				if contract {
-					return true
-				}
-				return nil
-			}(),
-			"inverse": func() any {
-				if contract {
-					return false
-				}
-				return nil
-			}(),
-			"taker": this.ParseX18(this.SafeString(market, "taker_fee_rate_x18")),
-			"maker": this.ParseX18(this.SafeString(market, "maker_fee_rate_x18")),
-			"contractSize": func() any {
-				if contract {
-					return 1
-				}
-				return nil
-			}(),
+		var priceIncrement *float64 = this.ParseX18(this.SafeString(market, "price_increment_x18"))
+		var amountIncrement *float64 = this.ParseX18(this.SafeString(market, "size_increment"))
+		var minCost *float64 = this.ParseX18(this.SafeString(market, "min_size"))
+		var marketEntry map[string]any = map[string]any{
+			"id":             id,
+			"lowercaseId":    nil,
+			"symbol":         symbol,
+			"base":           base,
+			"quote":          quote,
+			"settle":         settle,
+			"baseId":         baseId,
+			"quoteId":        quoteId,
+			"settleId":       settleId,
+			"type":           typeVar,
+			"spot":           (typeVar != nil && *typeVar == "spot"),
+			"margin":         nil,
+			"swap":           contract,
+			"future":         false,
+			"option":         false,
+			"active":         active,
+			"contract":       contract,
+			"linear":         nil,
+			"inverse":        nil,
+			"taker":          this.ParseX18(this.SafeString(market, "taker_fee_rate_x18")),
+			"maker":          this.ParseX18(this.SafeString(market, "maker_fee_rate_x18")),
+			"contractSize":   nil,
 			"expiry":         nil,
 			"expiryDatetime": nil,
 			"strike":         nil,
@@ -2400,10 +2478,16 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any
 				"v2Pair":    pair,
 				"v2Asset":   asset,
 			}),
-		}))
+		}
+		if contract {
+			marketEntry["linear"] = true
+			marketEntry["inverse"] = false
+			marketEntry["contractSize"] = 1
+		}
+		markets = append(markets, this.SafeMarketStructure(marketEntry))
 	}
 
-	ch <- AsyncResult[any]{Value: markets}
+	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(markets)}
 	return nil
 }
 
@@ -2415,51 +2499,50 @@ func (this *Nado) fetchMarketsBody(ch chan AsyncResult[any], optionalArgs ...any
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an associative dictionary of currencies
  */
-func (this *Nado) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchCurrenciesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.fetchCurrenciesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	listEp2256 := <-this.GatewayV2PublicGetAssets(params)
-	if listEp2256.Err != nil {
-		panic(listEp2256.Err)
+	responseRecv := <-this.GatewayV2PublicGetAssets(params)
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	var response []any = listEp2256.Value
+	var response []any = responseRecv.Value
 	var result map[string]any = map[string]any{}
 	var assets []any = this.ToArray(response)
 	for i := 0; i < len(assets); i++ {
-		var currency any = func() any {
-			if i >= 0 && i < len(assets) {
-				return DerefScalar(assets[i])
-			}
-			return nil
-		}()
+		var currency map[string]any
+		currency, _ = assets[i].(map[string]any)
 		var parsed map[string]any = this.ParseCurrency(currency)
 		var code *string = this.SafeString(parsed, "code")
 		if code == nil {
 			continue
 		}
-		var previous map[string]any = SafeMapTyped(result, code)
+		var previous map[string]any
+		if code != nil {
+			previous, _ = result[*code].(map[string]any)
+		}
 		var canDeposit *bool = this.SafeBool(currency, "can_deposit", false)
 		var canWithdraw *bool = this.SafeBool(currency, "can_withdraw", false)
 		if previous == nil {
-			AddElementToObject(result, code, parsed)
+			result[*code] = parsed
 		} else {
 			var previousDeposit *bool = this.SafeBool(previous, "deposit", false)
 			var previousWithdraw *bool = this.SafeBool(previous, "withdraw", false)
-			if (previousDeposit == nil || *previousDeposit != true) && (previousWithdraw == nil || *previousWithdraw != true) && ((canDeposit != nil && *canDeposit == true) || (canWithdraw != nil && *canWithdraw == true)) {
-				AddElementToObject(result, code, parsed)
+			if (!(previousDeposit != nil && *previousDeposit)) && (!(previousWithdraw != nil && *previousWithdraw)) && ((canDeposit != nil && *canDeposit) || (canWithdraw != nil && *canWithdraw)) {
+				result[*code] = parsed
 			}
 		}
 	}
 
-	ch <- AsyncResult[any]{Value: result}
+	ch <- AsyncResult[map[string]any]{Value: result}
 	return nil
 }
 
@@ -2472,12 +2555,12 @@ func (this *Nado) fetchCurrenciesBody(ch chan AsyncResult[any], optionalArgs ...
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Nado) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchTickersAsync(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
+	ch := make(chan AsyncResult[map[string]Ticker], 1)
 	go this.fetchTickersBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2485,11 +2568,11 @@ func (this *Nado) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r1 := <-this.ArchiveV2PublicGetTickers(params)
 	if r1.Err != nil {
@@ -2512,7 +2595,7 @@ func (this *Nado) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any
 	//
 	var tickers []any = this.ToArray(response)
 
-	ch <- AsyncResult[any]{Value: this.ParseTickers(tickers, symbolsNormalized)}
+	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbolsNormalized))}
 	return nil
 }
 
@@ -2525,35 +2608,36 @@ func (this *Nado) fetchTickersBody(ch chan AsyncResult[any], optionalArgs ...any
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
  */
-func (this *Nado) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) FetchTickerAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Ticker] {
+	ch := make(chan AsyncResult[Ticker], 1)
 	go this.fetchTickerBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchTickerBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
-	var symbolValue *string = SafeStringPtr(market["symbol"])
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
+	var symbolValue string = market.Symbol
 
 	r1 := <-this.FetchTickersAsync([]any{symbolValue}, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var tickers map[string]any = MapTyped(r1.Value)
-	var ticker map[string]any = SafeMapTyped(tickers, symbolValue)
+	var tickers map[string]any = StructResultMap(r1.Value, TickerMapToMap)
+	var ticker map[string]any
+	ticker, _ = tickers[symbolValue].(map[string]any)
 	if ticker == nil {
-		panic(BadSymbol(this.Id + " fetchTicker() ticker not found for " + *symbolValue))
+		panic(BadSymbol(this.Id + " fetchTicker() ticker not found for " + symbolValue))
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: ticker}
+	ch <- AsyncResult[Ticker]{Value: TickerFromMap(ticker)}
 	return nil
 }
 
@@ -2567,23 +2651,23 @@ func (this *Nado) fetchTickerBody(ch chan AsyncResult[map[string]any], symbol st
  * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
  * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
  */
-func (this *Nado) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[FundingRate] {
+	ch := make(chan AsyncResult[FundingRate], 1)
 	go this.fetchFundingRateBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
-	if market["swap"] != true {
+	var market map[string]any = this.Market(&symbol)
+	if !(*this.SafeBool(market, "swap", false)) {
 		panic(BadSymbol(this.Id + " fetchFundingRate() supports swap contracts only"))
 	}
 	var tickerId *string = this.SafeString(market["info"], "ticker_id")
@@ -2616,9 +2700,15 @@ func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[map[string]any], symb
 	//         }
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, tickerId, map[string]any{})
+	var data map[string]any
+	if tickerId != nil {
+		data, _ = response[*tickerId].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.ParseFundingRate(data, market)}
+	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(data, market)}
 	return nil
 }
 
@@ -2634,12 +2724,12 @@ func (this *Nado) fetchFundingRateBody(ch chan AsyncResult[map[string]any], symb
  * @param {string} [params.subaccount] the 12-byte subaccount identifier, defaults to 'default'
  * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
  */
-func (this *Nado) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchFundingHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingHistory] {
+	ch := make(chan AsyncResult[[]FundingHistory], 1)
 	go this.fetchFundingHistoryBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2653,30 +2743,29 @@ func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[any], optionalArgs
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchFundingHistory() requires a symbol argument"))
 	}
-	if IsEqual(this.WalletAddress, nil) {
+	if this.WalletAddress == "" {
 		panic(ArgumentsRequired(this.Id + " fetchFundingHistory() requires walletAddress"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var market map[string]any = this.Market(symbol)
-	if market["swap"] != true {
+	if !(*this.SafeBool(market, "swap", false)) {
 		panic(BadSymbol(this.Id + " fetchFundingHistory() supports swap contracts only"))
 	}
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "fetchFundingHistory", "subaccount", "default")
+	var fundingRequest map[string]any = map[string]any{
+		"subaccount":  this.CreateSubaccount(this.WalletAddress, subaccount),
+		"product_ids": []any{this.ParseToInt(market["id"])},
+		"limit":       100,
+	}
+	if limit != nil {
+		fundingRequest["limit"] = min(*limit, 100)
+	}
 	var request map[string]any = map[string]any{
-		"interest_and_funding": map[string]any{
-			"subaccount":  this.CreateSubaccount(this.WalletAddress, subaccount),
-			"product_ids": []any{this.ParseToInt(market["id"])},
-			"limit": func() any {
-				if limit == nil {
-					return 100
-				}
-				return mathMin(limit, 100)
-			}(),
-		},
+		"interest_and_funding": fundingRequest,
 	}
 
 	r1 := <-this.ArchivePost(this.DeepExtend(request, paramsSubaccount))
@@ -2701,19 +2790,15 @@ func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[any], optionalArgs
 	//         "next_idx": "1314805"
 	//     }
 	//
-	var fundingPayments []any = SafeListTyped(response, "funding_payments")
+	var fundingPayments []any
+	fundingPayments, _ = response["funding_payments"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(fundingPayments); i++ {
-		result = append(result, this.ParseFundingHistory(func() any {
-			if i >= 0 && i < len(fundingPayments) {
-				return DerefScalar(fundingPayments[i])
-			}
-			return nil
-		}(), market))
+		result = append(result, this.ParseFundingHistory(fundingPayments[i], market))
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 
-	ch <- AsyncResult[any]{Value: this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)}
+	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
 	return nil
 }
 
@@ -2727,12 +2812,12 @@ func (this *Nado) fetchFundingHistoryBody(ch chan AsyncResult[any], optionalArgs
  * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
  * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
  */
-func (this *Nado) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
+	ch := make(chan AsyncResult[map[string]FundingRate], 1)
 	go this.fetchFundingRatesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2740,11 +2825,11 @@ func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[any], optionalArgs .
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap", true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap", true, false, false)
 
 	r1 := <-this.ArchiveV2PublicGetContracts(params)
 	if r1.Err != nil {
@@ -2787,7 +2872,7 @@ func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[any], optionalArgs .
 		rates = append(rates, this.SafeDict(response, ticker, map[string]any{}))
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseFundingRates(rates, symbolsNormalized)}
+	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(rates, symbolsNormalized))}
 	return nil
 }
 
@@ -2801,23 +2886,23 @@ func (this *Nado) fetchFundingRatesBody(ch chan AsyncResult[any], optionalArgs .
  * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
  * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
  */
-func (this *Nado) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OpenInterest] {
+	ch := make(chan AsyncResult[OpenInterest], 1)
 	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
-	if market["swap"] != true {
+	var market map[string]any = this.Market(&symbol)
+	if !(*this.SafeBool(market, "swap", false)) {
 		panic(BadSymbol(this.Id + " fetchOpenInterest() supports swap contracts only"))
 	}
 	var tickerId *string = this.SafeString(market["info"], "ticker_id")
@@ -2850,9 +2935,15 @@ func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[map[string]any], sym
 	//         }
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, tickerId, map[string]any{})
+	var data map[string]any
+	if tickerId != nil {
+		data, _ = response[*tickerId].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.ParseOpenInterest(data, market)}
+	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(data, market)}
 	return nil
 }
 
@@ -2866,12 +2957,12 @@ func (this *Nado) fetchOpenInterestBody(ch chan AsyncResult[map[string]any], sym
  * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
  * @returns {object} a dictionary of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
  */
-func (this *Nado) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) FetchOpenInterestsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]OpenInterest] {
+	ch := make(chan AsyncResult[map[string]OpenInterest], 1)
 	go this.fetchOpenInterestsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[map[string]OpenInterest], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -2879,11 +2970,11 @@ func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[any], optionalArgs 
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap", true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap", true, false, false)
 
 	r1 := <-this.ArchiveV2PublicGetContracts(params)
 	if r1.Err != nil {
@@ -2926,7 +3017,7 @@ func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[any], optionalArgs 
 		interests = append(interests, this.SafeDict(response, ticker, map[string]any{}))
 	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOpenInterests(interests, symbolsNormalized)}
+	ch <- AsyncResult[map[string]OpenInterest]{Value: OpenInterestMapFromMap(this.ParseOpenInterests(interests, symbolsNormalized))}
 	return nil
 }
 
@@ -2940,12 +3031,12 @@ func (this *Nado) fetchOpenInterestsBody(ch chan AsyncResult[any], optionalArgs 
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
  */
-func (this *Nado) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
-	ch := make(chan AsyncResult[map[string]any], 1)
+func (this *Nado) FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook] {
+	ch := make(chan AsyncResult[OrderBook], 1)
 	go this.fetchOrderBookBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
@@ -2953,20 +3044,19 @@ func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var tickerId *string = this.SafeString(market["info"], "ticker_id")
 	var request map[string]any = map[string]any{
 		"ticker_id": tickerId,
-		"depth": func() any {
-			if limit == nil {
-				return 100
-			}
-			return limit
-		}(),
+	}
+	if limit == nil {
+		request["depth"] = 100
+	} else {
+		request["depth"] = limit
 	}
 
 	r1 := <-this.GatewayV2PublicGetOrderbook(this.Extend(request, params))
@@ -2991,7 +3081,7 @@ func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol
 	//
 	var timestamp *int64 = this.SafeInteger(response, "timestamp")
 
-	ch <- AsyncResult[map[string]any]{Value: this.ParseOrderBook(response, market["symbol"], timestamp)}
+	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(response, market["symbol"], timestamp))}
 	return nil
 }
 
@@ -3007,39 +3097,36 @@ func (this *Nado) fetchOrderBookBody(ch chan AsyncResult[map[string]any], symbol
  * @param {int} [params.max_trade_id] max trade id to include in the result for pagination
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Nado) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+func (this *Nado) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
+	ch := make(chan AsyncResult[[]Trade], 1)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchTradesBody(ch chan AsyncResult[any], symbol any, optionalArgs ...any) any {
+func (this *Nado) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var tickerId *string = this.SafeString(market["info"], "ticker_id")
 	var request map[string]any = map[string]any{
 		"ticker_id": tickerId,
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, 500)
+		request["limit"] = min(*limit, 500)
 	}
 
-	listEp2802 := <-this.ArchiveV2PublicGetTrades(this.Extend(request, params))
-	if listEp2802.Err != nil {
-		panic(listEp2802.Err)
+	responseRecv := <-this.ArchiveV2PublicGetTrades(this.Extend(request, params))
+	if responseRecv.Err != nil {
+		panic(responseRecv.Err)
 	}
-	var response []any = listEp2802.Value
+	var response []any = responseRecv.Value
 
 	//
 	//     [
@@ -3055,7 +3142,7 @@ func (this *Nado) fetchTradesBody(ch chan AsyncResult[any], symbol any, optional
 	//         }
 	//     ]
 	//
-	ch <- AsyncResult[any]{Value: this.ParseTrades(response, market, since, limit)}
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(response, market, since, limit))}
 	return nil
 }
 
@@ -3072,41 +3159,42 @@ func (this *Nado) fetchTradesBody(ch chan AsyncResult[any], symbol any, optional
  * @param {int} [params.until] timestamp in ms of the latest candle to fetch
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Nado) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+func (this *Nado) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
+	ch := make(chan AsyncResult[[]OHLCV], 1)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Nado) fetchOHLCVBody(ch chan AsyncResult[any], symbol string, optionalArgs ...any) any {
+func (this *Nado) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var until *int64 = this.SafeInteger(params, "until")
 	var paramsOmitted map[string]any = this.OmitDict(params, "until")
-	var request map[string]any = map[string]any{
-		"candlesticks": map[string]any{
-			"product_id":  this.ParseToInt(market["id"]),
-			"granularity": this.SafeInteger(this.Timeframes, timeframe, this.ParseTimeframe(timeframe)),
-		},
+	var candlesticks map[string]any = map[string]any{
+		"product_id":  this.ParseToInt(market["id"]),
+		"granularity": this.SafeInteger(this.Timeframes, timeframe, this.ParseTimeframe(timeframe)),
 	}
 	if limit != nil {
-		AddElementToObject(request["candlesticks"], "limit", mathMin(limit, 500))
+		candlesticks["limit"] = min(*limit, 500)
 	}
 	if until != nil {
-		AddElementToObject(request["candlesticks"], "max_time", this.ParseToInt(float64(*until)/1000))
+		candlesticks["max_time"] = this.ParseToInt(float64(*until) / 1000)
+	}
+	var request map[string]any = map[string]any{
+		"candlesticks": candlesticks,
 	}
 
 	r1 := <-this.ArchivePost(this.DeepExtend(request, paramsOmitted))
@@ -3131,9 +3219,13 @@ func (this *Nado) fetchOHLCVBody(ch chan AsyncResult[any], symbol string, option
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "candlesticks", []any{})
+	var data []any
+	data, _ = response["candlesticks"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
-	ch <- AsyncResult[any]{Value: this.ParseOHLCVs(data, market, timeframe, since, limit)}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Nado) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -3189,53 +3281,58 @@ func (this *Nado) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var marketId *string = this.SafeString(trade, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeTimestamp(trade, "timestamp")
-	var rawOrder any = this.SafeDict(trade, "order")
+	var rawOrder map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		rawOrder, _ = tradeMap["order"].(map[string]any)
+	}
 	var isArchiveMatch bool = (rawOrder != nil)
-	var order any = func() any {
-		if rawOrder == nil {
-			return map[string]any{}
-		}
-		return rawOrder
-	}()
+	var order map[string]any
+	if rawOrder == nil {
+		order = map[string]any{}
+	} else {
+		order = rawOrder
+	}
 	var amountString *string = this.SafeString(trade, "base_filled")
 	var costString *string = this.SafeString(trade, "quote_filled")
 	var rawOrderAmount *string = this.SafeString(order, "amount")
 	var side *string = this.SafeString(trade, "trade_type")
 	if (side == nil) && (rawOrderAmount != nil) {
 		if Precise.StringLt(rawOrderAmount, "0") {
-			side = SafeStringPtr("sell")
+			sideStr := "sell"
+			side = &sideStr
 		} else {
-			side = SafeStringPtr("buy")
+			sideStr2 := "buy"
+			side = &sideStr2
 		}
 	}
-	var price any = DerefScalar(this.SafeString(trade, "price"))
-	if IsEqual(price, nil) {
-		var parsedPrice any = this.ParseX18(this.SafeString(order, "priceX18"))
-		price = func() any {
-			if IsEqual(parsedPrice, nil) {
-				return nil
-			}
-			return this.NumberToString(parsedPrice)
-		}()
+	var tradePrice *string = this.SafeString(trade, "price")
+	var price *string = tradePrice
+	if tradePrice == nil {
+		var orderPriceX18 *string = this.SafeString(order, "priceX18")
+		if orderPriceX18 != nil {
+			price = this.NumberToString(this.ParseX18(orderPriceX18))
+		}
 	}
 	var takerOrMaker *string = nil
 	var isTaker *bool = this.SafeBool(trade, "is_taker")
 	if isTaker != nil {
 		if isTaker != nil && *isTaker {
-			takerOrMaker = SafeStringPtr("taker")
+			takerOrMakerStr := "taker"
+			takerOrMaker = &takerOrMakerStr
 		} else {
-			takerOrMaker = SafeStringPtr("maker")
+			takerOrMakerStr2 := "maker"
+			takerOrMaker = &takerOrMakerStr2
 		}
 	}
 	var feeString *string = this.SafeString(trade, "fee")
-	var feeCost any = nil
+	var feeCost *float64 = nil
 	if isArchiveMatch {
 		feeCost = this.ParseX18(feeString)
 	} else {
 		feeCost = this.ParseNumber(feeString)
 	}
 	var fee map[string]any = nil
-	if !IsEqual(feeCost, nil) {
+	if feeCost != nil {
 		fee = map[string]any{
 			"cost":     feeCost,
 			"currency": marketResolved["quote"],
@@ -3259,7 +3356,7 @@ func (this *Nado) ParseTrade(trade any, optionalArgs ...any) Trade {
 			parsedCost = absoluteCost
 		}
 	}
-	return this.SafeTrade(map[string]any{
+	var literal245531 map[string]any = map[string]any{
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
@@ -3268,14 +3365,18 @@ func (this *Nado) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"order":        this.SafeString(trade, "digest"),
 		"type":         nil,
 		"side":         side,
-		"takerOrMaker": takerOrMaker,
+		"takerOrMaker": nil,
 		"price":        price,
 		"amount":       parsedAmount,
 		"cost":         parsedCost,
 		"fee":          fee,
-	}, marketResolved)
+	}
+	if takerOrMaker != nil {
+		literal245531["takerOrMaker"] = *takerOrMaker
+	}
+	return this.SafeTrade(literal245531, marketResolved)
 }
-func (this *Nado) ParseFundingRate(contract any, optionalArgs ...any) map[string]any {
+func (this *Nado) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	//
 	//     {
 	//         "product_id": 1,
@@ -3302,7 +3403,7 @@ func (this *Nado) ParseFundingRate(contract any, optionalArgs ...any) map[string
 	var marketId *string = this.SafeString(contract, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var fundingTimestamp *int64 = this.SafeTimestamp(contract, "next_funding_rate_timestamp")
-	return map[string]any{
+	return FundingRateFromMap(map[string]any{
 		"info":                     contract,
 		"symbol":                   marketResolved["symbol"],
 		"markPrice":                this.SafeNumber(contract, "mark_price"),
@@ -3321,9 +3422,9 @@ func (this *Nado) ParseFundingRate(contract any, optionalArgs ...any) map[string
 		"previousFundingTimestamp": nil,
 		"previousFundingDatetime":  nil,
 		"interval":                 "24h",
-	}
+	})
 }
-func (this *Nado) ParseFundingHistory(funding any, optionalArgs ...any) any {
+func (this *Nado) ParseFundingHistory(funding any, optionalArgs ...any) map[string]any {
 	//
 	//     {
 	//         "product_id": 2,
@@ -3350,7 +3451,7 @@ func (this *Nado) ParseFundingHistory(funding any, optionalArgs ...any) any {
 		"amount":    this.ParseX18(this.SafeString(funding, "amount")),
 	}
 }
-func (this *Nado) ParseOpenInterest(interest any, optionalArgs ...any) map[string]any {
+func (this *Nado) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
 	//
 	//     {
 	//         "product_id": 1,
@@ -3385,7 +3486,7 @@ func (this *Nado) ParseOpenInterest(interest any, optionalArgs ...any) map[strin
 		"info":               interest,
 	}, marketResolved)
 }
-func (this *Nado) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Nado) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketId *string = this.SafeString(ticker, "product_id")
@@ -3445,7 +3546,7 @@ func (this *Nado) ParseCurrency(rawCurrency any) map[string]any {
 		"info": rawCurrency,
 	})
 }
-func (this *Nado) ParseBalance(response any) map[string]any {
+func (this *Nado) ParseBalance(response map[string]any) map[string]any {
 	//
 	//     {
 	//         "subaccount": "0x8d7d64d6cf1d4f018dd101482ac71ad49e30c56064656661756c740000000000",
@@ -3464,32 +3565,34 @@ func (this *Nado) ParseBalance(response any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var balances []any = SafeListTyped(response, "spot_balances")
+	var balances []any
+	balances, _ = response["spot_balances"].([]any)
 	for i := 0; i < len(balances); i++ {
-		var rawBalance map[string]any = SafeMapTyped(balances, i)
+		var rawBalance, _ = balances[i].(map[string]any)
 		var currencyId *string = this.SafeString(rawBalance, "product_id")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		if code != nil && *code == "0" {
-			code = SafeStringPtr("USDT0")
+			codeStr := "USDT0"
+			code = &codeStr
 		} else if code == currencyId || (code != nil && currencyId != nil && *code == *currencyId) {
 			var market map[string]any = this.SafeMarket(currencyId, nil, nil, "spot")
 			if *this.SafeBool(market, "spot", false) {
 				code = this.SafeString(market, "base", code)
 			}
 		}
-		var balance map[string]any = SafeMapTyped(rawBalance, "balance")
+		var balance, _ = rawBalance["balance"].(map[string]any)
 		var amount *string = Precise.StringDiv(this.SafeString(balance, "amount"), "1000000000000000000")
 		var account map[string]any = this.Account()
 		account["total"] = amount
 		// the subaccount balance carries no locked/reserved breakdown, the whole amount is spendable
 		account["free"] = amount
 		if code != nil {
-			AddElementToObject(result, code, account)
+			result[*code] = account
 		}
 	}
 	return this.SafeBalance(result).(map[string]any)
 }
-func (this *Nado) ParseTransaction(transaction any, optionalArgs ...any) map[string]any {
+func (this *Nado) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	//
 	//     {
 	//         "submission_idx": "563011",
@@ -3519,16 +3622,16 @@ func (this *Nado) ParseTransaction(transaction any, optionalArgs ...any) map[str
 	var currencyId *string = this.SafeString(transaction, "product_id")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
 	var timestamp *int64 = this.SafeTimestamp(transaction, "timestamp")
-	var preBalance map[string]any = SafeMapTyped(transaction, "pre_balance")
-	var postBalance map[string]any = SafeMapTyped(transaction, "post_balance")
-	var preSpot map[string]any = SafeMapTyped(preBalance, "spot")
-	var postSpot map[string]any = SafeMapTyped(postBalance, "spot")
-	var preSpotBalance map[string]any = SafeMapTyped(preSpot, "balance")
-	var postSpotBalance map[string]any = SafeMapTyped(postSpot, "balance")
+	var preBalance, _ = transaction["pre_balance"].(map[string]any)
+	var postBalance, _ = transaction["post_balance"].(map[string]any)
+	var preSpot, _ = preBalance["spot"].(map[string]any)
+	var postSpot, _ = postBalance["spot"].(map[string]any)
+	var preSpotBalance, _ = preSpot["balance"].(map[string]any)
+	var postSpotBalance, _ = postSpot["balance"].(map[string]any)
 	var preAmount *string = this.SafeString(preSpotBalance, "amount", "0")
 	var postAmount *string = this.SafeString(postSpotBalance, "amount", "0")
-	var amount any = this.ParseX18(Precise.StringAbs(Precise.StringSub(postAmount, preAmount)))
-	return map[string]any{
+	var amount *float64 = this.ParseX18(Precise.StringAbs(Precise.StringSub(postAmount, preAmount)))
+	return TransactionFromMap(map[string]any{
 		"info":        transaction,
 		"id":          this.SafeString(transaction, "submission_idx"),
 		"txid":        nil,
@@ -3549,9 +3652,9 @@ func (this *Nado) ParseTransaction(transaction any, optionalArgs ...any) map[str
 		"network":     nil,
 		"comment":     nil,
 		"internal":    nil,
-	}
+	})
 }
-func (this *Nado) ParsePosition(position any, optionalArgs ...any) any {
+func (this *Nado) ParsePosition(position map[string]any, optionalArgs ...any) Position {
 	//
 	//     {
 	//         "product_id": 2,
@@ -3573,43 +3676,37 @@ func (this *Nado) ParsePosition(position any, optionalArgs ...any) any {
 	_ = market
 	var marketId *string = this.SafeString(position, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
-	var balance map[string]any = SafeMapTyped(position, "balance")
+	var balance, _ = position["balance"].(map[string]any)
 	var amountString *string = this.SafeString(balance, "amount")
-	var product map[string]any = SafeMapTyped(position, "product")
-	var risk map[string]any = SafeMapTyped(product, "risk")
+	var product, _ = position["product"].(map[string]any)
+	var risk, _ = product["risk"].(map[string]any)
 	var markPriceX18 *string = this.SafeString2(risk, "price_x18", "oracle_price_x18")
 	var vQuoteBalance *string = this.SafeString(balance, "v_quote_balance")
 	var side *string = nil
-	var contracts any = nil
+	var contracts *float64 = nil
 	var entryPrice *float64 = nil
-	var markPrice any = nil
+	var markPrice *float64 = nil
 	var notional *float64 = nil
 	if amountString != nil {
 		if Precise.StringGt(amountString, "0") {
-			side = SafeStringPtr("long")
+			sideStr := "long"
+			side = &sideStr
 		} else if Precise.StringLt(amountString, "0") {
-			side = SafeStringPtr("short")
+			sideStr2 := "short"
+			side = &sideStr2
 		}
 		var absoluteAmount *string = Precise.StringAbs(amountString)
 		contracts = this.ParseX18(absoluteAmount)
 		if (vQuoteBalance != nil) && !Precise.StringEquals(absoluteAmount, "0") {
-			if derefNum, isNum := this.ParseNumber(Precise.StringDiv(Precise.StringAbs(vQuoteBalance), absoluteAmount)).(float64); isNum {
-				entryPrice = &derefNum
-			} else {
-				entryPrice = nil
-			}
+			entryPrice = this.ParseNumber(Precise.StringDiv(Precise.StringAbs(vQuoteBalance), absoluteAmount))
 		}
 		if markPriceX18 != nil {
 			markPrice = this.ParseX18(markPriceX18)
 			var notionalX36 *string = Precise.StringMul(absoluteAmount, markPriceX18)
-			if derefNum, isNum := this.ParseNumber(Precise.StringDiv(notionalX36, "1000000000000000000000000000000000000")).(float64); isNum {
-				notional = &derefNum
-			} else {
-				notional = nil
-			}
+			notional = this.ParseNumber(Precise.StringDiv(notionalX36, "1000000000000000000000000000000000000"))
 		}
 	}
-	return this.SafePosition(map[string]any{
+	var literal279334 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      marketResolved["symbol"],
@@ -3617,7 +3714,7 @@ func (this *Nado) ParsePosition(position any, optionalArgs ...any) any {
 		"datetime":                    nil,
 		"isolated":                    nil,
 		"hedged":                      false,
-		"side":                        side,
+		"side":                        nil,
 		"contracts":                   contracts,
 		"contractSize":                this.SafeNumber(marketResolved, "contractSize"),
 		"entryPrice":                  entryPrice,
@@ -3634,7 +3731,11 @@ func (this *Nado) ParsePosition(position any, optionalArgs ...any) any {
 		"marginMode":                  nil,
 		"marginRatio":                 nil,
 		"percentage":                  nil,
-	})
+	}
+	if side != nil {
+		literal279334["side"] = *side
+	}
+	return this.SafePosition(literal279334)
 }
 func (this *Nado) IsArchiveOrderClosed(order any) bool {
 	var amount *string = this.SafeString(order, "amount")
@@ -3644,7 +3745,7 @@ func (this *Nado) IsArchiveOrderClosed(order any) bool {
 	}
 	return Precise.StringGe(Precise.StringAbs(filled), Precise.StringAbs(amount))
 }
-func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Nado) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
 	// create order
 	//
@@ -3716,18 +3817,18 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 	var id *string = nil
 	var timestamp *int64 = nil
 	var timeInForce *string = nil
-	var postOnly any = nil
+	var postOnly *bool = nil
 	var side *string = nil
-	var price any = nil
-	var amount any = nil
-	var filled any = nil
-	var remaining any = nil
-	var cost any = nil
+	var price *float64 = nil
+	var amount *float64 = nil
+	var filled *float64 = nil
+	var remaining *float64 = nil
+	var cost *float64 = nil
 	var average *string = nil
 	var fee map[string]any = nil
 	var lastTradeTimestamp *int64 = nil
 	var lastUpdateTimestamp *int64 = nil
-	var status any = nil
+	var status *string = nil
 	var marketResolved map[string]any = nil
 	var cancelOrderDigest *string = this.SafeString(order, "digest")
 	var archiveFilled *string = this.SafeString(order, "base_filled")
@@ -3737,23 +3838,21 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		marketResolved = this.SafeMarket(marketId, market)
 		var amountString *string = this.SafeString(order, "amount")
 		if amountString != nil {
-			side = SafeStringPtr(func() string {
-				if Precise.StringLt(amountString, "0") {
-					return "sell"
-				}
-				return "buy"
-			}())
+			var sideStr string
+			if Precise.StringLt(amountString, "0") {
+				sideStr = "sell"
+			} else {
+				sideStr = "buy"
+			}
+			side = &sideStr
 			amount = this.ParseX18(Precise.StringAbs(amountString))
 		}
 		filled = this.ParseX18(Precise.StringAbs(archiveFilled))
 		var costString *string = this.SafeString(order, "quote_filled")
-		cost = func() any {
-			if costString == nil {
-				return nil
-			}
-			return this.ParseX18(Precise.StringAbs(costString))
-		}()
-		if (!IsEqual(filled, nil)) && (!IsEqual(cost, nil)) {
+		if costString != nil {
+			cost = this.ParseX18(Precise.StringAbs(costString))
+		}
+		if (filled != nil) && (cost != nil) {
 			average = Precise.StringDiv(this.NumberToString(cost), this.NumberToString(filled))
 		}
 		if (amountString != nil) && (archiveFilled != nil) {
@@ -3762,14 +3861,15 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		timestamp = this.SafeTimestamp(order, "first_fill_timestamp")
 		lastTradeTimestamp = this.SafeTimestamp(order, "last_fill_timestamp")
 		price = this.ParseX18(this.SafeString(order, "price_x18"))
-		status = DerefScalar(this.SafeString(order, "status"))
+		status = this.SafeString(order, "status")
 		if status == nil {
 			if this.IsArchiveOrderClosed(order) {
-				status = "closed"
+				statusStr := "closed"
+				status = &statusStr
 			}
 		}
-		var feeCost any = this.ParseX18(this.SafeString(order, "fee"))
-		if !IsEqual(feeCost, nil) {
+		var feeCost *float64 = this.ParseX18(this.SafeString(order, "fee"))
+		if feeCost != nil {
 			fee = map[string]any{
 				"cost":     feeCost,
 				"currency": this.SafeString(marketResolved, "quote"),
@@ -3781,12 +3881,13 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		marketResolved = this.SafeMarket(marketId, market)
 		var amountString *string = this.SafeString(order, "amount")
 		if amountString != nil {
-			side = SafeStringPtr(func() string {
-				if Precise.StringLt(amountString, "0") {
-					return "sell"
-				}
-				return "buy"
-			}())
+			var sideStr2 string
+			if Precise.StringLt(amountString, "0") {
+				sideStr2 = "sell"
+			} else {
+				sideStr2 = "buy"
+			}
+			side = &sideStr2
 			amount = this.ParseX18(Precise.StringAbs(amountString))
 		}
 		var unfilledAmount *string = this.SafeString(order, "unfilled_amount")
@@ -3796,15 +3897,23 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		timestamp = this.SafeTimestamp(order, "placed_at")
 		var orderType *string = this.SafeString(order, "order_type")
 		timeInForce = this.ParseOrderTimeInForce(orderType)
-		postOnly = (orderType != nil && *orderType == "post_only")
+		postOnlyBool := (orderType != nil && *orderType == "post_only")
+		postOnly = &postOnlyBool
 		price = this.ParseX18(this.SafeString(order, "price_x18"))
-		status = DerefScalar(this.SafeString(order, "status", "open"))
+		status = this.SafeString(order, "status", "open")
 	} else {
-		var placeOrder map[string]any = SafeDict2Typed(order, "place_order", "order")
-		var rawOrder map[string]any = SafeMapTyped(placeOrder, "order")
+		var placeOrder map[string]any
+		placeOrder, _ = order["place_order"].(map[string]any)
+		if placeOrder == nil {
+			placeOrder, _ = order["order"].(map[string]any)
+		}
+		if placeOrder == nil {
+			placeOrder = map[string]any{}
+		}
+		var rawOrder, _ = placeOrder["order"].(map[string]any)
 		var marketId *string = this.SafeString(placeOrder, "product_id")
 		marketResolved = this.SafeMarket(marketId, market)
-		var data map[string]any = SafeMapTyped(order, "data")
+		var data, _ = order["data"].(map[string]any)
 		id = this.SafeString(data, "digest")
 		if id == nil {
 			id = this.SafeString(placeOrder, "digest")
@@ -3813,33 +3922,38 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		}
 		var amountString *string = this.SafeString(rawOrder, "amount")
 		if amountString != nil {
-			side = SafeStringPtr(func() string {
-				if Precise.StringLt(amountString, "0") {
-					return "sell"
-				}
-				return "buy"
-			}())
+			var sideStr3 string
+			if Precise.StringLt(amountString, "0") {
+				sideStr3 = "sell"
+			} else {
+				sideStr3 = "buy"
+			}
+			side = &sideStr3
 			amount = this.ParseX18(Precise.StringAbs(amountString))
 		}
-		var triggerStatus map[string]any = SafeMapTyped(order, "status")
+		var triggerStatus, _ = order["status"].(map[string]any)
 		if triggerStatus != nil {
-			var triggered map[string]any = SafeMapTyped(triggerStatus, "triggered")
+			var triggered, _ = triggerStatus["triggered"].(map[string]any)
 			if triggered != nil {
-				status = "closed"
+				statusStr2 := "closed"
+				status = &statusStr2
 			} else {
-				status = "canceled"
+				statusStr3 := "canceled"
+				status = &statusStr3
 			}
 		} else {
-			status = DerefScalar(this.SafeString(order, "status", "rejected"))
-			if (status == "success") || (GetIndexOf(status, "waiting") >= 0) {
-				status = "open"
+			var rawStatus *string = this.SafeString(order, "status", "rejected")
+			status = rawStatus
+			if (rawStatus != nil && *rawStatus == "success") || (strings.Index(*rawStatus, "waiting") >= 0) {
+				statusStr4 := "open"
+				status = &statusStr4
 			}
 		}
 		price = this.ParseX18(this.SafeString(rawOrder, "priceX18"))
 	}
-	return this.SafeOrder(map[string]any{
+	var literal300431 map[string]any = map[string]any{
 		"info":                order,
-		"id":                  id,
+		"id":                  nil,
 		"clientOrderId":       nil,
 		"timestamp":           timestamp,
 		"datetime":            this.Iso8601(timestamp),
@@ -3847,7 +3961,7 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		"lastUpdateTimestamp": lastUpdateTimestamp,
 		"symbol":              marketResolved["symbol"],
 		"type":                "limit",
-		"timeInForce":         timeInForce,
+		"timeInForce":         nil,
 		"postOnly":            postOnly,
 		"side":                side,
 		"price":               price,
@@ -3855,13 +3969,26 @@ func (this *Nado) ParseOrder(order any, optionalArgs ...any) Order {
 		"triggerPrice":        nil,
 		"amount":              amount,
 		"cost":                cost,
-		"average":             average,
+		"average":             nil,
 		"filled":              filled,
 		"remaining":           remaining,
-		"status":              status,
+		"status":              nil,
 		"fee":                 fee,
 		"trades":              nil,
-	}, marketResolved)
+	}
+	if id != nil {
+		literal300431["id"] = *id
+	}
+	if timeInForce != nil {
+		literal300431["timeInForce"] = *timeInForce
+	}
+	if average != nil {
+		literal300431["average"] = *average
+	}
+	if status != nil {
+		literal300431["status"] = *status
+	}
+	return this.SafeOrder(literal300431, marketResolved)
 }
 func (this *Nado) ParseOrderTimeInForce(timeInForce *string) *string {
 	var timeInForces map[string]any = map[string]any{
@@ -3872,20 +3999,20 @@ func (this *Nado) ParseOrderTimeInForce(timeInForce *string) *string {
 	}
 	return this.SafeString(timeInForces, timeInForce, timeInForce)
 }
-func (this *Nado) ConvertToX18(value any) any {
-	if IsEqual(value, nil) {
+func (this *Nado) ConvertToX18(value *string) *string {
+	if value == nil {
 		panic(ArgumentsRequired(this.Id + " convertToX18() requires a value"))
 	}
 	return Precise.StringDiv(Precise.StringMul(value, "1000000000000000000"), "1", 0)
 }
-func (this *Nado) ParseX18(value any) any {
-	if IsEqual(value, nil) {
+func (this *Nado) ParseX18(value *string) *float64 {
+	if value == nil {
 		return nil
 	}
 	return this.ParseNumber(Precise.StringDiv(value, "1000000000000000000"))
 }
-func (this *Nado) CreateOrderNonce(recvWindow any) any {
-	var expires any = this.Sum(this.Milliseconds(), recvWindow)
+func (this *Nado) CreateOrderNonce(recvWindow any) *string {
+	var expires *int64 = this.SumInt64(this.Milliseconds(), recvWindow)
 	var highBits *string = Precise.StringMul(this.NumberToString(expires), "1048576")
 	// the exchange defines the nonce to be the recv time moved left by 20 bits
 	// plus a random value on the low bits, otherwise two orders created
@@ -3893,14 +4020,14 @@ func (this *Nado) CreateOrderNonce(recvWindow any) any {
 	var entropy int64 = this.RandNumber(6)
 	return Precise.StringAdd(highBits, this.NumberToString(entropy))
 }
-func (this *Nado) CreateOrderAppendix(isTriggerOrder any, optionalArgs ...any) any {
+func (this *Nado) CreateOrderAppendix(isTriggerOrder bool, optionalArgs ...any) *string {
 	// | value   | builder | builder fee rate | reserved | trigger | reduce only | order type | isolated | version |
 	// | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
 	// | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var reduceOnly *bool = this.SafeBool(params, "reduceOnly", false)
-	var postOnly bool = this.IsPostOnly(false, nil, params)
+	var postOnly bool = this.IsPostOnly(false, false, params)
 	var timeInForce *string = this.SafeStringUpper(params, "timeInForce")
 	var orderType int = 0
 	if timeInForce != nil && *timeInForce == "IOC" {
@@ -3912,37 +4039,38 @@ func (this *Nado) CreateOrderAppendix(isTriggerOrder any, optionalArgs ...any) a
 	} else if (timeInForce != nil) && (timeInForce == nil || *timeInForce != "GTC") {
 		panic(BadRequest(this.Id + " createOrder() only supports timeInForce values GTC, IOC, FOK, or PO"))
 	}
-	var appendix any = "1" // version
+	appendixStr := "1" // version
+	var appendix *string = &appendixStr
 	if orderType != 0 {
 		appendix = Precise.StringAdd(appendix, Precise.StringMul(this.NumberToString(orderType), "512"))
 	}
-	if reduceOnly != nil && *reduceOnly == true {
+	if reduceOnly != nil && *reduceOnly {
 		appendix = Precise.StringAdd(appendix, "2048")
 	}
 	var buildFee *bool = this.SafeBool(this.Options, "builderFee", true)
-	if buildFee != nil && *buildFee == true {
+	if buildFee != nil && *buildFee {
 		var builder *string = this.SafeString(this.Options, "builder", "4500")
 		var builderFeeRate *string = this.SafeString(this.Options, "feeRate", "10")               // 10 units = 0.01%
 		appendix = Precise.StringAdd(appendix, Precise.StringMul(builder, "281474976710656"))     // 1<<48
 		appendix = Precise.StringAdd(appendix, Precise.StringMul(builderFeeRate, "274877906944")) // 1<<32
 	}
-	if isTriggerOrder == true {
+	if isTriggerOrder {
 		appendix = Precise.StringAdd(appendix, "4096")
 	}
 	return appendix
 }
-func (this *Nado) CreateSubaccount(walletAddress any, optionalArgs ...any) any {
+func (this *Nado) CreateSubaccount(walletAddress any, optionalArgs ...any) string {
 	subaccount := GetArg(optionalArgs, 0, "default")
 	_ = subaccount
-	if IsEqual(walletAddress, nil) {
+	if walletAddress == nil {
 		panic(ArgumentsRequired(this.Id + " createSubaccount() requires walletAddress"))
 	}
-	var subaccountName any = func() any {
-		if subaccount == nil {
-			return "default"
-		}
-		return subaccount
-	}()
+	var subaccountName any
+	if subaccount == nil {
+		subaccountName = "default"
+	} else {
+		subaccountName = subaccount
+	}
 	var address string = strings.ToLower(this.Remove0xPrefix(walletAddress))
 	if len(address) != 40 {
 		panic(BadRequest(this.Id + " createOrder() requires a 20-byte walletAddress"))
@@ -3953,60 +4081,52 @@ func (this *Nado) CreateSubaccount(walletAddress any, optionalArgs ...any) any {
 	}
 	return "0x" + address + this.PadHex(encoded, 24, false)
 }
-func (this *Nado) QueryContractsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any], 1)
+func (this *Nado) QueryContractsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.queryContractsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Nado) queryContractsBody(ch chan AsyncResult[any], optionalArgs ...any) any {
+func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var cachedContracts any = this.SafeDict(this.Options, "gatewayContracts")
-	if cachedContracts != nil {
+	var gatewayContracts, _ = SafeMapGet(this.Options, "gatewayContracts").(map[string]any)
+	if gatewayContracts == nil {
+		var request map[string]any = map[string]any{
+			"type": "contracts",
+		}
 
-		ch <- AsyncResult[any]{Value: cachedContracts}
-		return nil
-	}
-	var request map[string]any = map[string]any{
-		"type": "contracts",
+		r := <-this.GatewayPublicGetQuery(this.Extend(request, params))
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var response map[string]any = r.Value
+		this.Options.Store("gatewayContracts", this.SafeDict(response, "data", map[string]any{}))
 	}
 
-	r := <-this.GatewayPublicGetQuery(this.Extend(request, params))
-	if r.Err != nil {
-		panic(r.Err)
+	optionsDict, _ := SafeMapGet(this.Options, "gatewayContracts").(map[string]any)
+	if optionsDict == nil {
+		optionsDict = map[string]any{}
 	}
-	var response map[string]any = r.Value
-	var data any = this.SafeDict(response, "data", map[string]any{})
-	this.Options.Store("gatewayContracts", data)
-
-	ch <- AsyncResult[any]{Value: data}
+	ch <- AsyncResult[map[string]any]{Value: optionsDict}
 	return nil
 }
-func (this *Nado) OrderVerifyingContract(productId any) any {
-	return "0x" + this.PadHex(this.IntToBase16(productId), 40)
+func (this *Nado) OrderVerifyingContract(productId any) string {
+	return "0x" + this.PadHex(this.IntToBase16(productId), 40, true)
 }
-func (this *Nado) PadHex(value any, length any, optionalArgs ...any) string {
-	var left bool = GetArgBool(optionalArgs, 0, true)
-	_ = left
-	if IsEqual(length, nil) {
-		panic(ArgumentsRequired(this.Id + " padHex() requires length"))
-	}
+func (this *Nado) PadHex(value string, length int64, left bool) string {
 	var zeros string = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
-	var padded any = nil
-	if left == true {
-		padded = (Add(zeros, value))
-	} else {
-		padded = (Add(value, zeros))
+	if left {
+		var paddedLeft string = zeros + value
+		var start int64 = int64(len(paddedLeft)) - length
+		return paddedLeft[max(start+int64(len(paddedLeft))*min(max(-start, 0), 1), 0):]
 	}
-	if left == true {
-		var start any = Subtract(GetLength(padded), length)
-		return Slice(padded, start, GetLength(padded))
-	}
-	return Slice(padded, 0, length)
+	var paddedRight string = value + zeros
+	var end int64 = this.ParseToInt(length)
+	return paddedRight[0:min(end+int64(len(paddedRight))*min(max(-end, 0), 1), int64(len(paddedRight)))]
 }
-func (this *Nado) SignOrder(order any, productId any, chainId any) any {
+func (this *Nado) SignOrder(order map[string]any, productId any, chainId *string) string {
 	var domain map[string]any = map[string]any{
 		"name":              "Nado",
 		"version":           "0.0.1",
@@ -4034,11 +4154,10 @@ func (this *Nado) SignOrder(order any, productId any, chainId any) any {
 			"type": "uint128",
 		}},
 	}
-	var encoded any = this.EthEncodeStructuredData(domain, messageTypes, order)
-	var hash *string = SafeStringPtr(Add("0x", this.Hash(encoded, keccak, "hex")))
-	return this.SignHash(hash, this.PrivateKey)
+	var encoded []uint8 = this.EthEncodeStructuredData(domain, messageTypes, order)
+	return this.SignHash(this.HashString(encoded, keccak, "hex"), this.PrivateKey)
 }
-func (this *Nado) SignCancellation(cancellation any, chainId any, endpointAddress any) any {
+func (this *Nado) SignCancellation(cancellation map[string]any, chainId *string, endpointAddress string) string {
 	var domain map[string]any = map[string]any{
 		"name":              "Nado",
 		"version":           "0.0.1",
@@ -4060,11 +4179,10 @@ func (this *Nado) SignCancellation(cancellation any, chainId any, endpointAddres
 			"type": "uint64",
 		}},
 	}
-	var encoded any = this.EthEncodeStructuredData(domain, messageTypes, cancellation)
-	var hash *string = SafeStringPtr(Add("0x", this.Hash(encoded, keccak, "hex")))
-	return this.SignHash(hash, this.PrivateKey)
+	var encoded []uint8 = this.EthEncodeStructuredData(domain, messageTypes, cancellation)
+	return this.SignHash(this.HashString(encoded, keccak, "hex"), this.PrivateKey)
 }
-func (this *Nado) SignCancellationProducts(cancellation any, chainId any, endpointAddress any) any {
+func (this *Nado) SignCancellationProducts(cancellation map[string]any, chainId *string, endpointAddress string) string {
 	var domain map[string]any = map[string]any{
 		"name":              "Nado",
 		"version":           "0.0.1",
@@ -4083,11 +4201,10 @@ func (this *Nado) SignCancellationProducts(cancellation any, chainId any, endpoi
 			"type": "uint64",
 		}},
 	}
-	var encoded any = this.EthEncodeStructuredData(domain, messageTypes, cancellation)
-	var hash *string = SafeStringPtr(Add("0x", this.Hash(encoded, keccak, "hex")))
-	return this.SignHash(hash, this.PrivateKey)
+	var encoded []uint8 = this.EthEncodeStructuredData(domain, messageTypes, cancellation)
+	return this.SignHash(this.HashString(encoded, keccak, "hex"), this.PrivateKey)
 }
-func (this *Nado) SignFetchTriggerOrders(tx any, chainId any, endpointAddress any) any {
+func (this *Nado) SignFetchTriggerOrders(tx map[string]any, chainId *string, endpointAddress *string) string {
 	var domain map[string]any = map[string]any{
 		"name":              "Nado",
 		"version":           "0.0.1",
@@ -4103,72 +4220,123 @@ func (this *Nado) SignFetchTriggerOrders(tx any, chainId any, endpointAddress an
 			"type": "uint64",
 		}},
 	}
-	var encoded any = this.EthEncodeStructuredData(domain, messageTypes, tx)
-	var hash *string = SafeStringPtr(Add("0x", this.Hash(encoded, keccak, "hex")))
-	return this.SignHash(hash, this.PrivateKey)
+	var encoded []uint8 = this.EthEncodeStructuredData(domain, messageTypes, tx)
+	return this.SignHash(this.HashString(encoded, keccak, "hex"), this.PrivateKey)
 }
-func (this *Nado) SignHash(hash any, privateKey any) any {
-	if IsEqual(privateKey, nil) {
+func (this *Nado) SignHash(hash any, privateKey string) string {
+	if false {
 		panic(ArgumentsRequired(this.Id + " signHash() requires privateKey"))
 	}
-	var signature map[string]any = Ecdsa(Slice(hash, int64(-64), nil), Slice(privateKey, int64(-64), nil), secp256k1, nil)
-	var r *string = SafeStringPtr(signature["r"])
-	var s *string = SafeStringPtr(signature["s"])
+	var signature map[string]any = Ecdsa(hash, privateKey[max(len(privateKey)-64, 0):], secp256k1, nil)
+	var r string = *this.SafeString(signature, "r", "")
+	var s string = *this.SafeString(signature, "s", "")
 	var v string = strings.ToLower(this.IntToBase16(this.Sum(27, signature["v"])))
-	return "0x" + this.PadHex(r, 64) + this.PadHex(s, 64) + v
+	return "0x" + this.PadHex(r, 64, true) + this.PadHex(s, 64, true) + v
 }
-func (this *Nado) RemoveMarketSuffix(marketId any) any {
-	if IsEqual(marketId, nil) {
+func (this *Nado) RemoveMarketSuffix(marketId *string) *string {
+	if marketId == nil {
 		return nil
 	}
-	if EndsWith(marketId, "-PERP") {
-		return Slice(marketId, 0, int64(-5))
+	if strings.HasSuffix(*marketId, "-PERP") {
+		retStrVal := (*marketId)[0 : len((*marketId))-5]
+		return &retStrVal
 	}
 	return marketId
 }
-func (this *Nado) Sign(path string, optionalArgs ...any) any {
-	api := GetArg(optionalArgs, 0, []any{})
+func (this *Nado) CalculateRateLimiterCost(api []string, method string, path string, params any, optionalArgs ...any) any {
+	// the gateway weighs a query by its 'type' param, the archive by the query key of the
+	// body, and every archive weight grows with the number of rows requested
+	var config map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = config
+	if _, ok := config["byType"]; ok {
+		var byType any = config["byType"]
+		var queryType *string = this.SafeString(params, "type")
+		if queryType != nil {
+			var typeCost *int64 = this.SafeInteger(byType, queryType)
+			if typeCost != nil {
+				return typeCost
+			}
+		}
+	}
+	var byQuery, _ = config["byQuery"].(map[string]any)
+	if byQuery != nil {
+		var queryNames []string = nil
+		if byQuery != nil {
+			queryNames = make([]string, 0, len(byQuery))
+			for objectKey := range byQuery {
+				queryNames = append(queryNames, objectKey)
+			}
+		}
+		for i := 0; i < len(queryNames); i++ {
+			var queryName string = queryNames[i]
+			has2Map, _ := params.(map[string]any)
+			_, has2 := has2Map[queryName]
+			if has2 {
+				var weights, _ = byQuery[queryName].([]any)
+				var baseWeight *int64 = this.SafeInteger(weights, 0, 2)
+				var rowsPerWeight *int64 = this.SafeInteger(weights, 1)
+				if (rowsPerWeight == nil) || (*rowsPerWeight <= 0) {
+					return baseWeight
+				}
+				var query map[string]any
+				if paramsMap, ok := params.(map[string]any); ok {
+					query, _ = paramsMap[queryName].(map[string]any)
+				}
+				var rows *int64 = this.SafeInteger(query, "limit", 100) // the archive default page
+				var nestedLimit, _ = query["limit"].(map[string]any)    // the events query sends { 'raw': 100 }
+				if nestedLimit != nil {
+					rows = this.SafeInteger(nestedLimit, "raw", 100)
+				}
+				return *baseWeight + this.ParseToInt(float64(*rows)/float64(*rowsPerWeight))
+			}
+		}
+	}
+	var byRows, _ = config["byRows"].([]any)
+	if byRows != nil {
+		// distinct local names: the C# emitter rejects a name already used in a sibling block
+		var rowsBaseWeight *int64 = this.SafeInteger(byRows, 0, 2)
+		var rowsDivisor int64 = *this.SafeInteger(byRows, 1, 50)
+		if rowsDivisor <= 0 {
+			return rowsBaseWeight
+		}
+		var rowCount *int64 = this.SafeInteger(params, "limit", 100) // the v2 default page
+		return *rowsBaseWeight + this.ParseToInt(float64(*rowCount)/float64(rowsDivisor))
+	}
+	return this.SafeValue(config, "cost", 1)
+}
+func (this *Nado) Sign(path string, optionalArgs ...any) map[string]any {
+	var api []string = GetArgStringSlice(optionalArgs, 0, []string{})
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var headers map[string]any = GetArgMap(optionalArgs, 3, nil)
-	_ = headers
-	var body *string = GetArgStringPtr(optionalArgs, 4, nil)
-	_ = body
-	var requestBody any = nil
-	var endpoint any = GetValue(api, 0)
-	if IsString(api) {
-		endpoint = api
-	}
+	var requestBody *string = nil
+	var endpoint string = api[0]
 	var baseApiUrl *string = this.SafeString(this.Urls["api"], endpoint)
 	if baseApiUrl == nil {
 		panic(ExchangeError(this.Id + " sign() has no API URL for this endpoint"))
 	}
-	var url any = baseApiUrl
+	var pathSuffix string = ""
 	if path != "" {
-		url = Add(url, "/"+this.ImplodeParams(path, params))
+		pathSuffix = "/" + this.ImplodeParams(path, params)
 	}
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var url string = *baseApiUrl + pathSuffix
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var headersValue map[string]any = map[string]any{}
 	if (endpoint == "gateway") || (endpoint == "archive") {
 		headersValue["Accept-Encoding"] = "gzip, br, deflate"
 	}
 	if method == "GET" {
-		if len(ObjectKeys(query)) > 0 {
-			url = Add(url, "?"+this.Urlencode(query))
+		if len(query) > 0 {
+			url = *baseApiUrl + pathSuffix + "?" + this.Urlencode(query)
 		}
 	} else {
 		headersValue["Content-Type"] = "application/json"
-		requestBody = this.Json(query)
+		jsonText := this.Json(query)
+		requestBody = &jsonText
 	}
-	var bodyResult any = func() any {
-		if requestBody != nil {
-			return requestBody
-		}
-		return body
-	}()
+	var bodyResult *string = requestBody
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -4176,7 +4344,7 @@ func (this *Nado) Sign(path string, optionalArgs ...any) any {
 		"headers": headersValue,
 	}
 }
-func (this *Nado) HandleErrors(httpCode any, reason any, url any, method any, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Nado) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil // fallback to default error handler
 	}
@@ -4194,8 +4362,8 @@ func (this *Nado) HandleErrors(httpCode any, reason any, url any, method any, he
 	var error *string = this.SafeString(response, "error")
 	if (status != nil && *status == "failure") || (errorCode != nil) || (error != nil) {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], error, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, error, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil
@@ -4210,8 +4378,7 @@ func NewNado(userConfig map[string]any) *Nado {
 func (this *Nado) Init(userConfig map[string]any) {
 	this.Exchange = Exchange{}
 	this.Exchange.DerivedExchange = this
-	this.Exchange.InitParent(userConfig, this.Describe().(map[string]any), this)
-	this.exchangeTyped = NewExchangeTyped(&this.Exchange)
+	this.Exchange.InitParent(userConfig, this.Describe(), this)
 }
 
 // typed methods
@@ -4253,7 +4420,7 @@ func (this *Nado) CreateOrder(symbol string, typeVar string, side string, amount
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -4292,7 +4459,7 @@ func (this *Nado) EditOrder(id string, symbol string, typeVar string, side strin
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -4320,7 +4487,7 @@ func (this *Nado) CancelOrder(id string, options ...CancelOrderOptions) (Order, 
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -4347,7 +4514,7 @@ func (this *Nado) CancelAllOrders(options ...CancelAllOrdersOptions) ([]Order, e
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4376,7 +4543,7 @@ func (this *Nado) CancelOrders(ids []string, options ...CancelOrdersOptions) ([]
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4401,7 +4568,7 @@ func (this *Nado) FetchOrder(id string, options ...FetchOrderOptions) (Order, er
 	if r.Err != nil {
 		return Order{}, r.Err
 	}
-	var res Order = NewOrder(r.Value)
+	var res Order = r.Value
 	return res, nil
 }
 
@@ -4425,11 +4592,15 @@ func (this *Nado) FetchOrders(options ...FetchOrdersOptions) ([]Order, error) {
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4454,11 +4625,15 @@ func (this *Nado) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Order, e
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4484,11 +4659,15 @@ func (this *Nado) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]Orde
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4514,7 +4693,7 @@ func (this *Nado) FetchCanceledOrders(options ...FetchCanceledOrdersOptions) ([]
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4540,7 +4719,7 @@ func (this *Nado) FetchCanceledAndClosedOrders(options ...FetchCanceledAndClosed
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Order = NewOrderArray(r.Value)
+	var res []Order = r.Value
 	return res, nil
 }
 
@@ -4564,11 +4743,15 @@ func (this *Nado) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, error
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
 }
 
@@ -4586,7 +4769,7 @@ func (this *Nado) FetchBalance(params ...any) (Balances, error) {
 	if r.Err != nil {
 		return Balances{}, r.Err
 	}
-	var res Balances = NewBalances(r.Value)
+	var res Balances = r.Value
 	return res, nil
 }
 
@@ -4614,7 +4797,7 @@ func (this *Nado) FetchDeposits(options ...FetchDepositsOptions) ([]Transaction,
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Transaction = NewTransactionArray(r.Value)
+	var res []Transaction = r.Value
 	return res, nil
 }
 
@@ -4642,7 +4825,7 @@ func (this *Nado) FetchWithdrawals(options ...FetchWithdrawalsOptions) ([]Transa
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Transaction = NewTransactionArray(r.Value)
+	var res []Transaction = r.Value
 	return res, nil
 }
 
@@ -4667,7 +4850,7 @@ func (this *Nado) FetchPositions(options ...FetchPositionsOptions) ([]Position, 
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Position = NewPositionArray(r.Value)
+	var res []Position = r.Value
 	return res, nil
 }
 
@@ -4684,7 +4867,10 @@ func (this *Nado) FetchTime(params ...any) (int64, error) {
 	if r.Err != nil {
 		return -1, r.Err
 	}
-	var res int64 = ParseInt(r.Value)
+	var res int64 = 0
+	if r.Value != nil {
+		res = *r.Value
+	}
 	return res, nil
 }
 
@@ -4701,7 +4887,7 @@ func (this *Nado) FetchStatus(params ...any) (Status, error) {
 	if r.Err != nil {
 		return Status{}, r.Err
 	}
-	var res Status = NewStatus(r.Raw)
+	var res Status = r.Value
 	return res, nil
 }
 
@@ -4720,7 +4906,7 @@ func (this *Nado) FetchMarkets(params ...any) ([]MarketInterface, error) {
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []MarketInterface = NewMarketInterfaceArray(r.Value)
+	var res []MarketInterface = r.Value
 	return res, nil
 }
 
@@ -4761,7 +4947,7 @@ func (this *Nado) FetchTickers(options ...FetchTickersOptions) (Tickers, error) 
 	if r.Err != nil {
 		return Tickers{}, r.Err
 	}
-	var res Tickers = NewTickers(r.Value)
+	var res Tickers = Tickers{Tickers: r.Value}
 	return res, nil
 }
 
@@ -4785,7 +4971,7 @@ func (this *Nado) FetchTicker(symbol string, options ...FetchTickerOptions) (Tic
 	if r.Err != nil {
 		return Ticker{}, r.Err
 	}
-	var res Ticker = NewTicker(r.Value)
+	var res Ticker = r.Value
 	return res, nil
 }
 
@@ -4810,7 +4996,7 @@ func (this *Nado) FetchFundingRate(symbol string, options ...FetchFundingRateOpt
 	if r.Err != nil {
 		return FundingRate{}, r.Err
 	}
-	var res FundingRate = NewFundingRate(r.Value)
+	var res FundingRate = r.Value
 	return res, nil
 }
 
@@ -4837,7 +5023,7 @@ func (this *Nado) FetchFundingHistory(options ...FetchFundingHistoryOptions) ([]
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []FundingHistory = NewFundingHistoryArray(r.Value)
+	var res []FundingHistory = r.Value
 	return res, nil
 }
 
@@ -4862,7 +5048,7 @@ func (this *Nado) FetchFundingRates(options ...FetchFundingRatesOptions) (Fundin
 	if r.Err != nil {
 		return FundingRates{}, r.Err
 	}
-	var res FundingRates = NewFundingRates(r.Value)
+	var res FundingRates = FundingRates{FundingRates: r.Value}
 	return res, nil
 }
 
@@ -4887,7 +5073,7 @@ func (this *Nado) FetchOpenInterest(symbol string, options ...FetchOpenInterestO
 	if r.Err != nil {
 		return OpenInterest{}, r.Err
 	}
-	var res OpenInterest = NewOpenInterest(r.Value)
+	var res OpenInterest = r.Value
 	return res, nil
 }
 
@@ -4912,7 +5098,7 @@ func (this *Nado) FetchOpenInterests(options ...FetchOpenInterestsOptions) (Open
 	if r.Err != nil {
 		return OpenInterests{}, r.Err
 	}
-	var res OpenInterests = NewOpenInterests(r.Value)
+	var res OpenInterests = OpenInterests{OpenInterests: r.Value}
 	return res, nil
 }
 
@@ -4937,7 +5123,7 @@ func (this *Nado) FetchOrderBook(symbol string, options ...FetchOrderBookOptions
 	if r.Err != nil {
 		return OrderBook{}, r.Err
 	}
-	var res OrderBook = NewOrderBook(r.Value)
+	var res OrderBook = r.Value
 	return res, nil
 }
 
@@ -4960,11 +5146,15 @@ func (this *Nado) FetchTrades(symbol string, options ...FetchTradesOptions) ([]T
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []Trade = NewTradeArray(r.Value)
+	var res []Trade = r.Value
 	return res, nil
 }
 
@@ -4988,544 +5178,14 @@ func (this *Nado) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]OHL
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []OHLCV = NewOHLCVArray(r.Value)
+	var res []OHLCV = r.Value
 	return res, nil
-}
-
-// missing typed methods from base
-// nolint
-func (this *Nado) LoadMarkets(params ...any) (map[string]MarketInterface, error) {
-	return this.exchangeTyped.LoadMarkets(params...)
-}
-func (this *Nado) CancelOrdersWithClientOrderIds(clientOrderIds []string, options ...CancelOrdersWithClientOrderIdsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWithClientOrderIds(clientOrderIds, options...)
-}
-func (this *Nado) CancelAllOrdersAfter(timeout int64, options ...CancelAllOrdersAfterOptions) (map[string]any, error) {
-	return this.exchangeTyped.CancelAllOrdersAfter(timeout, options...)
-}
-func (this *Nado) CancelOrderWithClientOrderId(clientOrderId string, options ...CancelOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Nado) CancelOrdersForSymbols(orders []CancellationRequest, options ...CancelOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersForSymbols(orders, options...)
-}
-func (this *Nado) CreateConvertTrade(id string, fromCode string, toCode string, options ...CreateConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.CreateConvertTrade(id, fromCode, toCode, options...)
-}
-func (this *Nado) CreateDepositAddress(code string, options ...CreateDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.CreateDepositAddress(code, options...)
-}
-func (this *Nado) CreateLimitBuyOrder(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrder(symbol, amount, price, options...)
-}
-func (this *Nado) CreateLimitOrder(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrder(symbol, side, amount, price, options...)
-}
-func (this *Nado) CreateLimitSellOrder(symbol string, amount float64, price float64, options ...CreateLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrder(symbol, amount, price, options...)
-}
-func (this *Nado) CreateMarketBuyOrder(symbol string, amount float64, options ...CreateMarketBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrder(symbol, amount, options...)
-}
-func (this *Nado) CreateMarketBuyOrderWithCost(symbol string, cost float64, options ...CreateMarketBuyOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWithCost(symbol, cost, options...)
-}
-func (this *Nado) CreateMarketOrder(symbol string, side string, amount float64, options ...CreateMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrder(symbol, side, amount, options...)
-}
-func (this *Nado) CreateMarketOrderWithCost(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCost(symbol, side, cost, options...)
-}
-func (this *Nado) CreateMarketSellOrder(symbol string, amount float64, options ...CreateMarketSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrder(symbol, amount, options...)
-}
-func (this *Nado) CreateMarketSellOrderWithCost(symbol string, cost float64, options ...CreateMarketSellOrderWithCostOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWithCost(symbol, cost, options...)
-}
-func (this *Nado) CreateOrders(orders []OrderRequest, options ...CreateOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrders(orders, options...)
-}
-func (this *Nado) CreateOrderWithTakeProfitAndStopLoss(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLoss(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreatePostOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateReduceOnlyOrder(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateStopLimitOrder(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrder(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Nado) CreateStopLossOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateStopMarketOrder(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrder(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Nado) CreateStopOrder(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTakeProfitOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTrailingAmountOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTrailingPercentOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTriggerOrder(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrder(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) EditLimitBuyOrder(id string, symbol string, amount float64, options ...EditLimitBuyOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitBuyOrder(id, symbol, amount, options...)
-}
-func (this *Nado) EditLimitOrder(id string, symbol string, side string, amount float64, options ...EditLimitOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitOrder(id, symbol, side, amount, options...)
-}
-func (this *Nado) EditLimitSellOrder(id string, symbol string, amount float64, options ...EditLimitSellOrderOptions) (Order, error) {
-	return this.exchangeTyped.EditLimitSellOrder(id, symbol, amount, options...)
-}
-func (this *Nado) EditOrderWithClientOrderId(clientOrderId string, symbol string, typeVar string, side string, options ...EditOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWithClientOrderId(clientOrderId, symbol, typeVar, side, options...)
-}
-func (this *Nado) EditOrders(orders []OrderRequest, options ...EditOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.EditOrders(orders, options...)
-}
-func (this *Nado) FetchAccounts(params ...any) ([]Account, error) {
-	return this.exchangeTyped.FetchAccounts(params...)
-}
-func (this *Nado) FetchAllGreeks(options ...FetchAllGreeksOptions) (AllGreeks, error) {
-	return this.exchangeTyped.FetchAllGreeks(options...)
-}
-func (this *Nado) FetchBidsAsks(options ...FetchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchBidsAsks(options...)
-}
-func (this *Nado) FetchBorrowInterest(options ...FetchBorrowInterestOptions) ([]BorrowInterest, error) {
-	return this.exchangeTyped.FetchBorrowInterest(options...)
-}
-func (this *Nado) FetchBorrowRate(code string, amount float64, options ...FetchBorrowRateOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchBorrowRate(code, amount, options...)
-}
-func (this *Nado) FetchConvertCurrencies(params ...any) (Currencies, error) {
-	return this.exchangeTyped.FetchConvertCurrencies(params...)
-}
-func (this *Nado) FetchConvertQuote(fromCode string, toCode string, options ...FetchConvertQuoteOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertQuote(fromCode, toCode, options...)
-}
-func (this *Nado) FetchConvertTrade(id string, options ...FetchConvertTradeOptions) (Conversion, error) {
-	return this.exchangeTyped.FetchConvertTrade(id, options...)
-}
-func (this *Nado) FetchConvertTradeHistory(options ...FetchConvertTradeHistoryOptions) ([]Conversion, error) {
-	return this.exchangeTyped.FetchConvertTradeHistory(options...)
-}
-func (this *Nado) FetchCrossBorrowRate(code string, options ...FetchCrossBorrowRateOptions) (CrossBorrowRate, error) {
-	return this.exchangeTyped.FetchCrossBorrowRate(code, options...)
-}
-func (this *Nado) FetchCrossBorrowRates(params ...any) (CrossBorrowRates, error) {
-	return this.exchangeTyped.FetchCrossBorrowRates(params...)
-}
-func (this *Nado) FetchDepositAddress(code string, options ...FetchDepositAddressOptions) (DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddress(code, options...)
-}
-func (this *Nado) FetchDepositAddresses(options ...FetchDepositAddressesOptions) ([]DepositAddress, error) {
-	return this.exchangeTyped.FetchDepositAddresses(options...)
-}
-func (this *Nado) FetchDepositAddressesByNetwork(code string, options ...FetchDepositAddressesByNetworkOptions) (DepositAddresses, error) {
-	return this.exchangeTyped.FetchDepositAddressesByNetwork(code, options...)
-}
-func (this *Nado) FetchDepositsWithdrawals(options ...FetchDepositsWithdrawalsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWithdrawals(options...)
-}
-func (this *Nado) FetchDepositWithdrawFee(code string, options ...FetchDepositWithdrawFeeOptions) (DepositWithdrawFee, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFee(code, options...)
-}
-func (this *Nado) FetchDepositWithdrawFees(options ...FetchDepositWithdrawFeesOptions) (DepositWithdrawFees, error) {
-	return this.exchangeTyped.FetchDepositWithdrawFees(options...)
-}
-func (this *Nado) FetchFreeBalance(params ...any) (Balance, error) {
-	return this.exchangeTyped.FetchFreeBalance(params...)
-}
-func (this *Nado) FetchFundingInterval(symbol string, options ...FetchFundingIntervalOptions) (FundingRate, error) {
-	return this.exchangeTyped.FetchFundingInterval(symbol, options...)
-}
-func (this *Nado) FetchFundingIntervals(options ...FetchFundingIntervalsOptions) (FundingRates, error) {
-	return this.exchangeTyped.FetchFundingIntervals(options...)
-}
-func (this *Nado) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {
-	return this.exchangeTyped.FetchFundingRateHistory(options...)
-}
-func (this *Nado) FetchGreeks(symbol string, options ...FetchGreeksOptions) (Greeks, error) {
-	return this.exchangeTyped.FetchGreeks(symbol, options...)
-}
-func (this *Nado) FetchIndexOHLCV(symbol string, options ...FetchIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchIndexOHLCV(symbol, options...)
-}
-func (this *Nado) FetchIsolatedBorrowRate(symbol string, options ...FetchIsolatedBorrowRateOptions) (IsolatedBorrowRate, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRate(symbol, options...)
-}
-func (this *Nado) FetchIsolatedBorrowRates(params ...any) (IsolatedBorrowRates, error) {
-	return this.exchangeTyped.FetchIsolatedBorrowRates(params...)
-}
-func (this *Nado) FetchLastPrices(options ...FetchLastPricesOptions) (LastPrices, error) {
-	return this.exchangeTyped.FetchLastPrices(options...)
-}
-func (this *Nado) FetchLedger(options ...FetchLedgerOptions) ([]LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedger(options...)
-}
-func (this *Nado) FetchLedgerEntry(id string, options ...FetchLedgerEntryOptions) (LedgerEntry, error) {
-	return this.exchangeTyped.FetchLedgerEntry(id, options...)
-}
-func (this *Nado) FetchLeverage(symbol string, options ...FetchLeverageOptions) (Leverage, error) {
-	return this.exchangeTyped.FetchLeverage(symbol, options...)
-}
-func (this *Nado) FetchLeverages(options ...FetchLeveragesOptions) (Leverages, error) {
-	return this.exchangeTyped.FetchLeverages(options...)
-}
-func (this *Nado) FetchLeverageTiers(options ...FetchLeverageTiersOptions) (LeverageTiers, error) {
-	return this.exchangeTyped.FetchLeverageTiers(options...)
-}
-func (this *Nado) FetchLiquidations(symbol string, options ...FetchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchLiquidations(symbol, options...)
-}
-func (this *Nado) FetchLongShortRatio(symbol string, options ...FetchLongShortRatioOptions) (LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatio(symbol, options...)
-}
-func (this *Nado) FetchLongShortRatioHistory(options ...FetchLongShortRatioHistoryOptions) ([]LongShortRatio, error) {
-	return this.exchangeTyped.FetchLongShortRatioHistory(options...)
-}
-func (this *Nado) FetchMarginAdjustmentHistory(options ...FetchMarginAdjustmentHistoryOptions) ([]MarginModification, error) {
-	return this.exchangeTyped.FetchMarginAdjustmentHistory(options...)
-}
-func (this *Nado) FetchMarginMode(symbol string, options ...FetchMarginModeOptions) (MarginMode, error) {
-	return this.exchangeTyped.FetchMarginMode(symbol, options...)
-}
-func (this *Nado) FetchMarginModes(options ...FetchMarginModesOptions) (MarginModes, error) {
-	return this.exchangeTyped.FetchMarginModes(options...)
-}
-func (this *Nado) FetchMarketLeverageTiers(symbol string, options ...FetchMarketLeverageTiersOptions) ([]LeverageTier, error) {
-	return this.exchangeTyped.FetchMarketLeverageTiers(symbol, options...)
-}
-func (this *Nado) FetchMarkOHLCV(symbol string, options ...FetchMarkOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchMarkOHLCV(symbol, options...)
-}
-func (this *Nado) FetchMarkPrice(symbol string, options ...FetchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchMarkPrice(symbol, options...)
-}
-func (this *Nado) FetchMarkPrices(options ...FetchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchMarkPrices(options...)
-}
-func (this *Nado) FetchMyLiquidations(options ...FetchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.FetchMyLiquidations(options...)
-}
-func (this *Nado) FetchOpenInterestHistory(symbol string, options ...FetchOpenInterestHistoryOptions) ([]OpenInterest, error) {
-	return this.exchangeTyped.FetchOpenInterestHistory(symbol, options...)
-}
-func (this *Nado) FetchOption(symbol string, options ...FetchOptionOptions) (Option, error) {
-	return this.exchangeTyped.FetchOption(symbol, options...)
-}
-func (this *Nado) FetchOptionChain(code string, options ...FetchOptionChainOptions) (OptionChain, error) {
-	return this.exchangeTyped.FetchOptionChain(code, options...)
-}
-func (this *Nado) FetchOrderWithClientOrderId(clientOrderId string, options ...FetchOrderWithClientOrderIdOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWithClientOrderId(clientOrderId, options...)
-}
-func (this *Nado) FetchOrderBooks(options ...FetchOrderBooksOptions) (OrderBooks, error) {
-	return this.exchangeTyped.FetchOrderBooks(options...)
-}
-func (this *Nado) FetchOrderStatus(id string, options ...FetchOrderStatusOptions) (string, error) {
-	return this.exchangeTyped.FetchOrderStatus(id, options...)
-}
-func (this *Nado) FetchOrderTrades(id string, options ...FetchOrderTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchOrderTrades(id, options...)
-}
-func (this *Nado) FetchPaymentMethods(params ...any) ([]map[string]any, error) {
-	return this.exchangeTyped.FetchPaymentMethods(params...)
-}
-func (this *Nado) FetchPosition(symbol string, options ...FetchPositionOptions) (Position, error) {
-	return this.exchangeTyped.FetchPosition(symbol, options...)
-}
-func (this *Nado) FetchPositionHistory(symbol string, options ...FetchPositionHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionHistory(symbol, options...)
-}
-func (this *Nado) FetchPositionMode(options ...FetchPositionModeOptions) (PositionModeInfo, error) {
-	return this.exchangeTyped.FetchPositionMode(options...)
-}
-func (this *Nado) FetchPositionsForSymbol(symbol string, options ...FetchPositionsForSymbolOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbol(symbol, options...)
-}
-func (this *Nado) FetchPositionsHistory(options ...FetchPositionsHistoryOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsHistory(options...)
-}
-func (this *Nado) FetchPositionsRisk(options ...FetchPositionsRiskOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsRisk(options...)
-}
-func (this *Nado) FetchPremiumIndexOHLCV(symbol string, options ...FetchPremiumIndexOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchPremiumIndexOHLCV(symbol, options...)
-}
-func (this *Nado) FetchTradingFee(symbol string, options ...FetchTradingFeeOptions) (TradingFeeInterface, error) {
-	return this.exchangeTyped.FetchTradingFee(symbol, options...)
-}
-func (this *Nado) FetchTradingFees(params ...any) (TradingFees, error) {
-	return this.exchangeTyped.FetchTradingFees(params...)
-}
-func (this *Nado) FetchTradingLimits(options ...FetchTradingLimitsOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTradingLimits(options...)
-}
-func (this *Nado) FetchTransactionFee(code string, options ...FetchTransactionFeeOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFee(code, options...)
-}
-func (this *Nado) FetchTransactionFees(options ...FetchTransactionFeesOptions) (map[string]any, error) {
-	return this.exchangeTyped.FetchTransactionFees(options...)
-}
-func (this *Nado) FetchTransactions(options ...FetchTransactionsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchTransactions(options...)
-}
-func (this *Nado) FetchTransfer(id string, options ...FetchTransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfer(id, options...)
-}
-func (this *Nado) FetchTransfers(options ...FetchTransfersOptions) ([]TransferEntry, error) {
-	return this.exchangeTyped.FetchTransfers(options...)
-}
-func (this *Nado) SetMargin(symbol string, amount float64, options ...SetMarginOptions) (MarginModification, error) {
-	return this.exchangeTyped.SetMargin(symbol, amount, options...)
-}
-func (this *Nado) SetMarginMode(marginMode string, options ...SetMarginModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetMarginMode(marginMode, options...)
-}
-func (this *Nado) SetPositionMode(hedged bool, options ...SetPositionModeOptions) (map[string]any, error) {
-	return this.exchangeTyped.SetPositionMode(hedged, options...)
-}
-func (this *Nado) Transfer(code string, amount float64, fromAccount string, toAccount string, options ...TransferOptions) (TransferEntry, error) {
-	return this.exchangeTyped.Transfer(code, amount, fromAccount, toAccount, options...)
-}
-func (this *Nado) Withdraw(code string, amount float64, address string, options ...WithdrawOptions) (Transaction, error) {
-	return this.exchangeTyped.Withdraw(code, amount, address, options...)
-}
-func (this *Nado) CancelAllOrdersWs(options ...CancelAllOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelAllOrdersWs(options...)
-}
-func (this *Nado) CancelOrdersWs(ids []string, options ...CancelOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CancelOrdersWs(ids, options...)
-}
-func (this *Nado) CancelOrderWs(id string, options ...CancelOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CancelOrderWs(id, options...)
-}
-func (this *Nado) CreateLimitBuyOrderWs(symbol string, amount float64, price float64, options ...CreateLimitBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitBuyOrderWs(symbol, amount, price, options...)
-}
-func (this *Nado) CreateLimitOrderWs(symbol string, side string, amount float64, price float64, options ...CreateLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitOrderWs(symbol, side, amount, price, options...)
-}
-func (this *Nado) CreateLimitSellOrderWs(symbol string, amount float64, price float64, options ...CreateLimitSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateLimitSellOrderWs(symbol, amount, price, options...)
-}
-func (this *Nado) CreateMarketBuyOrderWs(symbol string, amount float64, options ...CreateMarketBuyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketBuyOrderWs(symbol, amount, options...)
-}
-func (this *Nado) CreateMarketOrderWithCostWs(symbol string, side string, cost float64, options ...CreateMarketOrderWithCostWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWithCostWs(symbol, side, cost, options...)
-}
-func (this *Nado) CreateMarketOrderWs(symbol string, side string, amount float64, options ...CreateMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketOrderWs(symbol, side, amount, options...)
-}
-func (this *Nado) CreateMarketSellOrderWs(symbol string, amount float64, options ...CreateMarketSellOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateMarketSellOrderWs(symbol, amount, options...)
-}
-func (this *Nado) CreateOrdersWs(orders []OrderRequest, options ...CreateOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.CreateOrdersWs(orders, options...)
-}
-func (this *Nado) CreateOrderWithTakeProfitAndStopLossWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWithTakeProfitAndStopLossWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWithTakeProfitAndStopLossWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreatePostOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreatePostOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreatePostOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateReduceOnlyOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateReduceOnlyOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateReduceOnlyOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateStopLimitOrderWs(symbol string, side string, amount float64, price float64, triggerPrice float64, options ...CreateStopLimitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLimitOrderWs(symbol, side, amount, price, triggerPrice, options...)
-}
-func (this *Nado) CreateStopLossOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopLossOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopLossOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateStopMarketOrderWs(symbol string, side string, amount float64, triggerPrice float64, options ...CreateStopMarketOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopMarketOrderWs(symbol, side, amount, triggerPrice, options...)
-}
-func (this *Nado) CreateStopOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateStopOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateStopOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTakeProfitOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTakeProfitOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTakeProfitOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTrailingAmountOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingAmountOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingAmountOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTrailingPercentOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTrailingPercentOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTrailingPercentOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) CreateTriggerOrderWs(symbol string, typeVar string, side string, amount float64, options ...CreateTriggerOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.CreateTriggerOrderWs(symbol, typeVar, side, amount, options...)
-}
-func (this *Nado) EditOrderWs(id string, symbol string, typeVar string, side string, options ...EditOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.EditOrderWs(id, symbol, typeVar, side, options...)
-}
-func (this *Nado) FetchBalanceWs(params ...any) (Balances, error) {
-	return this.exchangeTyped.FetchBalanceWs(params...)
-}
-func (this *Nado) FetchClosedOrdersWs(options ...FetchClosedOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchClosedOrdersWs(options...)
-}
-func (this *Nado) FetchDepositsWs(options ...FetchDepositsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchDepositsWs(options...)
-}
-func (this *Nado) FetchMyTradesWs(options ...FetchMyTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchMyTradesWs(options...)
-}
-func (this *Nado) FetchOHLCVWs(symbol string, options ...FetchOHLCVWsOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.FetchOHLCVWs(symbol, options...)
-}
-func (this *Nado) FetchOpenOrdersWs(options ...FetchOpenOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOpenOrdersWs(options...)
-}
-func (this *Nado) FetchOrderBookWs(symbol string, options ...FetchOrderBookWsOptions) (OrderBook, error) {
-	return this.exchangeTyped.FetchOrderBookWs(symbol, options...)
-}
-func (this *Nado) FetchOrdersByStatusWs(status string, options ...FetchOrdersByStatusWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersByStatusWs(status, options...)
-}
-func (this *Nado) FetchOrdersWs(options ...FetchOrdersWsOptions) ([]Order, error) {
-	return this.exchangeTyped.FetchOrdersWs(options...)
-}
-func (this *Nado) FetchOrderWs(id string, options ...FetchOrderWsOptions) (Order, error) {
-	return this.exchangeTyped.FetchOrderWs(id, options...)
-}
-func (this *Nado) FetchPositionsForSymbolWs(symbol string, options ...FetchPositionsForSymbolWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsForSymbolWs(symbol, options...)
-}
-func (this *Nado) FetchPositionsWs(options ...FetchPositionsWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionsWs(options...)
-}
-func (this *Nado) FetchPositionWs(symbol string, options ...FetchPositionWsOptions) ([]Position, error) {
-	return this.exchangeTyped.FetchPositionWs(symbol, options...)
-}
-func (this *Nado) FetchTickersWs(options ...FetchTickersWsOptions) (Tickers, error) {
-	return this.exchangeTyped.FetchTickersWs(options...)
-}
-func (this *Nado) FetchTickerWs(symbol string, options ...FetchTickerWsOptions) (Ticker, error) {
-	return this.exchangeTyped.FetchTickerWs(symbol, options...)
-}
-func (this *Nado) FetchTradesWs(symbol string, options ...FetchTradesWsOptions) ([]Trade, error) {
-	return this.exchangeTyped.FetchTradesWs(symbol, options...)
-}
-func (this *Nado) FetchTradingFeesWs(params ...any) (TradingFees, error) {
-	return this.exchangeTyped.FetchTradingFeesWs(params...)
-}
-func (this *Nado) FetchWithdrawalsWs(options ...FetchWithdrawalsWsOptions) ([]Transaction, error) {
-	return this.exchangeTyped.FetchWithdrawalsWs(options...)
-}
-func (this *Nado) UnWatchBidsAsks(options ...UnWatchBidsAsksOptions) (any, error) {
-	return this.exchangeTyped.UnWatchBidsAsks(options...)
-}
-func (this *Nado) UnWatchMyTrades(options ...UnWatchMyTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchMyTrades(options...)
-}
-func (this *Nado) UnWatchOHLCV(symbol string, options ...UnWatchOHLCVOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCV(symbol, options...)
-}
-func (this *Nado) UnWatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...UnWatchOHLCVForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Nado) UnWatchOrderBook(symbol string, options ...UnWatchOrderBookOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBook(symbol, options...)
-}
-func (this *Nado) UnWatchOrderBookForSymbols(symbols []string, options ...UnWatchOrderBookForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Nado) UnWatchOrders(options ...UnWatchOrdersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchOrders(options...)
-}
-func (this *Nado) UnWatchTicker(symbol string, options ...UnWatchTickerOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTicker(symbol, options...)
-}
-func (this *Nado) UnWatchTickers(options ...UnWatchTickersOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTickers(options...)
-}
-func (this *Nado) UnWatchTrades(symbol string, options ...UnWatchTradesOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTrades(symbol, options...)
-}
-func (this *Nado) UnWatchTradesForSymbols(symbols []string, options ...UnWatchTradesForSymbolsOptions) (any, error) {
-	return this.exchangeTyped.UnWatchTradesForSymbols(symbols, options...)
-}
-func (this *Nado) WatchBalance(params ...any) (Balances, error) {
-	return this.exchangeTyped.WatchBalance(params...)
-}
-func (this *Nado) WatchBidsAsks(options ...WatchBidsAsksOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchBidsAsks(options...)
-}
-func (this *Nado) WatchLiquidations(symbol string, options ...WatchLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchLiquidations(symbol, options...)
-}
-func (this *Nado) WatchMarkPrice(symbol string, options ...WatchMarkPriceOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchMarkPrice(symbol, options...)
-}
-func (this *Nado) WatchMarkPrices(options ...WatchMarkPricesOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchMarkPrices(options...)
-}
-func (this *Nado) WatchMyLiquidations(symbol string, options ...WatchMyLiquidationsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidations(symbol, options...)
-}
-func (this *Nado) WatchMyLiquidationsForSymbols(symbols []string, options ...WatchMyLiquidationsForSymbolsOptions) ([]Liquidation, error) {
-	return this.exchangeTyped.WatchMyLiquidationsForSymbols(symbols, options...)
-}
-func (this *Nado) WatchMyTrades(options ...WatchMyTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchMyTrades(options...)
-}
-func (this *Nado) WatchOHLCV(symbol string, options ...WatchOHLCVOptions) ([]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCV(symbol, options...)
-}
-func (this *Nado) WatchOHLCVForSymbols(symbolsAndTimeframes [][]string, options ...WatchOHLCVForSymbolsOptions) (map[string]map[string][]OHLCV, error) {
-	return this.exchangeTyped.WatchOHLCVForSymbols(symbolsAndTimeframes, options...)
-}
-func (this *Nado) WatchOrderBook(symbol string, options ...WatchOrderBookOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBook(symbol, options...)
-}
-func (this *Nado) WatchOrderBookForSymbols(symbols []string, options ...WatchOrderBookForSymbolsOptions) (OrderBook, error) {
-	return this.exchangeTyped.WatchOrderBookForSymbols(symbols, options...)
-}
-func (this *Nado) WatchOrders(options ...WatchOrdersOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrders(options...)
-}
-func (this *Nado) WatchOrdersForSymbols(symbols []string, options ...WatchOrdersForSymbolsOptions) ([]Order, error) {
-	return this.exchangeTyped.WatchOrdersForSymbols(symbols, options...)
-}
-func (this *Nado) WatchPosition(options ...WatchPositionOptions) (Position, error) {
-	return this.exchangeTyped.WatchPosition(options...)
-}
-func (this *Nado) WatchPositions(options ...WatchPositionsOptions) ([]Position, error) {
-	return this.exchangeTyped.WatchPositions(options...)
-}
-func (this *Nado) WatchTicker(symbol string, options ...WatchTickerOptions) (Ticker, error) {
-	return this.exchangeTyped.WatchTicker(symbol, options...)
-}
-func (this *Nado) WatchTickers(options ...WatchTickersOptions) (Tickers, error) {
-	return this.exchangeTyped.WatchTickers(options...)
-}
-func (this *Nado) WatchTrades(symbol string, options ...WatchTradesOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTrades(symbol, options...)
-}
-func (this *Nado) WatchTradesForSymbols(symbols []string, options ...WatchTradesForSymbolsOptions) ([]Trade, error) {
-	return this.exchangeTyped.WatchTradesForSymbols(symbols, options...)
-}
-func (this *Nado) WithdrawWs(code string, amount float64, address string, options ...WithdrawWsOptions) (Transaction, error) {
-	return this.exchangeTyped.WithdrawWs(code, amount, address, options...)
 }

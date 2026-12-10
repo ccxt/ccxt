@@ -312,7 +312,7 @@ class mercado extends mercado$1["default"] {
         const amountLimits = this.safeDict(this.options, 'limits', {});
         const coins = this.toArray(response);
         for (let i = 0; i < coins.length; i++) {
-            const coin = coins[i];
+            const coin = this.safeString(coins, i, '');
             const baseId = coin;
             const quoteId = 'BRL';
             const base = this.safeCurrencyCode(baseId);
@@ -470,16 +470,24 @@ class mercado extends mercado$1["default"] {
         const timestamp = this.safeTimestamp2(trade, 'date', 'executed_timestamp');
         const marketResolved = this.safeMarket(undefined, market);
         const id = this.safeString2(trade, 'tid', 'operation_id');
-        const type = undefined;
         const side = this.safeString(trade, 'type');
         const price = this.safeString(trade, 'price');
         const amount = this.safeString2(trade, 'amount', 'quantity');
-        const feeCost = this.safeString(trade, 'fee_rate');
+        // fee_rate is a percentage ("0.70" means 0.7%), charged in the base currency on buys and in the quote currency on sells
+        const feeRate = this.safeString(trade, 'fee_rate');
         let fee = undefined;
-        if (feeCost !== undefined) {
+        if ((feeRate !== undefined) && (side !== undefined)) {
+            const rate = Precise["default"].stringDiv(feeRate, '100');
+            const isBuy = (side === 'buy');
+            const feeBase = (isBuy) ? amount : Precise["default"].stringMul(amount, price);
+            let feeCurrency = this.safeString(marketResolved, 'quote');
+            if (isBuy) {
+                feeCurrency = this.safeString(marketResolved, 'base');
+            }
             fee = {
-                'cost': feeCost,
-                'currency': undefined,
+                'cost': Precise["default"].stringMul(feeBase, rate),
+                'currency': feeCurrency,
+                'rate': rate,
             };
         }
         return this.safeTrade({
@@ -489,7 +497,7 @@ class mercado extends mercado$1["default"] {
             'datetime': this.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
             'order': undefined,
-            'type': type,
+            'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
             'price': price,
@@ -583,13 +591,14 @@ class mercado extends mercado$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const precisionSymbol = this.safeString(market, 'symbol', '');
         const request = {
             'coin_pair': market['id'],
         };
         let response = undefined;
         if (type === 'limit') {
-            request['limit_price'] = this.priceToPrecision(market['symbol'], price);
-            request['quantity'] = this.amountToPrecision(market['symbol'], amount);
+            request['limit_price'] = this.priceToPrecision(precisionSymbol, price);
+            request['quantity'] = this.amountToPrecision(precisionSymbol, amount);
             if (side === 'buy') {
                 response = await this.privatePostPlaceBuyOrder(this.extend(request, params));
             }
@@ -604,19 +613,18 @@ class mercado extends mercado$1["default"] {
                 }
                 const amountString = this.numberToString(amount);
                 const priceString = this.numberToString(price);
-                const cost = this.parseToNumeric(Precise["default"].stringMul(amountString, priceString));
-                request['cost'] = this.priceToPrecision(market['symbol'], cost);
+                request['cost'] = this.priceToPrecision(precisionSymbol, this.parseToNumeric(Precise["default"].stringMul(amountString, priceString)));
                 response = await this.privatePostPlaceMarketBuyOrder(this.extend(request, params));
             }
             else {
-                request['quantity'] = this.amountToPrecision(market['symbol'], amount);
+                request['quantity'] = this.amountToPrecision(precisionSymbol, amount);
                 response = await this.privatePostPlaceMarketSellOrder(this.extend(request, params));
             }
         }
         // TODO: replace this with a call to parseOrder for unification
         return this.safeOrder({
             'info': response,
-            'id': response['response_data']['order']['order_id'].toString(),
+            'id': this.safeString(this.safeDict(this.safeDict(response, 'response_data'), 'order'), 'order_id'),
         }, market);
     }
     /**
@@ -666,7 +674,7 @@ class mercado extends mercado$1["default"] {
         //
         const responseData = this.safeDict(response, 'response_data', {});
         const order = this.safeDict(responseData, 'order', {});
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.extend({}, order), market);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -705,16 +713,21 @@ class mercado extends mercado$1["default"] {
         const id = this.safeString(order, 'order_id');
         const order_type = this.safeString(order, 'order_type');
         let side = undefined;
-        if ('order_type' in order) {
+        if (order_type !== undefined) {
             side = (order_type === '1') ? 'buy' : 'sell';
         }
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const marketId = this.safeString(order, 'coin_pair');
         const marketResolved = this.safeMarket(marketId, market);
         const timestamp = this.safeTimestamp(order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        let feeCurrency = undefined;
+        if (side !== undefined) {
+            feeCurrency = (side === 'buy') ? marketResolved['base'] : marketResolved['quote'];
+        }
         const fee = {
             'cost': this.safeString(order, 'fee'),
-            'currency': marketResolved['quote'],
+            'currency': feeCurrency,
         };
         const price = this.safeString(order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);
@@ -722,8 +735,13 @@ class mercado extends mercado$1["default"] {
         const amount = this.safeString(order, 'quantity');
         const filled = this.safeString(order, 'executed_quantity');
         const lastTradeTimestamp = this.safeTimestamp(order, 'updated_timestamp');
-        const rawTrades = this.safeList(order, 'operations', []);
-        const symbol = marketResolved['symbol'];
+        const operations = this.safeList(order, 'operations', []);
+        const rawTrades = [];
+        for (let i = 0; i < operations.length; i++) {
+            // operations carry no side, parseTrade reads it from 'type' like in public trades
+            rawTrades.push(this.extend(operations[i], { 'type': side }));
+        }
+        const symbol = this.safeString(marketResolved, 'symbol');
         return this.safeOrder({
             'info': order,
             'id': id,
@@ -767,12 +785,12 @@ class mercado extends mercado$1["default"] {
         const market = this.market(symbol);
         const request = {
             'coin_pair': market['id'],
-            'order_id': parseInt(id),
+            'order_id': this.parseToInt(id),
         };
         const response = await this.privatePostGetOrder(this.extend(request, params));
         const responseData = this.safeDict(response, 'response_data', {});
         const order = this.safeDict(responseData, 'order');
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.extend({}, order), market);
     }
     /**
      * @method
@@ -781,20 +799,20 @@ class mercado extends mercado$1["default"] {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        const [tagWithdrawTag, paramsWithdrawTag] = this.handleWithdrawTagAndParams(tag, params);
-        this.checkAddress(address);
+    async withdraw(code, amount, address, params = {}) {
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        this.checkAddress(address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
         const request = {
             'coin': currency['id'],
-            'quantity': amount.toFixed(10),
+            'quantity': this.decimalToPrecision(amount, number.ROUND, 10, number.DECIMAL_PLACES, number.PAD_WITH_ZERO),
             'address': address,
         };
         if (code === 'BRL') {
@@ -811,7 +829,7 @@ class mercado extends mercado$1["default"] {
             if (code === 'XRP') {
                 if (tagWithdrawTag === undefined) {
                     if (!('destination_tag' in paramsWithdrawTag)) {
-                        throw new errors.ArgumentsRequired(this.id + ' withdraw() requires a tag argument or destination_tag parameter to withdraw ' + code);
+                        throw new errors.ArgumentsRequired(this.id + ' withdraw() requires a tag or destination_tag parameter to withdraw ' + code);
                     }
                 }
                 else {
@@ -909,7 +927,7 @@ class mercado extends mercado$1["default"] {
         const market = this.market(symbol);
         const request = {
             'resolution': this.safeString(this.timeframes, timeframe, timeframe),
-            'symbol': market['base'] + '-' + market['quote'], // exceptional endpoint, that needs custom symbol syntax
+            'symbol': this.safeString(market, 'base', '') + '-' + this.safeString(market, 'quote', ''), // exceptional endpoint, that needs custom symbol syntax
         };
         // set some default limit, as it's required if user doesn't provide it
         const limitResolved = (limit === undefined) ? 100 : limit;
@@ -1012,7 +1030,7 @@ class mercado extends mercado$1["default"] {
     ordersToTrades(orders) {
         const result = [];
         for (let i = 0; i < orders.length; i++) {
-            const trades = this.safeList(orders[i], 'trades', []);
+            const trades = this.safeList(this.safeDict(orders, i), 'trades', []);
             for (let y = 0; y < trades.length; y++) {
                 result.push(trades[y]);
             }
@@ -1023,15 +1041,16 @@ class mercado extends mercado$1["default"] {
         // the venue accepts any strictly-increasing integer tonce, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
         return this.milliseconds();
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
-        const apiUrl = this.safeString(this.urls['api'], api);
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
+        const apiUrl = this.safeString(this.urls['api'], apiName);
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
         let url = apiUrl + '/';
         const query = this.omit(params, this.extractParams(path));
-        const isPublic = (api === 'public') || (api === 'v4Public') || (api === 'v4PublicNet');
-        let privateBody = undefined;
+        const isPublic = (apiName === 'public') || (apiName === 'v4Public') || (apiName === 'v4PublicNet');
+        let privateBody = '';
         let privateHeaders = undefined;
         if (isPublic) {
             url += this.implodeParams(path, params);
@@ -1057,15 +1076,15 @@ class mercado extends mercado$1["default"] {
         }
         let requestBody = privateBody;
         if (isPublic) {
-            requestBody = body;
+            requestBody = undefined;
         }
         let requestHeaders = privateHeaders;
         if (isPublic) {
-            requestHeaders = headers;
+            requestHeaders = undefined;
         }
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined;
         }
@@ -1074,7 +1093,7 @@ class mercado extends mercado$1["default"] {
         //
         //     {"status":503,"message":"Maintenancing, try again later","result":null}
         //
-        const errorMessage = this.safeValue(response, 'error_message');
+        const errorMessage = this.safeString(response, 'error_message');
         if (errorMessage !== undefined) {
             throw new errors.ExchangeError(this.id + ' ' + this.json(response));
         }

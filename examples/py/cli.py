@@ -102,7 +102,7 @@ def print_usage():
     print('Usage:\n')
     print('python ' + sys.argv[0] + ' exchange_id method "param1" param2 "param3" param4 ...\n')
     print('Examples:\n')
-    print('python ' + sys.argv[0] + ' okcoin fetch_ohlcv BTC/USD 15m')
+    print('python ' + sys.argv[0] + ' okx fetch_ohlcv BTC/USDT 15m')
     print('python ' + sys.argv[0] + ' bitfinex fetch_balance')
     print('python ' + sys.argv[0] + ' kraken fetch_order_book ETH/BTC\n')
     print_supported_exchanges()
@@ -179,8 +179,9 @@ async def main():
         for credential, isRequired in requiredCredentials.items():
             if isRequired and credential and not getattr(exchange, credential, None):
                 credentialEnvName = (argv.exchange_id + '_' + credential).upper()  # example: KRAKEN_APIKEY
-                if credentialEnvName in os.environ:
-                    credentialValue = os.environ[credentialEnvName]
+                # CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+                credentialValue = os.environ.get('CCXT_' + credentialEnvName) or os.environ.get(credentialEnvName)
+                if credentialValue:
                     if credentialValue.startswith('-----BEGIN'):
                         credentialValue = credentialValue.replace('\\n', '\n')
 

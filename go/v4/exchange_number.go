@@ -43,6 +43,14 @@ func (this *BaseExchange) NumberToString(x any) *string {
 	return &res
 }
 
+// ForceString is ts/src/base/Exchange.ts forceString: a string stays as it is, anything else is formatted.
+func (this *BaseExchange) ForceString(value any) *string {
+	if s, ok := derefScalar(value).(string); ok {
+		return &s
+	}
+	return this.NumberToString(value)
+}
+
 // zeroPad lets us append runs of '0' without allocating via strings.Repeat.
 const zeroPad = "0000000000000000000000000000000000000000000000000000000000000000"
 
@@ -150,41 +158,6 @@ func float64ToString(val float64) string {
 	return b.String()
 }
 
-func (this *BaseExchange) NumberToString2(x any) string {
-	x = derefScalar(x)
-	switch v := x.(type) {
-	case nil:
-		return ""
-	case float64, float32, int, int64, int32:
-		str := fmt.Sprintf("%v", v)
-		if math.Abs(ToFloat64((v))) < 1.0 {
-			parts := strings.Split(str, "e-")
-			if len(parts) == 2 {
-				n := strings.Replace(parts[0], ".", "", -1)
-				e, _ := strconv.Atoi(parts[1])
-				neg := str[0] == '-'
-				if e != 0 {
-					// Fix: Remove the extra "-" sign in the result
-					return fmt.Sprintf("%s0.%s%s", map[bool]string{true: "-", false: ""}[neg], strings.Repeat("0", e-1), strings.Replace(n, "-", "", 1))
-				}
-			}
-		} else {
-			parts := strings.Split(str, "e")
-			if len(parts) == 2 {
-				e, _ := strconv.Atoi(parts[1])
-				m := strings.Split(parts[0], ".")
-				if len(m) > 1 {
-					e -= len(m[1])
-				}
-				return fmt.Sprintf("%s%s%s", m[0], m[1], strings.Repeat("0", e))
-			}
-		}
-		return str
-	default:
-		return fmt.Sprintf("%v", x)
-	}
-}
-
 func matchTruncatePrefix(s string, precision int) int {
 	i := 0
 	n := len(s)
@@ -221,11 +194,6 @@ func (this *BaseExchange) truncateToString(num any, precision int) string {
 	return strconv.Itoa(intNum)
 }
 
-func (this *BaseExchange) truncate(num any, precision int) float64 {
-	result, _ := strconv.ParseFloat(this.truncateToString(num, precision), 64)
-	return result
-}
-
 func (this *BaseExchange) PrecisionFromString(str2 any) int {
 	str, _ := derefScalar(str2).(string)
 	if exponentIndex := strings.IndexAny(str, "eE"); exponentIndex >= 0 {
@@ -260,33 +228,40 @@ func roundToDecimalPlaces(num float64, decimalPlaces int) float64 {
 	return math.Round(num*shift) / shift
 }
 
-func (this *BaseExchange) DecimalToPrecision(value any, roundingMode any, numPrecisionDigits any, args ...any) string {
-	countingMode := GetArg(args, 0, nil)
-	paddingMode := GetArg(args, 1, nil)
-	return this._decimalToPrecision(value, roundingMode, numPrecisionDigits, countingMode, paddingMode)
+func parsePrecisionFloat(x any) float64 {
+	if f, err := ToSafeFloat(x); err == nil {
+		return f
+	}
+	return math.NaN()
 }
 
-func (this *BaseExchange) _decimalToPrecision(x any, roundingMode2, numPrecisionDigits2 any, countmode2, paddingMode any) string {
-	if countmode2 == nil {
-		countmode2 = DECIMAL_PLACES
+func (this *BaseExchange) DecimalToPrecision(value any, roundingMode int64, numPrecisionDigits any, args ...int) string {
+	countingMode := DECIMAL_PLACES
+	if len(args) > 0 {
+		countingMode = args[0]
 	}
-	if paddingMode == nil {
-		paddingMode = NO_PADDING
+	paddingMode := NO_PADDING
+	if len(args) > 1 {
+		paddingMode = args[1]
 	}
-	countMode := int(ParseInt(countmode2))
-	roundingMode := int(ParseInt(roundingMode2))
-	numPrecisionDigits := ToFloat64(numPrecisionDigits2)
+	return this._decimalToPrecision(value, roundingMode, parsePrecisionFloat(numPrecisionDigits), countingMode, paddingMode)
+}
 
+func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrecisionDigits float64, countMode int, paddingMode int) string {
 	if countMode == TICK_SIZE && numPrecisionDigits < 0 {
 		// return "", errors.New("TICK_SIZE can't be used with negative or zero numPrecisionDigits")
 		panic("TICK_SIZE can't be used with negative or zero numPrecisionDigits")
 	}
 
+	var parsedX float64
+	if numPrecisionDigits < 0 || countMode == TICK_SIZE {
+		parsedX = parsePrecisionFloat(x)
+	}
+
 	if numPrecisionDigits < 0 {
-		parsedX := ToFloat64(x)
 		toNearest := math.Pow(10, math.Abs(numPrecisionDigits))
 		if roundingMode == ROUND {
-			res := this._decimalToPrecision(parsedX/toNearest, roundingMode, 0, countmode2, paddingMode)
+			res := this._decimalToPrecision(parsedX/toNearest, roundingMode, 0, countMode, paddingMode)
 			floatRes, _ := strconv.ParseFloat(res, 64)
 			resultFloat := toNearest * floatRes
 			resultStr := ""
@@ -315,13 +290,15 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode2, numPrecision
 
 	// Handle tick size
 	if countMode == TICK_SIZE {
-		parsedX := ToFloat64(x)
 		precisionDigitsString := this._decimalToPrecision(numPrecisionDigits, ROUND, 22, DECIMAL_PLACES, NO_PADDING)
 		newNumPrecisionDigits := this.PrecisionFromString(precisionDigitsString)
 		if roundingMode == TRUNCATE {
 			xStr := NumberToString(x)
 			truncatedX := this.truncateToString(xStr, int(math.Max(0, float64(newNumPrecisionDigits))))
-			truncatedParsedX := ToFloat64(truncatedX)
+			truncatedParsedX, err := strconv.ParseFloat(truncatedX, 64)
+			if err != nil {
+				truncatedParsedX = math.NaN()
+			}
 			scale := math.Pow(10, math.Max(float64(newNumPrecisionDigits), 10))
 			xScaled := math.Round(truncatedParsedX * scale)
 			tickScaled := math.Round(numPrecisionDigits * scale)
@@ -336,7 +313,7 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode2, numPrecision
 				return strconv.FormatFloat(floatVal, 'f', -1, 64)
 			}
 
-			return this._decimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode)
+			return this._decimalToPrecision(parsedX, ROUND, float64(newNumPrecisionDigits), DECIMAL_PLACES, paddingMode)
 		}
 		missing := math.Mod(parsedX, numPrecisionDigits)
 		missingRes := this._decimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING)
@@ -365,7 +342,7 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode2, numPrecision
 				parsedX = parsedX - missing
 			}
 		}
-		return this._decimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode)
+		return this._decimalToPrecision(parsedX, ROUND, float64(newNumPrecisionDigits), DECIMAL_PLACES, paddingMode)
 	}
 
 	// Convert to a string (if needed), skip leading minus sign (if any)
@@ -490,7 +467,7 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode2, numPrecision
 	nAfterDot := int(math.Max(float64(readEnd-afterDot), 0))
 	actualLength := readEnd - readStart
 	desiredLength := actualLength
-	if derefScalar(paddingMode).(int) != NO_PADDING {
+	if paddingMode != NO_PADDING {
 		desiredLength = precisionEnd - readStart
 	}
 	pad := int(math.Max(float64(desiredLength-actualLength), 0))

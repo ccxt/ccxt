@@ -10,12 +10,28 @@ namespace ccxt;
 // public partial class BaseExchange
 // {
 
+// string constants for options["defaultType"] / options["defaultSubType"] (TS DefaultType / DefaultSubType)
+public static class DefaultType
+{
+    public const string Spot = "spot";
+    public const string Margin = "margin";
+    public const string Option = "option";
+    public const string Swap = "swap";
+    public const string Future = "future";
+}
+
+public static class DefaultSubType
+{
+    public const string Linear = "linear";
+    public const string Inverse = "inverse";
+}
+
 class Helper
 {
     // safeOrder() / safeTrade() always attach a `fees` list next to the single `fee`.
     // Return null when the key is absent so the field stays null rather than becoming
     // a spurious empty list.
-    public static List<Fee> GetFees(object data2)
+    internal static List<Fee> GetFees(object data2)
     {
         var data = (IDictionary<string, object>)data2;
         if (!data.ContainsKey("fees"))
@@ -66,29 +82,6 @@ class Helper
         }
         return null;
 
-    }
-
-    public static Dictionary<string, Dictionary<string, List<OHLCV>>> ConvertToDictionaryOHLCVList(object data2)
-    {
-
-        var data = data2 as Dictionary<string, object>;
-        var result = new Dictionary<string, Dictionary<string, List<OHLCV>>>();
-        foreach (var symbol in data.Keys)
-        {
-            var symbolOHLCV = data[symbol] as Dictionary<string, object>;
-            var timeframeOHLCV = new Dictionary<string, List<OHLCV>>();
-            foreach (var timeframe in symbolOHLCV.Keys)
-            {
-                var ohlcvList = new List<OHLCV>();
-                foreach (var ohlcv in symbolOHLCV[timeframe] as List<object>)
-                {
-                    ohlcvList.Add(new OHLCV(ohlcv));
-                }
-                timeframeOHLCV.Add(timeframe, ohlcvList);
-            }
-            result.Add(symbol, timeframeOHLCV);
-        }
-        return result;
     }
 }
 
@@ -215,12 +208,12 @@ public struct Market
     public string? quoteId;
     public bool? active;
     public string? type;
-    public bool? spot;
+    public bool spot;
     public bool? margin;
-    public bool? swap;
-    public bool? future;
-    public bool? option;
-    public bool? contract;
+    public bool swap;
+    public bool future;
+    public bool option;
+    public bool contract;
     public string? settle;
     public string? settleId;
     public double? contractSize;
@@ -248,6 +241,7 @@ public struct Market
     public bool? stock;
     public string? baseName;
     public string? id2;
+    public string? product;
     public Int64? instIdCode;
     public Dictionary<string, object>? tiers;
     public string? market;
@@ -256,6 +250,7 @@ public struct Market
     public string? collateral;
     public bool? resolved;
     public string? resolvedOutcome;
+    public string? marketId;
     public Market(object market2)
     {
         var market = (Dictionary<string, object>)market2;
@@ -267,12 +262,12 @@ public struct Market
         quoteId = Exchange.SafeString(market, "quoteId");
         active = market.ContainsKey("active") && market["active"] != null ? (bool)market["active"] : null;
         type = Exchange.SafeString(market, "type");
-        spot = market.ContainsKey("spot") && market["spot"] != null ? (bool)market["spot"] : null;
+        spot = Exchange.SafeBool(market, "spot", false) == true;
         margin = market.ContainsKey("margin") && market["margin"] != null ? (bool)market["margin"] : null;
-        swap = market.ContainsKey("swap") && market["swap"] != null ? (bool)market["swap"] : null;
-        future = market.ContainsKey("future") && market["future"] != null ? (bool)market["future"] : null;
-        option = market.ContainsKey("option") && market["option"] != null ? (bool)market["option"] : null;
-        contract = market.ContainsKey("contract") && market["contract"] != null ? (bool)market["contract"] : null;
+        swap = Exchange.SafeBool(market, "swap", false) == true;
+        future = Exchange.SafeBool(market, "future", false) == true;
+        option = Exchange.SafeBool(market, "option", false) == true;
+        contract = Exchange.SafeBool(market, "contract", false) == true;
         settle = Exchange.SafeString(market, "settle");
         settleId = Exchange.SafeString(market, "settleId");
         contractSize = Exchange.SafeFloat(market, "contractSize");
@@ -296,6 +291,7 @@ public struct Market
         stock = market.ContainsKey("stock") && market["stock"] != null ? (bool)market["stock"] : null;
         baseName = Exchange.SafeString(market, "baseName");
         id2 = Exchange.SafeString(market, "id2");
+        product = Exchange.SafeString(market, "product");
         instIdCode = Exchange.SafeInteger(market, "instIdCode");
         tiers = Exchange.SafeValue(market, "tiers") != null ? (Dictionary<string, object>)Exchange.SafeValue(market, "tiers") : null;
         this.market = Exchange.SafeString(market, "market");
@@ -304,6 +300,7 @@ public struct Market
         collateral = Exchange.SafeString(market, "collateral");
         resolved = market.ContainsKey("resolved") && market["resolved"] != null ? (bool)market["resolved"] : null;
         resolvedOutcome = Exchange.SafeString(market, "resolvedOutcome");
+        marketId = Exchange.SafeString(market, "marketId");
     }
 }
 
@@ -802,6 +799,31 @@ public struct OrderBook
         var orderbook = (IDictionary<string, object>)orderbook2;
         bids = orderbook.ContainsKey("bids") ? ((IEnumerable<object>)orderbook["bids"]).Select(x => ((IEnumerable<object>)x).Select(y => Convert.ToDouble(y)).ToList()).ToList() : null;
         asks = orderbook.ContainsKey("asks") ? ((IEnumerable<object>)orderbook["asks"]).Select(x => ((IEnumerable<object>)x).Select(y => Convert.ToDouble(y)).ToList()).ToList() : null;
+        symbol = Exchange.SafeString(orderbook, "symbol");
+        timestamp = Exchange.SafeInteger(orderbook, "timestamp");
+        datetime = Exchange.SafeString(orderbook, "datetime");
+        nonce = Exchange.SafeInteger(orderbook, "nonce");
+        info = Helper.GetInfo(orderbook);
+    }
+}
+
+public struct OrderBookL3
+{
+    // each row is [ price (double), amount (double), orderId (string) ]
+    public List<List<object>>? bids;
+    public List<List<object>>? asks;
+
+    public string? symbol;
+    public Int64? timestamp;
+    public string? datetime;
+    public Int64? nonce;
+    // the raw exchange response, when the parser kept one
+    public Dictionary<string, object>? info;
+    public OrderBookL3(object orderbook2)
+    {
+        var orderbook = (IDictionary<string, object>)orderbook2;
+        bids = orderbook.ContainsKey("bids") ? ((IEnumerable<object>)orderbook["bids"]).Select(x => ((IEnumerable<object>)x).ToList()).ToList() : null;
+        asks = orderbook.ContainsKey("asks") ? ((IEnumerable<object>)orderbook["asks"]).Select(x => ((IEnumerable<object>)x).ToList()).ToList() : null;
         symbol = Exchange.SafeString(orderbook, "symbol");
         timestamp = Exchange.SafeInteger(orderbook, "timestamp");
         datetime = Exchange.SafeString(orderbook, "datetime");
@@ -1459,6 +1481,7 @@ public struct Position
     public bool? isolated;
     public double? exitPrice;
 
+    public double? positionMargin;
     public Position(object position)
     {
         symbol = Exchange.SafeString(position, "symbol");
@@ -1491,6 +1514,7 @@ public struct Position
         stopLossPrice = Exchange.SafeFloat(position, "stopLossPrice");
         isolated = Exchange.SafeValue(position, "isolated") != null ? (bool)Exchange.SafeValue(position, "isolated") : null;
         exitPrice = Exchange.SafeFloat(position, "exitPrice");
+        positionMargin = Exchange.SafeFloat(position, "positionMargin");
     }
 
 }
@@ -1534,8 +1558,7 @@ public struct LeverageTiers
         {
             if (leverageTier.Key != "info")
             {
-                var leverageTiers = (List<object>)leverageTier.Value;
-                var leverageTiersList = leverageTiers.Select(x => new LeverageTier(x)).ToList();
+                var leverageTiersList = leverageTier.Value is List<LeverageTier> typedTiers ? typedTiers : ((List<object>)leverageTier.Value).Select(x => x is LeverageTier t ? t : new LeverageTier(x)).ToList();
                 this.tiers.Add(leverageTier.Key, leverageTiersList);
             }
         }
@@ -1920,12 +1943,12 @@ public struct MarketInterface
     public string? quoteId;
     public bool? active;
     public string? type;
-    public bool? spot;
+    public bool spot;
     public bool? margin;
-    public bool? swap;
-    public bool? future;
-    public bool? option;
-    public bool? contract;
+    public bool swap;
+    public bool future;
+    public bool option;
+    public bool contract;
     public string settle;
     public string settleId;
     public double? contractSize;
@@ -1956,6 +1979,7 @@ public struct MarketInterface
     public string? feeSide;
     public string? baseName;
     public string? id2;
+    public string? product;
     public Int64? instIdCode;
     public Dictionary<string, object>? tiers;
     public string? market;
@@ -1965,6 +1989,7 @@ public struct MarketInterface
     public bool? resolved;
     public string? resolvedOutcome;
     public List<PredictionOutcome>? outcomes;
+    public string? marketId;
     public MarketInterface(object market)
     {
         info = Helper.GetInfo(market);
@@ -1978,12 +2003,12 @@ public struct MarketInterface
         quoteId = Exchange.SafeString(market, "quoteId");
         active = Exchange.SafeValue(market, "active") != null ? (bool)Exchange.SafeValue(market, "active") : null;
         type = Exchange.SafeString(market, "type");
-        spot = Exchange.SafeValue(market, "spot") != null ? (bool)Exchange.SafeValue(market, "spot") : null;
+        spot = Exchange.SafeBool(market, "spot", false) == true;
         margin = Exchange.SafeValue(market, "margin") != null ? (bool)Exchange.SafeValue(market, "margin") : null;
-        swap = Exchange.SafeValue(market, "swap") != null ? (bool)Exchange.SafeValue(market, "swap") : null;
-        future = Exchange.SafeValue(market, "future") != null ? (bool)Exchange.SafeValue(market, "future") : null;
-        option = Exchange.SafeValue(market, "option") != null ? (bool)Exchange.SafeValue(market, "option") : null;
-        contract = Exchange.SafeValue(market, "contract") != null ? (bool)Exchange.SafeValue(market, "contract") : null;
+        swap = Exchange.SafeBool(market, "swap", false) == true;
+        future = Exchange.SafeBool(market, "future", false) == true;
+        option = Exchange.SafeBool(market, "option", false) == true;
+        contract = Exchange.SafeBool(market, "contract", false) == true;
         settle = Exchange.SafeString(market, "settle");
         settleId = Exchange.SafeString(market, "settleId");
         contractSize = Exchange.SafeFloat(market, "contractSize");
@@ -2011,6 +2036,7 @@ public struct MarketInterface
         feeSide = Exchange.SafeString(market, "feeSide");
         baseName = Exchange.SafeString(market, "baseName");
         id2 = Exchange.SafeString(market, "id2");
+        product = Exchange.SafeString(market, "product");
         instIdCode = Exchange.SafeInteger(market, "instIdCode");
         tiers = Exchange.SafeValue(market, "tiers") != null ? (Dictionary<string, object>)Exchange.SafeValue(market, "tiers") : null;
         this.market = Exchange.SafeString(market, "market");
@@ -2020,6 +2046,7 @@ public struct MarketInterface
         resolved = Exchange.SafeValue(market, "resolved") != null ? (bool)Exchange.SafeValue(market, "resolved") : null;
         resolvedOutcome = Exchange.SafeString(market, "resolvedOutcome");
         outcomes = Exchange.SafeValue(market, "outcomes") != null ? ((IEnumerable<object>)Exchange.SafeValue(market, "outcomes")).Select(x => new PredictionOutcome(x)).ToList() : null;
+        marketId = Exchange.SafeString(market, "marketId");
     }
 
 }

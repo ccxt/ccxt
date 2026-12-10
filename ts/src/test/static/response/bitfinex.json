@@ -3,6 +3,124 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "fetchOrderBook": [
+            {
+                "description": "default",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": [
+                    [
+                        50296,
+                        2,
+                        0.11274536
+                    ],
+                    [
+                        50295,
+                        1,
+                        0.11928311
+                    ],
+                    [
+                        50339,
+                        1,
+                        -0.10797361
+                    ],
+                    [
+                        50341,
+                        1,
+                        -0.08395496
+                    ]
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null,
+                    "bids": [
+                        [
+                            50296,
+                            0.11274536
+                        ],
+                        [
+                            50295,
+                            0.11928311
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            50339,
+                            0.10797361
+                        ],
+                        [
+                            50341,
+                            0.08395496
+                        ]
+                    ]
+                }
+            }
+        ],
+        "fetchL3OrderBook": [
+            {
+                "description": "default",
+                "method": "fetchL3OrderBook",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "httpResponse": [
+                    [
+                        251015113655,
+                        48616,
+                        0.015
+                    ],
+                    [
+                        251015113602,
+                        48615,
+                        0.07907935
+                    ],
+                    [
+                        251015115844,
+                        48637,
+                        -0.015
+                    ],
+                    [
+                        251015111800,
+                        48643,
+                        -0.05871699
+                    ]
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/USDT",
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null,
+                    "bids": [
+                        [
+                            48616,
+                            0.015,
+                            "251015113655"
+                        ],
+                        [
+                            48615,
+                            0.07907935,
+                            "251015113602"
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            48637,
+                            0.015,
+                            "251015115844"
+                        ],
+                        [
+                            48643,
+                            0.05871699,
+                            "251015111800"
+                        ]
+                    ]
+                }
+            }
+        ],
         "fetchMarkets": [
             {
                 "description": "default",
@@ -229,6 +347,8 @@
                         "contract": false,
                         "linear": null,
                         "inverse": null,
+                        "maker": 0,
+                        "taker": 0,
                         "contractSize": null,
                         "expiry": null,
                         "expiryDatetime": null,
@@ -291,6 +411,8 @@
                         "contract": false,
                         "linear": null,
                         "inverse": null,
+                        "maker": 0,
+                        "taker": 0,
                         "contractSize": null,
                         "expiry": null,
                         "expiryDatetime": null,
@@ -353,6 +475,8 @@
                         "contract": false,
                         "linear": null,
                         "inverse": null,
+                        "maker": 0,
+                        "taker": 0,
                         "contractSize": null,
                         "expiry": null,
                         "expiryDatetime": null,
@@ -415,6 +539,8 @@
                         "contract": false,
                         "linear": null,
                         "inverse": null,
+                        "maker": 0,
+                        "taker": 0,
                         "contractSize": null,
                         "expiry": null,
                         "expiryDatetime": null,
@@ -477,6 +603,8 @@
                         "contract": true,
                         "linear": true,
                         "inverse": false,
+                        "maker": 0,
+                        "taker": 0,
                         "contractSize": 1,
                         "expiry": null,
                         "expiryDatetime": null,
@@ -537,6 +665,8 @@
                         "contract": true,
                         "linear": true,
                         "inverse": false,
+                        "maker": 0,
+                        "taker": 0,
                         "contractSize": 1,
                         "expiry": null,
                         "expiryDatetime": null,
@@ -1364,7 +1494,7 @@
                         "last": 0.00015,
                         "previousClose": null,
                         "change": -7.5e-05,
-                        "percentage": -33.33,
+                        "percentage": -33.333333333333336,
                         "average": 0.0001875,
                         "baseVolume": 206061830.95326254,
                         "quoteVolume": null,

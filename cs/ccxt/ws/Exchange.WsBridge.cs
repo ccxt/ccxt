@@ -8,11 +8,44 @@ public partial class BaseExchange
 {
 
     private Dictionary<string, long[]> wsBackoffState = new Dictionary<string, long[]>();
-    private readonly object wsBackoffStateSync = new object();
+
+    // a store of a fresh dictionary into a ws cache keeps the cache concurrent
+    private IDictionary<string, object> wrapWsCache(IDictionary<string, object> value)
+    {
+        if (value == null || value is ConcurrentDictionary<string, object>)
+        {
+            return value;
+        }
+        return new ConcurrentDictionary<string, object>(value);
+    }
+
+    private IDictionary<string, IDictionary<string, object>> wrapWsCache(IDictionary<string, IDictionary<string, object>> value)
+    {
+        if (value == null || value is ConcurrentDictionary<string, IDictionary<string, object>>)
+        {
+            return value;
+        }
+        return new ConcurrentDictionary<string, IDictionary<string, object>>(value);
+    }
+
+    // safeDict on a typed-row cache: the row itself (a stored row is never an empty-string box)
+    public IDictionary<string, object> safeDict(IDictionary<string, IDictionary<string, object>> rows, object key, object defaultValue = null)
+    {
+        IDictionary<string, object> row = null;
+        return (rows != null && key != null && rows.TryGetValue(key.ToString(), out row) && row != null) ? row : defaultValue as IDictionary<string, object>;
+    }
 
     // exponential reconnect backoff with rng-free jitter, mirrors ts/src/base/Exchange.ts
     // calculateWsBackoffDelay, see https://github.com/ccxt/ccxt/issues/23525
     public int calculateWsBackoffDelay(string url)
+    {
+        lock (this.wsBackoffState)
+        {
+            return this.calculateWsBackoffDelayOwned(url);
+        }
+    }
+
+    private int calculateWsBackoffDelayOwned(string url)
     {
         var wsOptions = this.safeDict(this.options, "ws", new Dictionary<string, object>());
         var backoff = this.safeDict(wsOptions, "backoff", new Dictionary<string, object>());
@@ -21,34 +54,32 @@ public partial class BaseExchange
         var maxDelay = this.safeInteger(backoff, "max", 60000) ?? 60000;
         var stableAfter = this.safeInteger(backoff, "stableAfter", 30000) ?? 30000;
         var now = this.milliseconds();
-        lock (wsBackoffStateSync)
+        // the caller holds the wsBackoffState lock
+        long attempts = 0;
+        long lastAttempt = 0;
+        if (this.wsBackoffState.TryGetValue(url, out var history))
         {
-            long attempts = 0;
-            long lastAttempt = 0;
-            if (this.wsBackoffState.TryGetValue(url, out var history))
-            {
-                attempts = history[0];
-                lastAttempt = history[1];
-            }
-            if ((lastAttempt > 0) && ((now - lastAttempt) > stableAfter))
-            {
-                attempts = 0; // the previous connection was healthy long enough, start fresh
-            }
-            this.wsBackoffState[url] = new long[] { attempts + 1, now };
-            if (attempts == 0)
-            {
-                return 0; // first dial or recovered, connect immediately
-            }
-            var delay = baseDelay;
-            var capped = Math.Min(attempts, 20); // overflow guard
-            for (long i = 1; i < capped; i++)
-            {
-                delay = delay * factor;
-            }
-            var jitterMillis = now % 1000; // rng-free jitter
-            var jittered = (long)(delay * (0.8 + (jitterMillis / 2500.0))); // 0.8x .. 1.2x
-            return (int)Math.Min(jittered, maxDelay); // the ceiling holds regardless of jitter
+            attempts = history[0];
+            lastAttempt = history[1];
         }
+        if ((lastAttempt > 0) && ((now - lastAttempt) > stableAfter))
+        {
+            attempts = 0; // the previous connection was healthy long enough, start fresh
+        }
+        this.wsBackoffState[url] = new long[] { attempts + 1, now };
+        if (attempts == 0)
+        {
+            return 0; // first dial or recovered, connect immediately
+        }
+        var delay = baseDelay;
+        var capped = Math.Min(attempts, 20); // overflow guard
+        for (long i = 1; i < capped; i++)
+        {
+            delay = delay * factor;
+        }
+        var jitterMillis = now % 1000; // rng-free jitter
+        var jittered = (long)(delay * (0.8 + (jitterMillis / 2500.0))); // 0.8x .. 1.2x
+        return (int)Math.Min(jittered, maxDelay); // the ceiling holds regardless of jitter
     }
 
     public ConcurrentDictionary<string, WebSocketClient> clients = new ConcurrentDictionary<string, WebSocketClient>();
@@ -56,17 +87,20 @@ public partial class BaseExchange
 
     public ccxt.pro.OrderBook orderBook(object snapshot = null, object depth = null)
     {
-        return new ccxt.pro.OrderBook(snapshot, depth);
+        var book = new ccxt.pro.OrderBook(snapshot, depth);
+        return book;
     }
 
     public ccxt.pro.IndexedOrderBook indexedOrderBook(object snapshot = null, object depth = null)
     {
-        return new ccxt.pro.IndexedOrderBook(snapshot, depth);
+        var book = new ccxt.pro.IndexedOrderBook(snapshot, depth);
+        return book;
     }
 
     public ccxt.pro.CountedOrderBook countedOrderBook(object snapshot = null, object depth = null)
     {
-        return new ccxt.pro.CountedOrderBook(snapshot, depth);
+        var book = new ccxt.pro.CountedOrderBook(snapshot, depth);
+        return book;
     }
 
     // Typed reads of this.orderbooks. Every value stored into the map is constructed by
@@ -74,9 +108,9 @@ public partial class BaseExchange
     // map), so a returned slot always holds a ccxt.pro.IOrderBook — the ws transpiler
     // rewrites `this.safeValue(this.orderbooks, symbol)` and `this.orderbooks[symbol]`
     // to these so generated locals can name the type without changing the box.
-    public ccxt.pro.IOrderBook getOrderBook(object orderbooks, object key)
+    public ccxt.pro.IOrderBook getOrderBook(IDictionary<string, object> orderbooks, object key)
     {
-        return getValue(orderbooks, key) as ccxt.pro.IOrderBook;
+        return (orderbooks != null && key is string symbol && orderbooks.TryGetValue(symbol, out var book)) ? book as ccxt.pro.IOrderBook : null;
     }
 
     public ccxt.pro.IOrderBook safeOrderBook(object orderbooks, object key, object defaultValue = null)
@@ -99,7 +133,7 @@ public partial class BaseExchange
         this.CleanupClients(client, error);
     }
 
-    public void CleanupClients(WebSocketClient client, object error = null)
+    private protected void CleanupClients(WebSocketClient client, object error = null)
     {
         // detach the client that errored, by reference: a reconnect may have
         // installed a healthy replacement under the same url in the meantime.
@@ -109,10 +143,44 @@ public partial class BaseExchange
             .Remove(new KeyValuePair<string, WebSocketClient>(client.url, client));
     }
 
-    public virtual void handleMessage(WebSocketClient client, object messageContent)
+    public virtual void handleMessage(WebSocketClient client, IDictionary<string, object> messageContent)
     {
         // Console.WriteLine("handleMessage");
         // Console.WriteLine(messageContent);
+    }
+
+    // a venue overrides the handler that takes the frame shape it receives, see routeMessage
+    public virtual void handleTextMessage(WebSocketClient client, string messageContent)
+    {
+    }
+
+    public virtual void handleListMessage(WebSocketClient client, IList<object> messageContent)
+    {
+    }
+
+    public virtual void handleBinaryMessage(WebSocketClient client, object messageContent)
+    {
+    }
+
+    // hands a parsed frame to the handler that takes its shape: text, json array, raw bytes or json object
+    private void routeMessage(WebSocketClient client, object messageContent)
+    {
+        if (messageContent is string textContent)
+        {
+            handleTextMessage(client, textContent);
+        }
+        else if (messageContent is IList<object> listContent)
+        {
+            handleListMessage(client, listContent);
+        }
+        else if (messageContent is byte[])
+        {
+            handleBinaryMessage(client, messageContent);
+        }
+        else
+        {
+            handleMessage(client, messageContent as IDictionary<string, object>);
+        }
     }
 
     public virtual object ping(WebSocketClient client)
@@ -121,42 +189,25 @@ public partial class BaseExchange
         return null;
     }
 
-    public string getWsProxy(List<object> proxies)
-    {
-
-        if (proxies == null)
-        {
-            return null;
-        }
-        if (proxies[0] != null)
-        {
-            return proxies[0].ToString();
-        }
-        if (proxies[1] != null)
-        {
-            return proxies[1].ToString();
-        }
-        if (proxies[2] != null)
-        {
-            return proxies[2].ToString();
-        }
-        return null;
-    }
-
     public WebSocketClient client(object url2)
     {
         var url = url2.ToString();
         var result = this.checkWsProxySettings() as List<object>;
-        var proxy = this.getWsProxy(result);
+        string proxy = (result != null) ? (result[0] ?? result[1] ?? result[2])?.ToString() : null;
         return this.clients.GetOrAdd(url, (url) =>
         {
-            object ws = this.safeValue(this.options, "ws", new Dictionary<string, object>() { });
+            IDictionary<string, object> ws = this.safeDict(this.options, "ws", new Dictionary<string, object>() { });
             var wsOptions = this.safeValue(ws, "options", new Dictionary<string, object>() { });
             wsOptions = this.deepExtend(this.streaming, wsOptions);
             var keepAliveValue = this.safeInteger(wsOptions, "keepAlive", 30000) ?? 30000;
             var keepAlive = keepAliveValue;
             var decompressBinary = this.safeBool(this.options, "decompressBinary", true) as bool? ?? true;
-            var client = new WebSocketClient(url, proxy, handleMessage, ping, onClose, onError, this.verbose, keepAlive, decompressBinary);
+            var client = new WebSocketClient(url, proxy,
+                (c, message) => routeMessage(c, message),
+                (c) => ping(c),
+                (c, error) => onClose(c, error),
+                (c, error) => onError(c, error),
+                this.verbose, keepAlive, decompressBinary, this.validateServerSsl);
 
             var wsHeaders = this.safeValue(wsOptions, "headers", new Dictionary<string, object>() { });
             // iterate through headers
@@ -189,7 +240,13 @@ public partial class BaseExchange
         var backoffDelay = 0;
 
         Future existingFuture = null;
-        if (subscribeHash == null && (client.futures as ConcurrentDictionary<string, Future>).TryGetValue(messageHash, out existingFuture))
+        // one hand-off: an already pending future is answered without touching the
+        // client's table, a missing one is attached below
+        if (subscribeHash == null)
+        {
+            existingFuture = client.getFuture(messageHash);
+        }
+        if (existingFuture != null)
         {
             return await existingFuture;
         }
@@ -201,7 +258,9 @@ public partial class BaseExchange
         // like watchMultiple already does and send only when this call won the claim,
         // js stores null subscribe hashes under a literal undefined key, mirror that
         var subscriptionClaimKey = subscribeHash ?? "undefined";
-        bool subscriptionClaimed = (client.subscriptions as ConcurrentDictionary<string, object>).TryAdd(subscriptionClaimKey, subscription ?? true);
+        // the client owns the claim table: it answers which keys this call won, and
+        // the release below hands the same key back
+        bool subscriptionClaimed = client.claimSubscriptions(new List<string> { subscriptionClaimKey }, subscription).Count > 0;
         if (!client.startedConnecting)
         {
             // count real dials only, see https://github.com/ccxt/ccxt/pull/29627
@@ -219,7 +278,7 @@ public partial class BaseExchange
                 }
                 catch (Exception ex)
                 {
-                    client.subscriptions.Remove(subscriptionClaimKey);
+                    client.releaseSubscriptions(new List<string> { subscriptionClaimKey });
                     future.reject(ex);
                     // future.SetException(ex); check this out
                 }
@@ -229,11 +288,25 @@ public partial class BaseExchange
         return await future;
     }
 
+    // the generator proves T from every resolve that can meet the watched hash
+    public async Task<T> watch<T>(object url2, object messageHash2, object message = null, object subscribeHash2 = null, object subscription = null)
+    {
+        return (T)(await this.watch(url2, messageHash2, message, subscribeHash2, subscription));
+    }
+
+    // the generator proves T from the TypeScript cache annotation of the caller
+    public async Task<T> watchMultiple<T>(object url2, object messageHashes2, object message = null, object subscribeHashes2 = null, object subscription = null)
+    {
+        return (T)(await this.watchMultiple(url2, messageHashes2, message, subscribeHashes2, subscription));
+    }
+
     public async Task<object> watchMultiple(object url2, object messageHashes2, object message = null, object subscribeHashes2 = null, object subscription = null)
     {
         var url = url2.ToString();
-        var messageHashes = (messageHashes2 as List<object>).Select(obj => obj.ToString()).ToList();
-        var subscribeHashes = (subscribeHashes2 as List<object>).Select(obj => obj.ToString()).ToList();
+        // the hashes can arrive as List<object> or as a typed List<string>
+        var messageHashes = (messageHashes2 as System.Collections.IEnumerable).Cast<object>().Select(obj => obj.ToString()).ToList();
+        // subscribeHashes is optional (e.g. the subscribe messages were already sent by the caller)
+        var subscribeHashes = (subscribeHashes2 as System.Collections.IEnumerable)?.Cast<object>().Select(obj => obj.ToString()).ToList();
 
         var client = this.client(url);
 
@@ -243,15 +316,9 @@ public partial class BaseExchange
 
         if (subscribeHashes != null)
         {
-            foreach (var subscribeHash in subscribeHashes)
-            {
-                if (subscribeHash == null) continue;
-
-                if ((client.subscriptions as ConcurrentDictionary<string, object>).TryAdd(subscribeHash, subscription ?? true))
-                {
-                    missingSubscriptions.Add(subscribeHash);
-                }
-            }
+            // one hand-off for the whole batch: the client answers the keys this
+            // call won, so a second watch on an already-claimed hash sends nothing
+            missingSubscriptions = client.claimSubscriptions(subscribeHashes, subscription);
         }
 
         var backoffDelay2 = 0;
@@ -273,10 +340,7 @@ public partial class BaseExchange
                 }
                 catch (Exception ex)
                 {
-                    foreach (var subscribeHash in missingSubscriptions)
-                    {
-                        client.subscriptions.Remove(subscribeHash);
-                    }
+                    client.releaseSubscriptions(missingSubscriptions);
                     future.reject(ex); // check this out
                 }
             }
@@ -288,36 +352,38 @@ public partial class BaseExchange
 
 public partial class Exchange
 {
-    public async virtual Task loadOrderBook(WebSocketClient client, object messageHash, object symbol, object limit = null, object parameters = null)
+    public async virtual Task loadOrderBook(WebSocketClient client, object messageHash, object symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        if (!isTrue((inOp(this.orderbooks, symbol))))
+        if (!(this.orderbooks != null && symbol is string symbolKey && this.orderbooks.ContainsKey(symbolKey)))
         {
-            (client).reject(new ExchangeError(add(this.id, " loadOrderBook() orderbook is not initiated")), messageHash);
+            (client).reject(new ExchangeError(this.id + " loadOrderBook() orderbook is not initiated"), messageHash);
             return;
         }
-        object maxRetries = this.handleOption("watchOrderBook", "snapshotMaxRetries", 3);
-        object tries = 0;
+        Int64? maxRetries = this.handleOptionInteger("watchOrderBook", "snapshotMaxRetries", 3);
+        Int64 maxTries = maxRetries ?? 3;
+        int tries = 0;
         Exception error = null;
         try
         {
-            var stored = getValue(this.orderbooks, symbol) as ccxt.pro.IOrderBook;
-            while (isLessThan(tries, maxRetries))
+            var stored = this.getOrderBook(this.orderbooks, symbol);
+            while (tries < maxTries)
             {
                 var cache = stored.cache;
-                object orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchRestOrderBookSafe(symbol, limit, parameters));
-                object index = this.getCacheIndex(orderBook, cache);
-                if (isTrue(isGreaterThanOrEqual(index, 0)))
+                Dictionary<string, object> orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchRestOrderBookSafe(symbol, limit, parameters));
+                object indexValue = this.getCacheIndex(orderBook, cache);
+                Int64 index = indexValue == null ? -1 : Convert.ToInt64(indexValue);
+                if (index >= 0)
                 {
                     stored.reset(orderBook);
-                    this.handleBookDeltas(stored, arraySlice(cache, index));
+                    this.handleBookDeltas(stored, (IList<object>)arraySlice(cache, index));
                     stored.cache.Clear();
                     client.resolve(stored, messageHash);
                     return;
                 }
-                postFixIncrement(ref tries);
+                tries++;
             }
-            error = new ExchangeError(add(add(add(this.id, " nonce is behind the cache after "), ((object)maxRetries).ToString()), " tries."));
+            error = new ExchangeError(this.id + " nonce is behind the cache after " + ((object)maxRetries).ToString() + " tries.");
         }
         catch (Exception e)
         {

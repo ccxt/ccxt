@@ -8,6 +8,8 @@
 
 - [Arbitrage Pairs](./examples/ts/arbitrage-pairs.md)
 
+- [Backpack Stocks](./examples/ts/backpack-stocks.md)
+
 - [Basic Chart](./examples/ts/basic-chart.md)
 
 - [Basic Orderbook Polling](./examples/ts/basic-orderbook-polling.md)
@@ -39,8 +41,6 @@
 - [Binance Watch Ticker Many Symbols](./examples/ts/binance-watch-ticker-many-symbols.md)
 
 - [Bitfinex Fetch Trades](./examples/ts/bitfinex-fetch-trades.md)
-
-- [Bitmex Browser Cors Proxy](./examples/ts/bitmex-browser-cors-proxy.md)
 
 - [Bitpanda FetchMyTrades Reduce](./examples/ts/bitpanda-fetchMyTrades-reduce.md)
 
@@ -185,6 +185,16 @@
 - [HybridESMExample](./examples/ts/hybridESMExample.md)
 
 - [Hyperliquid Load Hip3 Dexes](./examples/ts/hyperliquid-load-hip3-dexes.md)
+
+- [Hyperliquid Priority Fees](./examples/ts/hyperliquid-priority-fees.md)
+
+- [Hyperliquid Trailing Order](./examples/ts/hyperliquid-trailing-order.md)
+
+- [Ibkr Trade Bonds](./examples/ts/ibkr-trade-bonds.md)
+
+- [Ibkr Trade Crypto](./examples/ts/ibkr-trade-crypto.md)
+
+- [Ibkr Trade Stocks](./examples/ts/ibkr-trade-stocks.md)
 
 - [Instantiate All At Once](./examples/ts/instantiate-all-at-once.md)
 

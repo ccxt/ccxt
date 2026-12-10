@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestCurrency extends BaseTest {
-    public static void testCurrency(BaseExchange exchange, Object skippedProperties, Object method, Object entry)
+    public static void testCurrency(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Map<String, Object> entry)
     {
         if (java.util.Objects.equals(entry, null))
         {
@@ -29,9 +28,9 @@ public class TestCurrency extends BaseTest {
         // todo: remove fee from empty
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("name", "fee"));
         // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-        Boolean isNative = (!java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchCurrencies"), null)) && (!java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchCurrencies"), false)) && (!java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchCurrencies"), "emulated"));
+        Boolean isNative = (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchCurrencies")), null)) && (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchCurrencies")), false)) && (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchCurrencies")), "emulated"));
         String currencyType = exchange.safeString(entry, "type");
-        if (java.util.Objects.equals(isNative, true))
+        if (Boolean.TRUE.equals(isNative))
         {
             format.put("info", new HashMap<String, Object>() {{}});
             // todo: 'name': 'Bitcoin', // uppercase string, base currency, 2 or more letters
@@ -53,11 +52,11 @@ public class TestCurrency extends BaseTest {
             format.put("type", "crypto"); // crypto, fiat, leverage, other
             TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "type", new ArrayList<Object>(Arrays.asList("fiat", "crypto", "leveraged", "other", null))); // todo: remove undefined
             // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-            if (!java.util.Objects.equals(currencyType, "crypto") && (Helpers.inOp(skippedProperties, "depositForNonCrypto")))
+            if (!java.util.Objects.equals(currencyType, "crypto") && ((skippedProperties != null && skippedProperties.containsKey("depositForNonCrypto"))))
             {
                 emptyAllowedFor.add("deposit");
             }
-            if (!java.util.Objects.equals(currencyType, "crypto") && (Helpers.inOp(skippedProperties, "withdrawForNonCrypto")))
+            if (!java.util.Objects.equals(currencyType, "crypto") && ((skippedProperties != null && skippedProperties.containsKey("withdrawForNonCrypto"))))
             {
                 emptyAllowedFor.add("withdraw");
             }
@@ -67,12 +66,16 @@ public class TestCurrency extends BaseTest {
             }
         }
         //
-        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, ((Map<String, Object>)entry).get("code"));
+        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (entry.get("code")));
         // check if empty networks should be skipped
-        Object networks = exchange.safeDict(entry, "networks", new HashMap<String, Object>() {{}});
-        List<String> networkKeys = new ArrayList<String>(((Map<String, Object>)networks).keySet());
-        Integer networkKeysLength = ((List<?>)networkKeys).size();
-        if (java.util.Objects.equals(networkKeysLength, 0) && (Helpers.inOp(skippedProperties, "skipCurrenciesWithoutNetworks")))
+        Map<String, Object> networks = exchange.safeDict(entry, "networks", new HashMap<String, Object>() {{}});
+        List<String> networkKeys = (networks == null ? new ArrayList<String>() : new ArrayList<String>(networks.keySet()));
+        Integer networkKeysLength = networkKeys.size();
+        for (var i = 0; (networkKeysLength != null && i < networkKeysLength); i++)
+        {
+            TestSharedMethods.AssertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (String) ((networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i))));
+        }
+        if (java.util.Objects.equals(networkKeysLength, 0) && ((skippedProperties != null && skippedProperties.containsKey("skipCurrenciesWithoutNetworks"))))
         {
             return;
         }
@@ -96,7 +99,7 @@ public class TestCurrency extends BaseTest {
         //
         TestSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, entry, "precision");
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "fee", "0");
-        if (!(Helpers.inOp(skippedProperties, "limits")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("limits"))))
         {
             Object limits = exchange.safeValue(entry, "limits", new HashMap<String, Object>() {{}});
             Object withdrawLimits = exchange.safeValue(limits, "withdraw", new HashMap<String, Object>() {{}});
@@ -118,7 +121,7 @@ public class TestCurrency extends BaseTest {
                 TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, depositLimits, "max", minStringDeposit);
             }
             // check valid ID & CODE
-            TestSharedMethods.AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, ((Map<String, Object>)entry).get("id"), ((Map<String, Object>)entry).get("code"));
+            TestSharedMethods.AssertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, (String) (entry.get("id")), (String) (entry.get("code")));
         }
     }
 

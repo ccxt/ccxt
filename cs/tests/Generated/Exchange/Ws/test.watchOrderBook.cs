@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOrderBook(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchOrderBook(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchOrderBook";
         // `watchOrderBook` only resolves when the exchange pushes an update, and a
@@ -30,7 +30,7 @@ public partial class testMainClass : BaseTest
                 response = ((IOrderBook)(await exchange.WatchOrderBook(((string)symbol)))).Copy();
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)) && !(e is InvalidNonce))
+                if (!testSharedMethods.isTemporaryFailure(e) && !(e is InvalidNonce))
                 {
                     throw e;
                 }
@@ -39,7 +39,7 @@ public partial class testMainClass : BaseTest
             // refresh the deadline on every path, otherwise a stream of temporary
             // failures would loop forever
             now = exchange.milliseconds();
-            if (((success == true)) && ((response != null)))
+            if ((success) && ((response != null)))
             {
                 testOrderBook(exchange, skippedProperties, method, response, symbol);
                 Int64 elapsed = (now - startTime);

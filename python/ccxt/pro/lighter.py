@@ -4,7 +4,7 @@
 # https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 import ccxt.async_support
-from ccxt.async_support.base.ws.cache import ArrayCache
+from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
 from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
@@ -15,7 +15,7 @@ from ccxt.base.precise import Precise
 
 class lighter(ccxt.async_support.lighter):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(lighter, self).describe(), {
             'has': {
                 'ws': True,
@@ -86,7 +86,7 @@ class lighter(ccxt.async_support.lighter):
         }
         return await self.watch(url, messageHash, self.extend(request, params), messageHash, subscription)
 
-    async def subscribe_public_multiple(self, messageHashes: list[str], params: dict = {}):
+    async def subscribe_public_multiple(self, messageHashes: list[str], params: dict = {}) -> Ticker:
         url = self.urls['api']['ws']
         request = {
             'type': 'subscribe',
@@ -110,15 +110,15 @@ class lighter(ccxt.async_support.lighter):
 
     async def subscribe_private(self, messageHash: str, params: dict = {}):
         await self.preLoadLighterLibrary()
-        params['auth'] = self.createAuth(params)
-        return await self.subscribe_public(messageHash, params)
+        request = self.extend(params, {'auth': self.createAuth(params)})
+        return await self.subscribe_public(messageHash, request)
 
     def handle_delta(self, bookside: object, delta: object):
         price = self.safe_float(delta, 'price')
         amount = self.safe_float(delta, 'size')
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -161,9 +161,9 @@ class lighter(ccxt.async_support.lighter):
         data = self.safe_dict(message, 'order_book', {})
         channel = self.safe_string(message, 'channel', '')
         parts = channel.split(':')
-        marketId = parts[1]
+        marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         timestamp = self.safe_integer(message, 'timestamp')
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
@@ -192,9 +192,9 @@ class lighter(ccxt.async_support.lighter):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         request = {
-            'channel': 'order_book/' + market['id'],
+            'channel': 'order_book/' + self.safe_string(market, 'id', ''),
         }
         messageHash = self.get_message_hash('orderbook', symbolValue)
         orderbook = await self.subscribe_public(messageHash, self.extend(request, params))
@@ -213,9 +213,9 @@ class lighter(ccxt.async_support.lighter):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         request = {
-            'channel': 'order_book/' + market['id'],
+            'channel': 'order_book/' + self.safe_string(market, 'id', ''),
         }
         subMessageHash = self.get_message_hash('orderbook', symbolValue)
         messageHash = 'unsubscribe:' + subMessageHash
@@ -281,7 +281,7 @@ class lighter(ccxt.async_support.lighter):
                 marketId = marketIds[i]
                 market = self.safe_market(marketId)
                 symbol = market['symbol']
-                ticker = self.parse_ticker(data[marketId], market)
+                ticker = self.parse_ticker(self.safe_dict(data, marketId, {}), market)
                 self.tickers[symbol] = ticker
                 client.resolve(ticker, self.get_message_hash('ticker', symbol))
                 client.resolve(ticker, self.get_message_hash('ticker'))
@@ -306,11 +306,11 @@ class lighter(ccxt.async_support.lighter):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
-        if market['swap'] is not True:
+        symbolValue = self.safe_string(market, 'symbol', '')
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' watchTicker() is only supported for swap markets')
         request = {
-            'channel': 'market_stats/' + market['id'],
+            'channel': 'market_stats/' + self.safe_string(market, 'id', ''),
         }
         messageHash = self.get_message_hash('ticker', symbolValue)
         return await self.subscribe_public(messageHash, self.extend(request, params))
@@ -328,11 +328,11 @@ class lighter(ccxt.async_support.lighter):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
-        if market['swap'] is not True:
+        symbolValue = self.safe_string(market, 'symbol', '')
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' unWatchTicker() is only supported for swap markets')
         request = {
-            'channel': 'market_stats/' + market['id'],
+            'channel': 'market_stats/' + self.safe_string(market, 'id', ''),
         }
         subMessageHash = self.get_message_hash('ticker', symbolValue)
         messageHash = 'unsubscribe:' + subMessageHash
@@ -352,7 +352,7 @@ class lighter(ccxt.async_support.lighter):
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, True, True)
         firstMarket = self.get_market_from_symbols(symbolsNormalized)
-        if (firstMarket is not None) and (firstMarket['swap'] is not True):
+        if (firstMarket is not None) and (not self.safe_bool(firstMarket, 'swap', False)):
             raise NotSupported(self.id + ' watchTickers() is only supported for swap markets')
         request = {
             'channel': 'market_stats/all',
@@ -390,7 +390,7 @@ class lighter(ccxt.async_support.lighter):
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, True, True)
         firstMarket = self.get_market_from_symbols(symbolsNormalized)
-        if (firstMarket is not None) and (firstMarket['swap'] is not True):
+        if (firstMarket is not None) and (not self.safe_bool(firstMarket, 'swap', False)):
             raise NotSupported(self.id + ' unWatchTickers() is only supported for swap markets')
         request = {
             'channel': 'market_stats/all',
@@ -399,7 +399,7 @@ class lighter(ccxt.async_support.lighter):
         messageHash = 'unsubscribe:' + subMessageHash
         return await self.unsubscribe(messageHash, self.extend(request, params))
 
-    def watch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
+    async def watch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
         """
 
         https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -409,9 +409,9 @@ class lighter(ccxt.async_support.lighter):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.watch_ticker(symbol, params)
+        return await self.watch_ticker(symbol, params)
 
-    def watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+    async def watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
 
         https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -421,9 +421,9 @@ class lighter(ccxt.async_support.lighter):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.watch_tickers(symbols, params)
+        return await self.watch_tickers(symbols, params)
 
-    def un_watch_mark_price(self, symbol: str, params={}) -> object:
+    async def un_watch_mark_price(self, symbol: str, params: dict = {}) -> object:
         """
 
         https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -433,9 +433,9 @@ class lighter(ccxt.async_support.lighter):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_watch_ticker(symbol, params)
+        return await self.un_watch_ticker(symbol, params)
 
-    def un_watch_mark_prices(self, symbols: Strings = None, params={}) -> object:
+    async def un_watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> object:
         """
 
         https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -445,7 +445,7 @@ class lighter(ccxt.async_support.lighter):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_watch_tickers(symbols, params)
+        return await self.un_watch_tickers(symbols, params)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -480,9 +480,9 @@ class lighter(ccxt.async_support.lighter):
         tradeId = self.safe_string(trade, 'trade_id')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'size')
-        isMakerAsk = self.safe_bool(trade, 'is_maker_ask')
+        isMakerAsk = self.safe_bool(trade, 'is_maker_ask', False)
         side = 'sell'
-        if isMakerAsk is True:
+        if isMakerAsk:
             side = 'buy'
         return self.safe_trade({
             'info': trade,
@@ -544,17 +544,19 @@ class lighter(ccxt.async_support.lighter):
         data = self.safe_list(message, 'trades', [])
         channel = self.safe_string(message, 'channel', '')
         parts = channel.split(':')
-        marketId = parts[1]
+        marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         stored = self.safe_value(self.trades, symbol)
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCache(limit)
+            # keyed by trade id so a trade resent by the exchange (e.g. in the
+            # subscribed/trade snapshot after a resubscribe) is not stored twice
+            stored = ArrayCacheBySymbolById(limit)
             self.trades[symbol] = stored
         dataLength = len(data)
         for i in range(0, dataLength):
-            iReversed = dataLength - 1 - i
+            iReversed = self.parse_to_int(dataLength - 1 - i)
             trade = self.parse_ws_trade(data[iReversed], market)
             stored.append(trade)
         messageHash = self.get_message_hash('trade', symbol)
@@ -575,12 +577,16 @@ class lighter(ccxt.async_support.lighter):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        symbolValue = self.safe_string(market, 'symbol', '')
         request = {
-            'channel': 'trade/' + market['id'],
+            'channel': 'trade/' + self.safe_string(market, 'id', ''),
         }
-        messageHash = self.get_message_hash('trade', self.safe_string(market, 'symbol'))
+        messageHash = self.get_message_hash('trade', symbolValue)
         trades = await self.subscribe_public(messageHash, self.extend(request, params))
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+        limitResolved = limit
+        if self.newUpdates:
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
@@ -596,7 +602,7 @@ class lighter(ccxt.async_support.lighter):
             await self.load_markets()
         market = self.market(symbol)
         request = {
-            'channel': 'trade/' + market['id'],
+            'channel': 'trade/' + self.safe_string(market, 'id', ''),
         }
         subMessageHash = self.get_message_hash('trade', self.safe_string(market, 'symbol'))
         messageHash = 'unsubscribe:' + subMessageHash
@@ -636,7 +642,7 @@ class lighter(ccxt.async_support.lighter):
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'size')
         costString = self.safe_string(trade, 'usd_amount')
-        isMakerAsk = self.safe_bool(trade, 'is_maker_ask')
+        isMakerAsk = self.safe_bool(trade, 'is_maker_ask', False)
         accountIndex = self.safe_integer(trade, 'accountIndex')
         bidAccountId = self.safe_integer(trade, 'bid_account_id')
         askAccountId = self.safe_integer(trade, 'ask_account_id')
@@ -648,14 +654,14 @@ class lighter(ccxt.async_support.lighter):
                 # Own trades should use the account's order side
                 side = 'buy'
                 order = self.safe_string(trade, 'bid_id')
-                takerOrMaker = 'taker' if (isMakerAsk is True) else 'maker'
+                takerOrMaker = 'taker' if isMakerAsk else 'maker'
             elif askAccountId == accountIndex:
                 side = 'sell'
                 order = self.safe_string(trade, 'ask_id')
-                takerOrMaker = 'maker' if (isMakerAsk is True) else 'taker'
+                takerOrMaker = 'maker' if isMakerAsk else 'taker'
         # public trades use Lighter's taker-side convention
         if side is None:
-            side = 'buy' if (isMakerAsk is True) else 'sell'
+            side = 'buy' if isMakerAsk else 'sell'
         fee = None
         if takerOrMaker is not None:
             feeRateRaw = None
@@ -723,7 +729,7 @@ class lighter(ccxt.async_support.lighter):
         #
         channel = self.safe_string(message, 'channel', '')
         parts = channel.split(':')
-        accountIndex = parts[1]
+        accountIndex = self.safe_string(parts, 1)
         data = self.safe_dict(message, 'trades', {})
         marketIds = list(data.keys())
         idsLength = len(marketIds)
@@ -741,11 +747,11 @@ class lighter(ccxt.async_support.lighter):
             tradesLength = len(trades)
             for j in range(0, tradesLength):
                 jReversed = tradesLength - 1 - j
-                tradeRaw = trades[jReversed]
+                tradeRaw = self.safe_dict(trades, jReversed, {})
                 tradeRaw['accountIndex'] = accountIndex
                 trade = self.parse_ws_order_trade(tradeRaw, market)
                 stored.append(trade)
-                symbol = trade['symbol']
+                symbol = self.safe_string(trade, 'symbol')
                 if symbol is not None:
                     symbolSpecificMessageHash = self.get_message_hash('myTrades', symbol)
                     client.resolve(stored, symbolSpecificMessageHash)
@@ -833,9 +839,9 @@ class lighter(ccxt.async_support.lighter):
         #     }
         #
         timestamp = self.safe_integer(liquidation, 'timestamp')
-        isMakerAsk = self.safe_bool(liquidation, 'is_maker_ask')
+        isMakerAsk = self.safe_bool(liquidation, 'is_maker_ask', False)
         side = 'sell'
-        if isMakerAsk is True:
+        if isMakerAsk:
             side = 'buy'
         contracts = self.safe_string(liquidation, 'size')
         contractSize = self.safe_string(market, 'contractSize')
@@ -897,9 +903,9 @@ class lighter(ccxt.async_support.lighter):
         data = self.safe_list(message, 'liquidation_trades', [])
         channel = self.safe_string(message, 'channel', '')
         parts = channel.split(':')
-        marketId = parts[1]
+        marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         stored = self.safe_value(self.liquidations, symbol)
         if stored is None:
             limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
@@ -907,8 +913,8 @@ class lighter(ccxt.async_support.lighter):
             stored = self.liquidations
         dataLength = len(data)
         for i in range(0, dataLength):
-            iReversed = dataLength - 1 - i
-            liquidation = self.parse_ws_liquidation(data[iReversed], market)
+            iReversed = self.parse_to_int(dataLength - 1 - i)
+            liquidation = self.parse_ws_liquidation(self.safe_dict(data, iReversed, {}), market)
             stored.append(liquidation)
         messageHash = self.get_message_hash('liquidations', symbol)
         client.resolve(stored, messageHash)
@@ -929,7 +935,7 @@ class lighter(ccxt.async_support.lighter):
             await self.load_markets()
         market = self.market(symbol)
         request = {
-            'channel': 'trade/' + market['id'],
+            'channel': 'trade/' + self.safe_string(market, 'id', ''),
         }
         messageHash = self.get_message_hash('liquidations', symbol)
         return await self.subscribe_public(messageHash, self.extend(request, params))
@@ -1023,7 +1029,7 @@ class lighter(ccxt.async_support.lighter):
             assetIds = list(assets.keys())
             for i in range(0, len(assetIds)):
                 assetId = assetIds[i]
-                asset = self.safe_dict(assets, assetId)
+                asset = self.safe_dict(assets, assetId, {})
                 codeId = self.safe_string(asset, 'symbol')
                 code = self.safe_currency_code(codeId)
                 account = self.account()
@@ -1066,7 +1072,7 @@ class lighter(ccxt.async_support.lighter):
         if symbol is not None:
             market = self.market(symbol)
             messageHash = self.get_message_hash('orders', self.safe_string(market, 'symbol'))
-            request['channel'] = 'account_orders/' + market['id'] + '/' + self.number_to_string(accountIndex)
+            request['channel'] = 'account_orders/' + self.safe_string(market, 'id', '') + '/' + self.number_to_string(accountIndex)
         else:
             messageHash = self.get_message_hash('orders')
             request['channel'] = 'account_all_orders/' + self.number_to_string(accountIndex)
@@ -1094,19 +1100,20 @@ class lighter(ccxt.async_support.lighter):
         if symbol is not None:
             market = self.market(symbol)
             subMessageHash = self.get_message_hash('orders', self.safe_string(market, 'symbol'))
-            request['channel'] = 'account_orders/' + market['id'] + '/' + self.number_to_string(accountIndex)
+            request['channel'] = 'account_orders/' + self.safe_string(market, 'id', '') + '/' + self.number_to_string(accountIndex)
         else:
             subMessageHash = self.get_message_hash('orders')
             request['channel'] = 'account_all_orders/' + self.number_to_string(accountIndex)
         messageHash = 'unsubscribe:' + subMessageHash
         return await self.unsubscribe(messageHash, self.extend(request, paramsAccountIndex))
 
-    def request_id(self, url: str) -> str:
-        options = self.safe_dict(self.options, 'requestId', self.create_safe_dictionary())
+    def request_id(self, url: str) -> int:
+        options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
         newValue = self.sum(previousValue, 1)
-        self.options['requestId'][url] = newValue
-        return self.number_to_string(newValue)
+        options[url] = newValue
+        self.options['requestId'] = options
+        return newValue
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1131,7 +1138,9 @@ class lighter(ccxt.async_support.lighter):
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         url = self.urls['api']['ws']
-        requestId = self.request_id(url)
+        nextId = self.request_id(url)
+        # the venue takes a string request id
+        requestId = str(nextId)
         messageHash = 'jsonapi/sendtx:' + requestId
         txType, txInfo, order = await self.signAndCreateOrder('createOrderWs', symbol, type, side, amount, price, params)
         market = self.market(symbol)
@@ -1148,7 +1157,7 @@ class lighter(ccxt.async_support.lighter):
             'id': requestId,
         }
         rawMessage = await self.watch(url, messageHash, message, messageHash, subscription)
-        return self.parse_order(self.deep_extend(rawMessage, order), market)
+        return self.parse_order(self.extend({}, self.deep_extend(rawMessage, order)), market)
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1164,7 +1173,9 @@ class lighter(ccxt.async_support.lighter):
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         url = self.urls['api']['ws']
-        requestId = self.request_id(url)
+        nextId = self.request_id(url)
+        # the venue takes a string request id
+        requestId = str(nextId)
         messageHash = 'jsonapi/sendtx:' + requestId
         txType, txInfo = await self.signAndCancelOrder('cancelOrderWs', id, symbol, params)
         market = self.market(symbol)
@@ -1181,7 +1192,7 @@ class lighter(ccxt.async_support.lighter):
             'id': requestId,
         }
         rawMessage = await self.watch(url, messageHash, message, messageHash, subscription)
-        return self.parse_order(rawMessage, market)
+        return self.parse_order(self.extend({}, rawMessage), market)
 
     async def cancel_all_orders_ws(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1196,7 +1207,9 @@ class lighter(ccxt.async_support.lighter):
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         url = self.urls['api']['ws']
-        requestId = self.request_id(url)
+        nextId = self.request_id(url)
+        # the venue takes a string request id
+        requestId = str(nextId)
         messageHash = 'jsonapi/sendtx:' + requestId
         txType, txInfo = await self.signAndCancelAllOrders('cancelAllOrdersWs', symbol, params)
         parsedTx = self.parse_json(txInfo)
@@ -1218,7 +1231,7 @@ class lighter(ccxt.async_support.lighter):
         #
         #     {"code":200,"id":"1786459718284","predicted_execution_time_ms":1786459719662,"tx_hash":"9959d3feb30d0a89fcfd4532f071ac99a98ee1202aa2a7f2c1299932b1e540b6ecdabd2b92616a14","type":"jsonapi/sendtx"}
         #
-        id = self.safe_string(message, 'id')
+        id = self.safe_string(message, 'id', '')
         client.resolve(message, 'jsonapi/sendtx:' + id)
 
     def handle_orders(self, client: Client, message: dict) -> bool:
@@ -1256,9 +1269,9 @@ class lighter(ccxt.async_support.lighter):
             market = self.safe_market(marketId)
             orders = self.safe_list(data, marketId, [])
             for j in range(0, len(orders)):
-                order = self.parse_order(orders[j], market)
+                order = self.parse_order(self.safe_dict(orders, j, {}), market)
                 stored.append(order)
-                symbol = order['symbol']
+                symbol = self.safe_string(order, 'symbol')
                 if symbol is not None:
                     symbolSpecificMessageHash = self.get_message_hash('orders', symbol)
                     client.resolve(stored, symbolSpecificMessageHash)
@@ -1437,8 +1450,8 @@ class lighter(ccxt.async_support.lighter):
             for i in range(0, len(subscriptionHashes)):
                 subscriptionHash = subscriptionHashes[i]
                 if subscriptionHash.startswith('ticker'):
-                    subscription = self.safe_dict(client.subscriptions, subscriptionHash)
-                    subscriptionParams = self.safe_dict(subscription, 'params')
+                    subscription = self.safe_dict(client.subscriptions, subscriptionHash, {})
+                    subscriptionParams = self.safe_dict(subscription, 'params', {})
                     subscribedChannel = self.safe_string(subscriptionParams, 'channel')
                     if subscribedChannel == 'market_stats/all':
                         del client.subscriptions[subscriptionHash]

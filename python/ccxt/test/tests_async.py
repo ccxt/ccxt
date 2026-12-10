@@ -128,7 +128,7 @@ class testMainClass:
 
     def load_credentials_from_env(self, exchange):
         exchange_id = exchange.id
-        req_creds = get_exchange_prop(exchange, 're' + 'quiredCredentials')  # dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        req_creds = exchange.extend(get_exchange_prop(exchange, 're' + 'quiredCredentials'), {})  # dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
         objkeys = list(req_creds.keys())
         for i in range(0, len(objkeys)):
             credential = objkeys[i]
@@ -137,7 +137,7 @@ class testMainClass:
                 full_key = exchange_id + '_' + credential
                 credential_env_name = full_key.upper()  # example: KRAKEN_APIKEY
                 env_vars = get_env_vars()
-                credential_value = env_vars[credential_env_name] if (credential_env_name in env_vars) else None
+                credential_value = exchange.safe_string_2(env_vars, 'CCXT_' + credential_env_name, credential_env_name)
                 if credential_value is not None and credential_value != '':
                     set_exchange_prop(exchange, credential, credential_value)
 
@@ -154,7 +154,7 @@ class testMainClass:
         if keys_local_exists:
             local_settings = io_file_read(keys_local)
         all_settings = exchange.deep_extend(global_settings, local_settings)
-        exchange_settings = exchange.safe_value(all_settings, exchange_id, {})
+        exchange_settings = exchange.safe_dict(all_settings, exchange_id, {})
         if exchange_settings is not None:
             setting_keys = list(exchange_settings.keys())
             for i in range(0, len(setting_keys)):
@@ -186,7 +186,7 @@ class testMainClass:
             exchange.https_proxy = exchange.safe_string(skipped_settings_for_exchange, 'httpsProxy')
             exchange.ws_proxy = exchange.safe_string(skipped_settings_for_exchange, 'wsProxy')
             exchange.wss_proxy = exchange.safe_string(skipped_settings_for_exchange, 'wssProxy')
-        self.skipped_methods = exchange.safe_value(skipped_settings_for_exchange, 'skipMethods', {})
+        self.skipped_methods = exchange.safe_dict(skipped_settings_for_exchange, 'skipMethods', {})
         self.checked_public_tests = {}
 
     def add_padding(self, message, size):
@@ -217,7 +217,7 @@ class testMainClass:
             return True
         skip_message = None
         supported_by_exchange = (method_name in exchange.has) and (exchange.has[method_name] is not None) and (exchange.has[method_name] is not False)
-        if not is_load_markets and ((len(self.only_specific_tests) > 0) and (exchange.in_array(method_name, self.only_specific_tests) is not True)):
+        if not is_load_markets and ((len(self.only_specific_tests) > 0) and not exchange.in_array(method_name, self.only_specific_tests)):
             skip_message = '[INFO] IGNORED_TEST'
         elif not is_load_markets and not supported_by_exchange and not is_proxy_test and not is_feature_test and not is_constructor_test:
             skip_message = '[INFO] UNSUPPORTED_TEST'  # keep it aligned with the longest message
@@ -293,7 +293,7 @@ class testMainClass:
             final_skips['quoteVolume'] = final_skips['baseVolume']
         return final_skips
 
-    async def test_safe(self, method_name, exchange, args=[], is_public=False):
+    async def test_safe(self, method_name, exchange, args, is_public):
         # `testSafe` method does not throw an exception, instead mutes it. The reason we
         # mute the thrown exceptions here is because we don't want to stop the whole
         # tests queue if any single test-method fails. Instead, they are echoed with
@@ -381,7 +381,7 @@ class testMainClass:
         return url
 
     async def run_public_tests(self, exchange, symbols):
-        primary_symbol = symbols[0]
+        primary_symbol = exchange.safe_string(symbols, 0)
         tests = {
             'features': [],
             'afterConstruct': [],
@@ -467,7 +467,7 @@ class testMainClass:
         elif (is_spot is not True) and (preferred_swap_symbol is not None) and (preferred_swap_symbol != ''):
             return preferred_swap_symbol
         for i in range(0, len(symbols)):
-            s = symbols[i]
+            s = exchange.safe_string(symbols, i)
             market = exchange.safe_value(exchange.markets, s)
             if market is not None:
                 active = exchange.safe_value(market, 'active')
@@ -491,7 +491,7 @@ class testMainClass:
         keys = list(markets.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            market = markets[key]
+            market = exchange.safe_dict(markets, key, {})
             if spot and (market['spot']):
                 res[market['symbol']] = market
             elif not spot and (market['spot'] is not True):
@@ -521,7 +521,9 @@ class testMainClass:
             active_markets = exchange.filter_by(current_type_markets, 'active', True)
             active_symbols = []
             for i in range(0, len(active_markets)):
-                active_symbols.append(active_markets[i]['symbol'])
+                active_symbol = exchange.safe_string(active_markets[i], 'symbol')
+                if active_symbol is not None:
+                    active_symbols.append(active_symbol)
             symbol = self.get_test_symbol(exchange, spot, active_symbols)
         if symbol is None:
             values = list(current_type_markets.values())
@@ -529,7 +531,7 @@ class testMainClass:
             if values_length > 0:
                 first = values[0]
                 if first is not None:
-                    symbol = first['symbol']
+                    symbol = exchange.safe_string(first, 'symbol')
         return symbol
 
     def get_ticker_volume(self, exchange, ticker):
@@ -584,7 +586,8 @@ class testMainClass:
         quote = exchange.safe_string(default_market, 'quote')
         settle = exchange.safe_string(default_market, 'settle')
         candidates = []
-        ticker_symbols = list(tickers.keys())
+        tickers_dict = exchange.extend(tickers, {})
+        ticker_symbols = list(tickers_dict.keys())
         for i in range(0, len(ticker_symbols)):
             ticker_symbol = ticker_symbols[i]
             market = exchange.safe_dict(exchange.markets, ticker_symbol)
@@ -739,7 +742,7 @@ class testMainClass:
                     # derive one from the selected outcome handle (the market words with
                     # separators as spaces) so the scoped contract holds even without a pin
                     handle_parts = outcome_symbol.split(':')
-                    market_part = handle_parts[0]
+                    market_part = exchange.safe_string(handle_parts, 0, '')
                     lower_part = market_part.lower()
                     dedashed = lower_part.replace('-', ' ')
                     event_query = dedashed.replace('_', ' ')
@@ -963,7 +966,7 @@ class testMainClass:
         # mirrors runPublicTests: the caller always passes the selected symbols as an array
         # (even a CLI-provided symbol arrives as a one-element array), and private tests run
         # on the primary symbol per market type
-        symbol = symbols[0]
+        symbol = exchange.safe_string(symbols, 0)
         if exchange.check_required_credentials(False) is not True:
             dump('[INFO] Skipping private tests', 'Keys not found')
             return True
@@ -1024,7 +1027,7 @@ class testMainClass:
                 tests['fetchPositions'] = [symbol]  # this test fetches all positions for 1 symbol
                 tests['fetchPosition'] = [symbol]
                 tests['fetchPositionRisk'] = [symbol]
-                tests['setPositionMode'] = [symbol]
+                tests['setPositionMode'] = [False, symbol]
                 tests['setMarginMode'] = [symbol]
                 tests['fetchOpenInterestHistory'] = [symbol]
                 tests['fetchFundingRateHistory'] = [symbol]
@@ -1060,11 +1063,15 @@ class testMainClass:
         # todo: this might be moved in base tests later
         if exchange.id == 'binance':
             assert exchange.hostname is None or exchange.hostname == '', 'binance.com hostname should be empty'
-            assert exchange.urls['api']['public'] == 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + exchange.urls['api']['public']
-            assert ('lending/union/account' in exchange.api['sapi']['get']), 'SAPI should contain the endpoint lending/union/account, ' + json_stringify(exchange.api['sapi']['get'])
+            api_urls = exchange.safe_dict(exchange.urls, 'api', {})
+            assert api_urls['public'] == 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + api_urls['public']
+            sapi_api = exchange.safe_dict(exchange.api, 'sapi', {})
+            sapi_get = exchange.safe_dict(sapi_api, 'get', {})
+            assert ('lending/union/account' in sapi_get), 'SAPI should contain the endpoint lending/union/account, ' + json_stringify(sapi_get)
         elif exchange.id == 'binanceus':
             assert exchange.hostname == 'binance.us', 'binance.us hostname does not match ' + exchange.hostname
-            assert exchange.urls['api']['public'] == 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + exchange.urls['api']['public']
+            api_urls_us = exchange.safe_dict(exchange.urls, 'api', {})
+            assert api_urls_us['public'] == 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + api_urls_us['public']
 
     async def test_return_response_headers(self, exchange):
         if exchange.id != 'binance':
@@ -1072,7 +1079,7 @@ class testMainClass:
         exchange.return_response_headers = True
         ticker = await exchange.fetch_ticker('BTC/USDT')
         info = ticker['info']
-        headers = info['responseHeaders']
+        headers = exchange.safe_dict(info, 'responseHeaders', {})
         headers_keys = list(headers.keys())
         assert len(headers_keys) > 0, 'Response headers should not be empty'
         header_values = list(headers.values())
@@ -1110,10 +1117,10 @@ class testMainClass:
     def test_has_props(self, exchange):
         watch_order_book_skips = self.get_skips(exchange, 'watchOrderBook')
         fetch_order_book_skips = self.get_skips(exchange, 'fetchOrderBook')
-        if self.ws_tests and (exchange.safe_bool(exchange.has, 'watchOrderBook', False) is not True) and not isinstance(watch_order_book_skips, str):
+        if self.ws_tests and (not exchange.safe_bool(exchange.has, 'watchOrderBook', False)) and not isinstance(watch_order_book_skips, str):
             dump('[TEST_FAILURE] Method "watchOrderBook" is not set in "has", please check the "has" property of exchange')
             exit_script(1)
-        elif not self.ws_tests and (exchange.safe_bool(exchange.has, 'fetchOrderBook', False) is not True) and not isinstance(fetch_order_book_skips, str):
+        elif not self.ws_tests and (not exchange.safe_bool(exchange.has, 'fetchOrderBook', False)) and not isinstance(fetch_order_book_skips, str):
             dump('[TEST_FAILURE] Method "fetchOrderBook" is not set in "has", please check the "has" property of exchange')
             exit_script(1)
 
@@ -1203,6 +1210,8 @@ class testMainClass:
 
     def urlencoded_to_dict(self, url):
         result = {}
+        if url is None:
+            return result
         parts = url.split('&')
         for i in range(0, len(parts)):
             part = parts[i]
@@ -1222,7 +1231,7 @@ class testMainClass:
     # note: a plain `value === 0` is not enough, php's strict comparison says `0.0 !== 0`, so a
     # computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     def is_empty_output_value(self, exchange, value):
-        if (value is None) or (value is False) or (value == ''):
+        if (value is None) or is_null_value(value) or (value is False) or (value == ''):
             return True
         if exchange.is_dictionary(value) or isinstance(value, list):
             return False   # a non-empty container, `!value` is false for containers in js
@@ -1230,7 +1239,8 @@ class testMainClass:
             return False   # non-empty string / true, both handled above
         # whatever is left is numeric - compare with inequalities so that int and float zero
         # are both detected in every language
-        return (value <= 0) and (value >= 0)
+        numeric_value = exchange.parse_number(exchange.number_to_string(value))
+        return (numeric_value is not None) and (numeric_value <= 0) and (numeric_value >= 0)
 
     def is_vacant_value(self, exchange, value):
         # C# and Go only. The unified types are structs, so the two sides of the comparison
@@ -1250,9 +1260,10 @@ class testMainClass:
                     return False
             return True
         if exchange.is_dictionary(value):
-            keys = list(value.keys())
+            value_dict = exchange.extend(value, {})
+            keys = list(value_dict.keys())
             for i in range(0, len(keys)):
-                if not self.is_vacant_value(exchange, value[keys[i]]):
+                if not self.is_vacant_value(exchange, exchange.safe_value(value_dict, keys[i])):
                     return False
             return True
         return False
@@ -1264,7 +1275,7 @@ class testMainClass:
         count = 0
         for i in range(0, len(keys)):
             key = keys[i]
-            if not (exchange.in_array(key, other_keys)) and self.is_vacant_value(exchange, target[key]):
+            if not (exchange.in_array(key, other_keys)) and self.is_vacant_value(exchange, exchange.safe_value(target, key)):
                 continue
             count = count + 1
         return count
@@ -1300,28 +1311,30 @@ class testMainClass:
             stored_output = json_parse(stored_output)
             new_output = json_parse(new_output)
         if exchange.is_dictionary(stored_output) and exchange.is_dictionary(new_output):
-            stored_output_keys = list(stored_output.keys())
-            new_output_keys = list(new_output.keys())
+            stored_output_dict = exchange.extend(stored_output, {})
+            new_output_dict = exchange.extend(new_output, {})
+            stored_output_keys = list(stored_output_dict.keys())
+            new_output_keys = list(new_output_dict.keys())
             stored_keys_length = len(stored_output_keys)
             new_keys_length = len(new_output_keys)
             if (self.lang == 'C#') or (self.lang == 'GO'):
                 # the unified types are structs there, so an unpopulated field still
                 # comes back (as an explicit null) and a unified key with no struct
                 # field cannot come back at all; count only the keys that carry data
-                stored_keys_length = self.count_significant_keys(exchange, stored_output, new_output_keys)
-                new_keys_length = self.count_significant_keys(exchange, new_output, stored_output_keys)
+                stored_keys_length = self.count_significant_keys(exchange, stored_output_dict, new_output_keys)
+                new_keys_length = self.count_significant_keys(exchange, new_output_dict, stored_output_keys)
             self.assert_static_error(stored_keys_length == new_keys_length, 'output length mismatch', stored_output, new_output)
             # iterate over the keys
             for i in range(0, len(stored_output_keys)):
                 key = stored_output_keys[i]
                 if not (exchange.in_array(key, new_output_keys)):
-                    if ((self.lang == 'C#') or (self.lang == 'GO')) and self.is_vacant_value(exchange, stored_output[key]):
+                    if ((self.lang == 'C#') or (self.lang == 'GO')) and self.is_vacant_value(exchange, exchange.safe_value(stored_output, key)):
                         continue
                     self.assert_static_error(False, 'output key missing: ' + key, stored_output, new_output)
                 if exchange.in_array(key, skip_keys):
                     continue
-                stored_value = stored_output[key]
-                new_value = new_output[key]
+                stored_value = exchange.safe_value(stored_output, key)
+                new_value = exchange.safe_value(new_output, key)
                 # Recurse into the *inner* (non-try/catch) variant: the
                 # wrapper's try/catch is only for top-level failure
                 # reporting, and in the Rust port it transpiles to a
@@ -1440,7 +1453,7 @@ class testMainClass:
             new_string = json_stringify(obj)
         return new_string
 
-    def assert_static_request_output(self, exchange, type, skip_keys, stored_url, request_url, stored_output, new_output):
+    def assert_static_request_output(self, exchange, type, skip_keys, stored_url, request_url, stored_output, new_output, stored_output_str):
         if stored_url != request_url:
             # remove the host part from the url
             first_path = self.remove_hostnamefrom_url(stored_url)
@@ -1452,8 +1465,8 @@ class testMainClass:
             if (stored_url is not None) and (request_url is not None):
                 stored_url_parts = stored_url.split('?')
                 new_url_parts = request_url.split('?')
-                stored_url_query = exchange.safe_value(stored_url_parts, 1)
-                new_url_query = exchange.safe_value(new_url_parts, 1)
+                stored_url_query = exchange.safe_string(stored_url_parts, 1)
+                new_url_query = exchange.safe_string(new_url_parts, 1)
                 if (stored_url_query is None) and (new_url_query is None):
                     # might be a get request without any query parameters
                     # example: https://api.gateio.ws/api/v4/delivery/usdt/positions
@@ -1462,22 +1475,83 @@ class testMainClass:
                 new_url_params = self.urlencoded_to_dict(new_url_query)
                 self.assert_new_and_stored_output(exchange, skip_keys, new_url_params, stored_url_params)
                 return True
+        new_output_val = None
+        if new_output is not None:
+            new_output_val = new_output
         if type == 'json' and (stored_output is not None) and (new_output is not None):
             if isinstance(stored_output, str):
                 stored_output = json_parse(stored_output)
             if isinstance(new_output, str):
-                new_output = json_parse(new_output)
+                new_output_val = json_parse(new_output)
         elif type == 'urlencoded' and (stored_output is not None) and (new_output is not None):
-            stored_output = self.urlencoded_to_dict(stored_output)
-            new_output = self.urlencoded_to_dict(new_output)
+            stored_output = self.urlencoded_to_dict(stored_output_str)
+            new_output_val = self.urlencoded_to_dict(new_output)
         elif type == 'both':
-            if (stored_output.startswith('{')) or (stored_output.startswith('[')):
+            if (stored_output_str is not None) and ((stored_output_str.startswith('{')) or (stored_output_str.startswith('['))):
                 stored_output = json_parse(stored_output)
-                new_output = json_parse(new_output)
+                new_output_val = json_parse(new_output)
             else:
-                stored_output = self.urlencoded_to_dict(stored_output)
-                new_output = self.urlencoded_to_dict(new_output)
-        self.assert_new_and_stored_output(exchange, skip_keys, new_output, stored_output)
+                stored_output = self.urlencoded_to_dict(stored_output_str)
+                new_output_val = self.urlencoded_to_dict(new_output)
+        self.assert_new_and_stored_output(exchange, skip_keys, new_output_val, stored_output)
+        return True
+
+    def assert_static_isolated_position(self, exchange, entry):
+        if not exchange.is_dictionary(entry):
+            return True
+        margin_mode = exchange.safe_string(entry, 'marginMode')
+        if margin_mode != 'isolated':
+            return True
+        side = exchange.safe_string(entry, 'side')
+        entry_price = exchange.safe_number(entry, 'entryPrice')
+        liquidation_price = exchange.safe_number(entry, 'liquidationPrice')
+        contracts = exchange.safe_number(entry, 'contracts')
+        contract_size = exchange.safe_number(entry, 'contractSize')
+        maintenance_margin = exchange.safe_number(entry, 'maintenanceMargin')
+        collateral = exchange.safe_number(entry, 'collateral')
+        initial_margin = exchange.safe_number(entry, 'initialMargin')
+        unrealized_pnl = exchange.safe_number(entry, 'unrealizedPnl')
+        if (entry_price is not None) and (liquidation_price is not None) and (entry_price > 0) and (liquidation_price > 0):
+            if side == 'long':
+                self.assert_static_error(liquidation_price < entry_price, 'isolated long liquidationPrice should be less than entryPrice', entry_price, liquidation_price)
+            elif side == 'short':
+                self.assert_static_error(liquidation_price > entry_price, 'isolated short liquidationPrice should be greater than entryPrice', entry_price, liquidation_price)
+        entry_margin = None
+        if collateral is not None:
+            if (unrealized_pnl is not None) and (collateral != initial_margin):
+                entry_margin = collateral - unrealized_pnl
+            else:
+                entry_margin = collateral
+        elif initial_margin is not None:
+            entry_margin = initial_margin
+        if (entry_margin is not None) and (entry_price is not None) and (liquidation_price is not None) and (contracts is not None) and (contract_size is not None) and (maintenance_margin is not None):
+            if (entry_margin > 0) and (entry_price > 0) and (liquidation_price > 0) and (contracts > 0) and (contract_size > 0) and (maintenance_margin > 0):
+                symbol = exchange.safe_string(entry, 'symbol')
+                market = exchange.safe_dict(exchange.markets, symbol) if (symbol is not None) else None
+                is_inverse = (market is not None) and exchange.safe_bool(market, 'inverse', False)
+                price_diff = 0
+                if is_inverse:
+                    inv_entry = 1 / entry_price
+                    inv_liq = 1 / liquidation_price
+                    price_diff = (inv_entry - inv_liq) if (inv_entry > inv_liq) else (inv_liq - inv_entry)
+                else:
+                    price_diff = (entry_price - liquidation_price) if (entry_price > liquidation_price) else (liquidation_price - entry_price)
+                loss_from_entry = price_diff * contracts * contract_size
+                calculated_mm = entry_margin - loss_from_entry
+                self.assert_static_error(calculated_mm > 0, 'isolated position remaining collateral at liquidationPrice should be greater than 0', maintenance_margin, calculated_mm)
+                mm_diff = (calculated_mm - maintenance_margin) if (calculated_mm > maintenance_margin) else (maintenance_margin - calculated_mm)
+                max_tolerance = entry_margin * 0.05
+                self.assert_static_error(mm_diff <= max_tolerance, 'isolated position maintenanceMargin does not match remaining collateral at liquidationPrice', maintenance_margin, calculated_mm)
+        return True
+
+    def assert_static_isolated_positions(self, exchange, method, output):
+        if (method == 'fetchPosition') or (method == 'fetchPositions') or (method == 'fetchPositionsForSymbol') or (method == 'fetchPositionsRisk'):
+            if isinstance(output, list):
+                output_length = len(output)
+                for i in range(0, output_length):
+                    self.assert_static_isolated_position(exchange, output[i])
+            elif exchange.is_dictionary(output):
+                self.assert_static_isolated_position(exchange, output)
         return True
 
     def assert_static_response_output(self, exchange, skip_keys, computed_result, stored_result):
@@ -1502,10 +1576,11 @@ class testMainClass:
         if self.info:
             dump('[INFO] STATIC REQUEST TEST:', method, ':', data['description'])
         try:
+            input_args = exchange.safe_list(data, 'input')
             if not is_sync():
-                await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(data['input']))
+                await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(input_args))
             else:
-                call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(data['input']))
+                call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(input_args))
         except Exception as e:
             if not (isinstance(e, InvalidProxySettings)):
                 raise e
@@ -1513,7 +1588,9 @@ class testMainClass:
             request_url = exchange.last_request_url
         try:
             call_output = exchange.safe_value(data, 'output')
-            self.assert_static_request_output(exchange, type, skip_keys, data['url'], request_url, call_output, output)
+            call_output_str = exchange.safe_string(data, 'output')
+            stored_url = exchange.safe_string(data, 'url')
+            self.assert_static_request_output(exchange, type, skip_keys, stored_url, request_url, call_output, output, call_output_str)
             # optional per-test header pinning. only the keys the fixture lists are compared, so a
             # fixture can pin one auth header without freezing the whole header set. this is the
             # only cross-language assertion on header *names*, which the php transpiler can
@@ -1547,18 +1624,28 @@ class testMainClass:
         if self.info:
             dump('[INFO] STATIC RESPONSE TEST:', method, ':', data['description'])
         try:
+            input_args = exchange.safe_list(data, 'input')
             if not is_sync():
-                unified_result = await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(data['input']))
+                unified_result = await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(input_args))
                 self.assert_static_response_output(mocked_exchange, skip_keys, unified_result, expected_result)
+                self.assert_static_isolated_positions(mocked_exchange, method, expected_result)
             else:
-                unified_result_sync = call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(data['input']))
+                unified_result_sync = call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(input_args))
                 self.assert_static_response_output(mocked_exchange, skip_keys, unified_result_sync, expected_result)
+                self.assert_static_isolated_positions(mocked_exchange, method, expected_result)
         except Exception as e:
             self.response_tests_failed = True
             error_message = '[' + self.lang + '][STATIC_RESPONSE]' + '[' + exchange.id + ']' + '[' + method + ']' + '[' + data['description'] + ']' + exception_message(e)
             dump('[TEST_FAILURE]' + error_message)
         set_fetch_response(exchange, None)  # reset state
         return True
+
+    def ws_request_was_sent(self, exchange, url, id):
+        sent_messages = get_ws_sent_messages(exchange, url)
+        for i in range(0, len(sent_messages)):
+            if exchange.safe_string(sent_messages[i], 'id') == id:
+                return True
+        return False
 
     async def inject_ws_messages(self, exchange, url, messages, sequential=False):
         # before every frame, wait until the watch flow is actually awaiting
@@ -1569,7 +1656,18 @@ class testMainClass:
             while not ws_client_has_pending_futures(exchange, url) and (waited < 5000):
                 await exchange.sleep(50)
                 waited = waited + 50
-            inject_ws_message(exchange, url, messages[i])
+            # a reply frame must not arrive before its request was sent, or it is dropped
+            frame_id = exchange.safe_string(messages[i], 'id')
+            waited_sent = 0
+            while (frame_id is not None) and not self.ws_request_was_sent(exchange, url, frame_id) and (waited_sent < 5000):
+                await exchange.sleep(50)
+                waited_sent = waited_sent + 50
+            # a frame given as { "binary": "<base16>" } is replayed as a binary frame (e.g. SBE)
+            frame = messages[i]
+            binary_frame = exchange.safe_string(frame, 'binary')
+            if binary_frame is not None:
+                frame = exchange.base16_to_binary(binary_frame)
+            inject_ws_message(exchange, url, frame)
             # threaded runtimes resolve futures on another thread — wait for
             # the consumed frame to settle so the pending check above does not
             # observe a stale future and burn the next frame early; frames
@@ -1644,7 +1742,7 @@ class testMainClass:
             dump('[INFO] STATIC WS TEST:', method, ':', data['description'])
         try:
             messages = exchange.safe_list(data, 'messages', [])
-            input = self.sanitize_data_input(data['input'])
+            input = self.sanitize_data_input(exchange.safe_list(data, 'input'))
             expected_results = exchange.safe_list(data, 'parsedResponses')
             if expected_results is not None:
                 # 'parsedResponses' asserts one result per successive watch
@@ -1674,14 +1772,15 @@ class testMainClass:
         return True
 
     async def test_exchange_ws_statically(self, exchange_name, exchange_data, test_name=None):
-        global_options = {} if exchange_data['options'] is None else exchange_data['options']
-        methods = {} if exchange_data['methods'] is None else exchange_data['methods']
+        exchange = self.init_offline_exchange(exchange_name, True)
+        global_options = exchange.safe_dict(exchange_data, 'options', {})
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
-                result = results[j]
+                result = exchange.safe_dict(results, j, {})
                 description = result['description']
                 if (test_name is not None) and (test_name != description):
                     continue
@@ -1713,6 +1812,12 @@ class testMainClass:
                 exchange.extend_exchange_options(global_options)
                 test_exchange_options = exchange.safe_value(result, 'options', {})
                 exchange.extend_exchange_options(test_exchange_options)
+                api_key = exchange.safe_string(result, 'apiKey')
+                if not exchange.is_empty_string(api_key):
+                    exchange.apiKey = str(api_key)
+                secret = exchange.safe_string(result, 'secret')
+                if not exchange.is_empty_string(secret):
+                    exchange.secret = str(secret)
                 skip_keys = self.effective_skip_keys(exchange, exchange_data, result)
                 await self.test_ws_statically(exchange, method, skip_keys, result)
                 if not is_sync():
@@ -1793,6 +1898,8 @@ class testMainClass:
         if exchange_name == 'grvt':
             options['apiKey'] = ''
             options['secret'] = ''
+        if exchange_name == 'backpack':
+            options['secret'] = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
         exchange = init_exchange(exchange_name, options, is_ws)
         if currencies is not None:
             exchange.currencies = currencies
@@ -1834,16 +1941,17 @@ class testMainClass:
             exchange.walletAddress = str(wallet_address)
         accounts = exchange.safe_list(exchange_data, 'accounts')
         if accounts is not None and accounts is not None:
-            exchange.accounts = accounts
+            # the field is a List<object>: assign the call, not the untyped local
+            exchange.accounts = exchange.safe_list(exchange_data, 'accounts')
         # exchange.options = exchange.deepExtend (exchange.options, globalOptions); # custom options to be used in the tests
         exchange.extend_exchange_options(global_options)
-        methods = exchange.safe_value(exchange_data, 'methods', {})
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
-                result = results[j]
+                result = exchange.safe_dict(results, j, {})
                 old_exchange_options = exchange.options  # snapshot options;
                 test_exchange_options = exchange.safe_value(result, 'options', {})
                 # exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); # custom options to be used in the tests
@@ -1893,16 +2001,16 @@ class testMainClass:
         wallet_address = exchange.safe_string(exchange_data, 'walletAddress')
         if not exchange.is_empty_string(wallet_address):
             exchange.walletAddress = str(wallet_address)
-        methods = exchange.safe_value(exchange_data, 'methods', {})
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         options = exchange.safe_value(exchange_data, 'options', {})
         # exchange.options = exchange.deepExtend (exchange.options, options); # custom options to be used in the tests
         exchange.extend_exchange_options(options)
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
-                result = results[j]
+                result = exchange.safe_dict(results, j, {})
                 description = exchange.safe_value(result, 'description')
                 old_exchange_options = exchange.options  # snapshot options;
                 test_exchange_options = exchange.safe_value(result, 'options', {})
@@ -1941,11 +2049,11 @@ class testMainClass:
         if test_name is not None:
             return 1
         sum = 0
-        methods = exchange_data['methods']
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             results_length = len(results)
             sum = exchange.sum(sum, results_length)
         return sum
@@ -2059,11 +2167,35 @@ class testMainClass:
         #  -----------------------------------------------------------------------------
         #  --- Init of brokerId tests functions-----------------------------------------
         #  -----------------------------------------------------------------------------
-        promises = [self.test_binance(), self.test_okx(), self.test_cryptocom(), self.test_bybit(), self.test_kucoin(), self.test_kucoinfutures(), self.test_bitget(), self.test_mexc(), self.test_htx(), self.test_woo(), self.test_bingx(), self.test_phemex(), self.test_blofin(), self.test_coinbaseinternational(), self.test_coinbase_advanced(), self.test_woofi_pro(), self.test_xt(), self.test_paradex(), self.test_hashkey(), self.test_cryptomus(), self.test_derive(), self.test_mode_trade(), self.test_backpack(), self.test_toobit(), self.test_weex(), self.test_foxbit(), self.test_bithumb(), self.test_extended()]
+        promises = [self.test_binance(), self.test_okx(), self.test_cryptocom(), self.test_bybit(), self.test_kucoin(), self.test_kucoinfutures(), self.test_bitget(), self.test_mexc(), self.test_htx(), self.test_woo(), self.test_bingx(), self.test_phemex(), self.test_blofin(), self.test_hyperliquid(), self.test_coinbaseinternational(), self.test_coinbase_advanced(), self.test_woofi_pro(), self.test_xt(), self.test_paradex(), self.test_hashkey(), self.test_cryptomus(), self.test_derive(), self.test_mode_trade(), self.test_backpack(), self.test_toobit(), self.test_weex(), self.test_foxbit(), self.test_bithumb(), self.test_extended(), self.test_bit2me()]
         await asyncio.gather(*promises)
         success_message = '[' + self.lang + '][TEST_SUCCESS] brokerId tests passed.'
         dump('[INFO]' + success_message)
         exit_script(0)
+        return True
+
+    async def test_bit2me(self):
+        exchange = self.init_offline_exchange('bit2me')
+        id = 'CCXT'
+        await exchange.load_markets()
+        assert exchange.options['brokerId'] == id, 'bit2me - brokerId not in options'
+        request = {}
+        try:
+            await exchange.create_order('BTC/USDC', 'limit', 'buy', 0.0001, 36000)
+        except Exception as e:
+            request = json_parse(exchange.last_request_body)
+        client_order_id = request['clientOrderId']
+        assert client_order_id.startswith(id + '-'), 'bit2me - clientOrderId: ' + client_order_id + ' does not start with the broker id ' + id
+        try:
+            await exchange.create_order('BTC/USDC', 'limit', 'buy', 0.0001, 36000, {
+                'clientOrderId': 'my-order',
+            })
+        except Exception as e:
+            request = json_parse(exchange.last_request_body)
+        custom_client_order_id = request['clientOrderId']
+        assert custom_client_order_id == 'my-order', 'bit2me - custom clientOrderId: ' + custom_client_order_id + ' should be sent as given, the broker id is only added when none is provided'
+        if not is_sync():
+            await close(exchange)
         return True
 
     async def test_binance(self):
@@ -2094,6 +2226,43 @@ class testMainClass:
         # inverse swap
         client_order_id_inverse = swap_inverse_order_request['newClientOrderId']
         assert client_order_id_inverse.startswith(inverse_swap_id), 'binance - swap clientOrderIdInverse: ' + client_order_id_inverse + ' does not start with swapId' + inverse_swap_id
+        # defaultType swap routes spot-style symbols by defaultSubType: unset or linear -> USDⓈ-M, inverse -> COIN-M
+        exchange.extend_exchange_options({
+            'defaultType': 'swap',
+        })
+        swap_no_sub_type_request = {}
+        try:
+            await exchange.create_order('BTC/USDT', 'limit', 'buy', 1, 20000)
+        except Exception as e:
+            swap_no_sub_type_request = self.urlencoded_to_dict(exchange.last_request_body)
+        swap_no_sub_type_id = swap_no_sub_type_request['newClientOrderId']
+        assert swap_no_sub_type_id.startswith(swap_id), 'binance - defaultType swap without subType clientOrderId: ' + swap_no_sub_type_id + ' does not start with swapId' + swap_id
+        exchange.extend_exchange_options({
+            'defaultSubType': 'linear',
+        })
+        swap_linear_request = {}
+        try:
+            await exchange.create_order('BTC/USDT', 'limit', 'buy', 1, 20000)
+        except Exception as e:
+            swap_linear_request = self.urlencoded_to_dict(exchange.last_request_body)
+        swap_linear_id = swap_linear_request['newClientOrderId']
+        assert swap_linear_id.startswith(swap_id), 'binance - defaultType swap linear clientOrderId: ' + swap_linear_id + ' does not start with swapId' + swap_id
+        exchange.extend_exchange_options({
+            'defaultSubType': 'inverse',
+        })
+        swap_inverse_request = {}
+        try:
+            await exchange.create_order('BTC/USD', 'limit', 'buy', 1, 20000)
+        except Exception as e:
+            swap_inverse_request = self.urlencoded_to_dict(exchange.last_request_body)
+        swap_inverse_id = swap_inverse_request['newClientOrderId']
+        assert swap_inverse_id.startswith(inverse_swap_id), 'binance - defaultType swap inverse clientOrderId: ' + swap_inverse_id + ' does not start with inverseSwapId' + inverse_swap_id
+        exchange.extend_exchange_options({
+            'defaultType': 'spot',
+        })
+        exchange.extend_exchange_options({
+            'defaultSubType': 'linear',
+        })
         # linear swap conditional order
         swap_algo_order_request = {}
         try:
@@ -2133,9 +2302,9 @@ class testMainClass:
             await exchange.create_orders(orders)
         except Exception as e:
             create_orders_request = self.urlencoded_to_dict(exchange.last_request_body)
-        batch_orders = create_orders_request['batchOrders']
+        batch_orders = exchange.safe_list(create_orders_request, 'batchOrders', [])
         for i in range(0, len(batch_orders)):
-            current = batch_orders[i]
+            current = exchange.safe_dict(batch_orders, i, {})
             current_client_order_id = current['newClientOrderId']
             assert current_client_order_id.startswith(swap_id), 'binance createOrders - clientOrderId: ' + current_client_order_id + ' does not start with swapId' + swap_id
         # linear conditional orders cannot be batched
@@ -2194,6 +2363,15 @@ class testMainClass:
             inverse_future_order_request = self.urlencoded_to_dict(exchange.last_request_body)
         client_order_id_inverse_future = inverse_future_order_request['newClientOrderId']
         assert client_order_id_inverse_future.startswith(inverse_swap_id), 'binance - inverse future clientOrderId: ' + client_order_id_inverse_future + ' does not start with inverseSwapId' + inverse_swap_id
+        # the option api takes clientOrderId instead of newClientOrderId
+        option_order_request = {}
+        try:
+            await exchange.create_order('ETH/USDT:USDT-231229-800-C', 'limit', 'buy', 1, 100)
+        except Exception as e:
+            option_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+        option_client_order_id = exchange.safe_string(option_order_request, 'clientOrderId')
+        assert option_client_order_id is not None, 'binance - option order must send clientOrderId'
+        assert option_client_order_id.startswith(inverse_swap_id), 'binance - option clientOrderId: ' + option_client_order_id + ' does not start with the option broker id ' + inverse_swap_id
         # the implicit order endpoints inject the broker id of their api section
         # skipped in the sync flavours: callExchangeMethodDynamically is async-only there
         if not is_sync():
@@ -2248,6 +2426,343 @@ class testMainClass:
             implicit_fapi_client_algo_id = exchange.safe_string(implicit_fapi_algo_order_request, 'clientAlgoId')
             assert implicit_fapi_client_algo_id is not None, 'binance - implicit fapi algo order must inject clientAlgoId'
             assert implicit_fapi_client_algo_id.startswith(swap_id), 'binance - implicit fapi clientAlgoId: ' + implicit_fapi_client_algo_id + ' does not start with swapId' + swap_id
+            # the papi order endpoints resolve the broker id from the path, not from the api section
+            implicit_papi_um_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostUmOrder', [{
+    'symbol': 'ETHUSDT',
+    'side': 'SELL',
+    'type': 'LIMIT',
+    'quantity': '1',
+    'price': '4100',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_papi_um_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_papi_um_client_order_id = exchange.safe_string(implicit_papi_um_order_request, 'newClientOrderId')
+            assert implicit_papi_um_client_order_id is not None, 'binance - implicit papi um order must inject newClientOrderId'
+            assert implicit_papi_um_client_order_id.startswith(swap_id), 'binance - implicit papi um clientOrderId: ' + implicit_papi_um_client_order_id + ' does not start with swapId' + swap_id
+            implicit_papi_cm_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostCmOrder', [{
+    'symbol': 'ETHUSD_PERP',
+    'side': 'SELL',
+    'type': 'LIMIT',
+    'quantity': '1',
+    'price': '4100',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_papi_cm_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_papi_cm_client_order_id = exchange.safe_string(implicit_papi_cm_order_request, 'newClientOrderId')
+            assert implicit_papi_cm_client_order_id is not None, 'binance - implicit papi cm order must inject newClientOrderId'
+            assert implicit_papi_cm_client_order_id.startswith(inverse_swap_id), 'binance - implicit papi cm clientOrderId: ' + implicit_papi_cm_client_order_id + ' does not start with inverseSwapId' + inverse_swap_id
+            implicit_papi_margin_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostMarginOrder', [{
+    'symbol': 'BTCUSDT',
+    'side': 'BUY',
+    'type': 'LIMIT',
+    'quantity': '0.001',
+    'price': '20000',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_papi_margin_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_papi_margin_client_order_id = exchange.safe_string(implicit_papi_margin_order_request, 'newClientOrderId')
+            assert implicit_papi_margin_client_order_id is not None, 'binance - implicit papi margin order must inject newClientOrderId'
+            assert implicit_papi_margin_client_order_id.startswith(spot_id), 'binance - implicit papi margin clientOrderId: ' + implicit_papi_margin_client_order_id + ' does not start with spotId' + spot_id
+            implicit_sapi_margin_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'sapiPostMarginOrder', [{
+    'symbol': 'BTCUSDT',
+    'side': 'BUY',
+    'type': 'LIMIT',
+    'quantity': '0.001',
+    'price': '20000',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_sapi_margin_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_sapi_margin_client_order_id = exchange.safe_string(implicit_sapi_margin_order_request, 'newClientOrderId')
+            assert implicit_sapi_margin_client_order_id is not None, 'binance - implicit sapi margin order must inject newClientOrderId'
+            assert implicit_sapi_margin_client_order_id.startswith(spot_id), 'binance - implicit sapi margin clientOrderId: ' + implicit_sapi_margin_client_order_id + ' does not start with spotId' + spot_id
+            # the papi um algo order endpoint takes clientAlgoId
+            implicit_papi_um_algo_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostUmAlgoOrder', [{
+    'symbol': 'ETHUSDT',
+    'side': 'SELL',
+    'algoType': 'CONDITIONAL',
+    'type': 'STOP',
+    'quantity': '1',
+    'price': '4100',
+    'triggerPrice': '4200',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_papi_um_algo_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_papi_um_client_algo_id = exchange.safe_string(implicit_papi_um_algo_order_request, 'clientAlgoId')
+            assert implicit_papi_um_client_algo_id is not None, 'binance - implicit papi um algo order must inject clientAlgoId'
+            assert implicit_papi_um_client_algo_id.startswith(swap_id), 'binance - implicit papi um clientAlgoId: ' + implicit_papi_um_client_algo_id + ' does not start with swapId' + swap_id
+            # the papi cm conditional order endpoint takes newClientStrategyId
+            implicit_papi_cm_conditional_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostCmConditionalOrder', [{
+    'symbol': 'ETHUSD_PERP',
+    'side': 'SELL',
+    'strategyType': 'STOP',
+    'quantity': '1',
+    'price': '4100',
+    'stopPrice': '4200',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_papi_cm_conditional_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_papi_cm_strategy_id = exchange.safe_string(implicit_papi_cm_conditional_order_request, 'newClientStrategyId')
+            assert implicit_papi_cm_strategy_id is not None, 'binance - implicit papi cm conditional order must inject newClientStrategyId'
+            assert implicit_papi_cm_strategy_id.startswith(inverse_swap_id), 'binance - implicit papi cm newClientStrategyId: ' + implicit_papi_cm_strategy_id + ' does not start with inverseSwapId' + inverse_swap_id
+            implicit_papi_um_conditional_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostUmConditionalOrder', [{
+    'symbol': 'ETHUSDT',
+    'side': 'SELL',
+    'strategyType': 'STOP',
+    'quantity': '1',
+    'price': '4100',
+    'stopPrice': '4200',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_papi_um_conditional_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_papi_um_strategy_id = exchange.safe_string(implicit_papi_um_conditional_order_request, 'newClientStrategyId')
+            assert implicit_papi_um_strategy_id is not None, 'binance - implicit papi um conditional order must inject newClientStrategyId'
+            assert implicit_papi_um_strategy_id.startswith(swap_id), 'binance - implicit papi um newClientStrategyId: ' + implicit_papi_um_strategy_id + ' does not start with swapId' + swap_id
+            # the eapi order endpoints take clientOrderId
+            implicit_eapi_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'eapiPrivatePostOrder', [{
+    'symbol': 'ETH-231229-800-C',
+    'side': 'BUY',
+    'type': 'LIMIT',
+    'quantity': '1',
+    'price': '100',
+}])
+            except Exception as e:
+                implicit_eapi_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_eapi_client_order_id = exchange.safe_string(implicit_eapi_order_request, 'clientOrderId')
+            assert implicit_eapi_client_order_id is not None, 'binance - implicit eapi order must inject clientOrderId'
+            assert implicit_eapi_client_order_id.startswith(inverse_swap_id), 'binance - implicit eapi clientOrderId: ' + implicit_eapi_client_order_id + ' does not start with the option broker id ' + inverse_swap_id
+            implicit_eapi_batch_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'eapiPrivatePostBatchOrders', [{
+    'batchOrders': [{
+    'symbol': 'ETH-231229-800-C',
+    'side': 'BUY',
+    'type': 'LIMIT',
+    'quantity': '1',
+    'price': '100',
+}],
+}])
+            except Exception as e:
+                implicit_eapi_batch_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_eapi_batch_orders = exchange.safe_list(implicit_eapi_batch_request, 'batchOrders', [])
+            implicit_eapi_batch_order = exchange.safe_dict(implicit_eapi_batch_orders, 0, {})
+            implicit_eapi_batch_client_order_id = exchange.safe_string(implicit_eapi_batch_order, 'clientOrderId')
+            assert implicit_eapi_batch_client_order_id is not None, 'binance - implicit eapi batch order must inject clientOrderId'
+            assert implicit_eapi_batch_client_order_id.startswith(inverse_swap_id), 'binance - implicit eapi batch clientOrderId: ' + implicit_eapi_batch_client_order_id + ' does not start with the option broker id ' + inverse_swap_id
+            # the equity order endpoint takes clientOrderId
+            implicit_equity_order_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'sapiPostEquityOrderPlace', [{
+    'symbol': 'AAPLUSDC',
+    'side': 'BUY',
+    'orderType': 'LIMIT',
+    'quantity': '1',
+    'price': '100',
+    'timeInForce': 'GTC',
+}])
+            except Exception as e:
+                implicit_equity_order_request = self.urlencoded_to_dict(exchange.last_request_body)
+            implicit_equity_client_order_id = exchange.safe_string(implicit_equity_order_request, 'clientOrderId')
+            assert implicit_equity_client_order_id is not None, 'binance - implicit equity order must inject clientOrderId'
+            assert implicit_equity_client_order_id.startswith(spot_id), 'binance - implicit equity clientOrderId: ' + implicit_equity_client_order_id + ' does not start with spotId' + spot_id
+            # the order list endpoints inject a listClientOrderId and one client order id per leg
+            implicit_oco_list_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderListOco', [{
+    'symbol': 'BTCUSDT',
+    'side': 'SELL',
+    'quantity': '0.001',
+    'abovePrice': '110000',
+    'aboveType': 'LIMIT_MAKER',
+    'belowType': 'STOP_LOSS',
+    'belowStopPrice': '95000',
+}])
+            except Exception as e:
+                implicit_oco_list_request = self.urlencoded_to_dict(exchange.last_request_body)
+            oco_list_client_order_id = exchange.safe_string(implicit_oco_list_request, 'listClientOrderId')
+            oco_above_client_order_id = exchange.safe_string(implicit_oco_list_request, 'aboveClientOrderId')
+            oco_below_client_order_id = exchange.safe_string(implicit_oco_list_request, 'belowClientOrderId')
+            assert oco_list_client_order_id is not None, 'binance - implicit oco list must inject listClientOrderId'
+            assert oco_list_client_order_id.startswith(spot_id), 'binance - implicit oco listClientOrderId: ' + oco_list_client_order_id + ' does not start with spotId' + spot_id
+            assert (oco_above_client_order_id is not None) and (oco_above_client_order_id.startswith(spot_id)), 'binance - implicit oco aboveClientOrderId must inject the spot broker id'
+            assert (oco_below_client_order_id is not None) and (oco_below_client_order_id.startswith(spot_id)), 'binance - implicit oco belowClientOrderId must inject the spot broker id'
+            implicit_otoco_list_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderListOtoco', [{
+    'symbol': 'BTCUSDT',
+    'workingType': 'LIMIT',
+    'workingSide': 'BUY',
+    'workingPrice': '100000',
+    'workingQuantity': '0.001',
+    'pendingSide': 'SELL',
+    'pendingQuantity': '0.001',
+    'pendingAboveType': 'LIMIT_MAKER',
+    'pendingAbovePrice': '110000',
+    'pendingBelowType': 'STOP_LOSS',
+    'pendingBelowStopPrice': '95000',
+}])
+            except Exception as e:
+                implicit_otoco_list_request = self.urlencoded_to_dict(exchange.last_request_body)
+            otoco_working_client_order_id = exchange.safe_string(implicit_otoco_list_request, 'workingClientOrderId')
+            otoco_pending_above_client_order_id = exchange.safe_string(implicit_otoco_list_request, 'pendingAboveClientOrderId')
+            otoco_pending_below_client_order_id = exchange.safe_string(implicit_otoco_list_request, 'pendingBelowClientOrderId')
+            assert (otoco_working_client_order_id is not None) and (otoco_working_client_order_id.startswith(spot_id)), 'binance - implicit otoco workingClientOrderId must inject the spot broker id'
+            assert (otoco_pending_above_client_order_id is not None) and (otoco_pending_above_client_order_id.startswith(spot_id)), 'binance - implicit otoco pendingAboveClientOrderId must inject the spot broker id'
+            assert (otoco_pending_below_client_order_id is not None) and (otoco_pending_below_client_order_id.startswith(spot_id)), 'binance - implicit otoco pendingBelowClientOrderId must inject the spot broker id'
+            implicit_sapi_margin_oco_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'sapiPostMarginOrderOco', [{
+    'symbol': 'BTCUSDT',
+    'side': 'SELL',
+    'quantity': '0.001',
+    'price': '110000',
+    'stopPrice': '95000',
+}])
+            except Exception as e:
+                implicit_sapi_margin_oco_request = self.urlencoded_to_dict(exchange.last_request_body)
+            sapi_margin_oco_limit_client_order_id = exchange.safe_string(implicit_sapi_margin_oco_request, 'limitClientOrderId')
+            sapi_margin_oco_stop_client_order_id = exchange.safe_string(implicit_sapi_margin_oco_request, 'stopClientOrderId')
+            assert (sapi_margin_oco_limit_client_order_id is not None) and (sapi_margin_oco_limit_client_order_id.startswith(spot_id)), 'binance - implicit sapi margin oco limitClientOrderId must inject the spot broker id'
+            assert (sapi_margin_oco_stop_client_order_id is not None) and (sapi_margin_oco_stop_client_order_id.startswith(spot_id)), 'binance - implicit sapi margin oco stopClientOrderId must inject the spot broker id'
+            implicit_papi_margin_oco_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'papiPostMarginOrderOco', [{
+    'symbol': 'BTCUSDT',
+    'side': 'SELL',
+    'quantity': '0.001',
+    'price': '110000',
+    'stopPrice': '95000',
+}])
+            except Exception as e:
+                implicit_papi_margin_oco_request = self.urlencoded_to_dict(exchange.last_request_body)
+            papi_margin_oco_list_client_order_id = exchange.safe_string(implicit_papi_margin_oco_request, 'listClientOrderId')
+            assert (papi_margin_oco_list_client_order_id is not None) and (papi_margin_oco_list_client_order_id.startswith(spot_id)), 'binance - implicit papi margin oco listClientOrderId must inject the spot broker id'
+            papi_margin_oco_limit_client_order_id = exchange.safe_string(implicit_papi_margin_oco_request, 'limitClientOrderId')
+            papi_margin_oco_stop_client_order_id = exchange.safe_string(implicit_papi_margin_oco_request, 'stopClientOrderId')
+            assert (papi_margin_oco_limit_client_order_id is not None) and (papi_margin_oco_limit_client_order_id.startswith(spot_id)), 'binance - implicit papi margin oco limitClientOrderId must inject the spot broker id'
+            assert (papi_margin_oco_stop_client_order_id is not None) and (papi_margin_oco_stop_client_order_id.startswith(spot_id)), 'binance - implicit papi margin oco stopClientOrderId must inject the spot broker id'
+            implicit_legacy_oco_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderOco', [{
+    'symbol': 'BTCUSDT',
+    'side': 'SELL',
+    'quantity': '0.001',
+    'price': '110000',
+    'stopPrice': '95000',
+}])
+            except Exception as e:
+                implicit_legacy_oco_request = self.urlencoded_to_dict(exchange.last_request_body)
+            legacy_oco_list_client_order_id = exchange.safe_string(implicit_legacy_oco_request, 'listClientOrderId')
+            legacy_oco_limit_client_order_id = exchange.safe_string(implicit_legacy_oco_request, 'limitClientOrderId')
+            legacy_oco_stop_client_order_id = exchange.safe_string(implicit_legacy_oco_request, 'stopClientOrderId')
+            assert (legacy_oco_list_client_order_id is not None) and (legacy_oco_list_client_order_id.startswith(spot_id)), 'binance - implicit legacy oco listClientOrderId must inject the spot broker id'
+            assert (legacy_oco_limit_client_order_id is not None) and (legacy_oco_limit_client_order_id.startswith(spot_id)), 'binance - implicit legacy oco limitClientOrderId must inject the spot broker id'
+            assert (legacy_oco_stop_client_order_id is not None) and (legacy_oco_stop_client_order_id.startswith(spot_id)), 'binance - implicit legacy oco stopClientOrderId must inject the spot broker id'
+            implicit_oto_list_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderListOto', [{
+    'symbol': 'BTCUSDT',
+    'workingType': 'LIMIT',
+    'workingSide': 'BUY',
+    'workingPrice': '100000',
+    'workingQuantity': '0.001',
+    'pendingType': 'MARKET',
+    'pendingSide': 'SELL',
+    'pendingQuantity': '0.001',
+}])
+            except Exception as e:
+                implicit_oto_list_request = self.urlencoded_to_dict(exchange.last_request_body)
+            oto_list_client_order_id = exchange.safe_string(implicit_oto_list_request, 'listClientOrderId')
+            oto_working_client_order_id = exchange.safe_string(implicit_oto_list_request, 'workingClientOrderId')
+            oto_pending_client_order_id = exchange.safe_string(implicit_oto_list_request, 'pendingClientOrderId')
+            assert (oto_list_client_order_id is not None) and (oto_list_client_order_id.startswith(spot_id)), 'binance - implicit oto listClientOrderId must inject the spot broker id'
+            assert (oto_working_client_order_id is not None) and (oto_working_client_order_id.startswith(spot_id)), 'binance - implicit oto workingClientOrderId must inject the spot broker id'
+            assert (oto_pending_client_order_id is not None) and (oto_pending_client_order_id.startswith(spot_id)), 'binance - implicit oto pendingClientOrderId must inject the spot broker id'
+            implicit_opo_list_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderListOpo', [{
+    'symbol': 'BTCUSDT',
+    'workingType': 'LIMIT',
+    'workingSide': 'BUY',
+    'workingPrice': '100000',
+    'workingQuantity': '0.001',
+    'pendingType': 'MARKET',
+    'pendingSide': 'SELL',
+    'pendingQuantity': '0.001',
+}])
+            except Exception as e:
+                implicit_opo_list_request = self.urlencoded_to_dict(exchange.last_request_body)
+            opo_list_client_order_id = exchange.safe_string(implicit_opo_list_request, 'listClientOrderId')
+            opo_working_client_order_id = exchange.safe_string(implicit_opo_list_request, 'workingClientOrderId')
+            opo_pending_client_order_id = exchange.safe_string(implicit_opo_list_request, 'pendingClientOrderId')
+            assert (opo_list_client_order_id is not None) and (opo_list_client_order_id.startswith(spot_id)), 'binance - implicit opo listClientOrderId must inject the spot broker id'
+            assert (opo_working_client_order_id is not None) and (opo_working_client_order_id.startswith(spot_id)), 'binance - implicit opo workingClientOrderId must inject the spot broker id'
+            assert (opo_pending_client_order_id is not None) and (opo_pending_client_order_id.startswith(spot_id)), 'binance - implicit opo pendingClientOrderId must inject the spot broker id'
+            implicit_opoco_list_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderListOpoco', [{
+    'symbol': 'BTCUSDT',
+    'workingType': 'LIMIT',
+    'workingSide': 'BUY',
+    'workingPrice': '100000',
+    'workingQuantity': '0.001',
+    'pendingSide': 'SELL',
+    'pendingQuantity': '0.001',
+    'pendingAboveType': 'LIMIT_MAKER',
+    'pendingAbovePrice': '110000',
+    'pendingBelowType': 'STOP_LOSS',
+    'pendingBelowStopPrice': '95000',
+}])
+            except Exception as e:
+                implicit_opoco_list_request = self.urlencoded_to_dict(exchange.last_request_body)
+            opoco_list_client_order_id = exchange.safe_string(implicit_opoco_list_request, 'listClientOrderId')
+            opoco_working_client_order_id = exchange.safe_string(implicit_opoco_list_request, 'workingClientOrderId')
+            opoco_pending_above_client_order_id = exchange.safe_string(implicit_opoco_list_request, 'pendingAboveClientOrderId')
+            opoco_pending_below_client_order_id = exchange.safe_string(implicit_opoco_list_request, 'pendingBelowClientOrderId')
+            assert (opoco_list_client_order_id is not None) and (opoco_list_client_order_id.startswith(spot_id)), 'binance - implicit opoco listClientOrderId must inject the spot broker id'
+            assert (opoco_working_client_order_id is not None) and (opoco_working_client_order_id.startswith(spot_id)), 'binance - implicit opoco workingClientOrderId must inject the spot broker id'
+            assert (opoco_pending_above_client_order_id is not None) and (opoco_pending_above_client_order_id.startswith(spot_id)), 'binance - implicit opoco pendingAboveClientOrderId must inject the spot broker id'
+            assert (opoco_pending_below_client_order_id is not None) and (opoco_pending_below_client_order_id.startswith(spot_id)), 'binance - implicit opoco pendingBelowClientOrderId must inject the spot broker id'
+            # the cancel-replace endpoint creates a new order and takes newClientOrderId for it
+            implicit_cancel_replace_request = {}
+            try:
+                await call_exchange_method_dynamically(exchange, 'privatePostOrderCancelReplace', [{
+    'symbol': 'BTCUSDT',
+    'side': 'BUY',
+    'type': 'LIMIT',
+    'quantity': '0.001',
+    'price': '20000',
+    'timeInForce': 'GTC',
+    'cancelReplaceMode': 'STOP_ON_FAILURE',
+    'cancelOrderId': '12345',
+}])
+            except Exception as e:
+                implicit_cancel_replace_request = self.urlencoded_to_dict(exchange.last_request_body)
+            cancel_replace_client_order_id = exchange.safe_string(implicit_cancel_replace_request, 'newClientOrderId')
+            assert cancel_replace_client_order_id is not None, 'binance - implicit cancel-replace must inject newClientOrderId'
+            assert cancel_replace_client_order_id.startswith(spot_id), 'binance - implicit cancel-replace newClientOrderId: ' + cancel_replace_client_order_id + ' does not start with spotId' + spot_id
         if not is_sync():
             await close(exchange)
         return True
@@ -2260,19 +2775,21 @@ class testMainClass:
             await exchange.create_order('BTC/USDT', 'limit', 'buy', 1, 20000)
         except Exception as e:
             spot_order_request = json_parse(exchange.last_request_body)
-        client_order_id = spot_order_request[0]['clOrdId']  # returns order inside array
+        spot_order = exchange.safe_dict(spot_order_request, 0, {})
+        client_order_id = spot_order['clOrdId']  # returns order inside array
         id_string = str(id)
         assert client_order_id.startswith(id_string), 'okx - spot clientOrderId: ' + client_order_id + ' does not start with id: ' + id_string
-        spot_tag = spot_order_request[0]['tag']
+        spot_tag = spot_order['tag']
         assert spot_tag == id, 'okx - id: ' + id + ' different from spot tag: ' + spot_tag
         swap_order_request = {}
         try:
             await exchange.create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000)
         except Exception as e:
             swap_order_request = json_parse(exchange.last_request_body)
-        client_order_id_swap = swap_order_request[0]['clOrdId']
+        swap_order = exchange.safe_dict(swap_order_request, 0, {})
+        client_order_id_swap = swap_order['clOrdId']
         assert client_order_id_swap.startswith(id_string), 'okx - swap clientOrderId: ' + client_order_id_swap + ' does not start with id: ' + id_string
-        swap_tag = swap_order_request[0]['tag']
+        swap_tag = swap_order['tag']
         assert swap_tag == id, 'okx - id: ' + id + ' different from swap tag: ' + swap_tag
         if not is_sync():
             await close(exchange)
@@ -2287,7 +2804,8 @@ class testMainClass:
             await exchange.create_order('BTC/USDT', 'limit', 'buy', 1, 20000)
         except Exception as e:
             request = json_parse(exchange.last_request_body)
-        broker_id = request['params']['broker_id']
+        request_params = exchange.safe_dict(request, 'params', {})
+        broker_id = request_params['broker_id']
         assert broker_id == id, 'cryptocom - id: ' + id + ' different from  broker_id: ' + broker_id
         if not is_sync():
             await close(exchange)
@@ -2399,12 +2917,15 @@ class testMainClass:
         exchange = self.init_offline_exchange('kucoin')
         exchange.options['uta'] = False  # prevents fetching account mode inside createOrder
         req_headers = {}
-        spot_id = exchange.options['partner']['spot']['id']
-        spot_key = exchange.options['partner']['spot']['key']
+        partner = exchange.safe_dict(exchange.options, 'partner', {})
+        partner_spot = exchange.safe_dict(partner, 'spot', {})
+        partner_future = exchange.safe_dict(partner, 'future', {})
+        spot_id = partner_spot['id']
+        spot_key = partner_spot['key']
         assert spot_id == 'ccxt', 'kucoin - id: ' + spot_id + ' not in options'
         assert spot_key == '9e58cc35-5b5e-4133-92ec-166e3f077cb8', 'kucoin - key: ' + spot_key + ' not in options.'
-        future_id = exchange.options['partner']['future']['id']
-        future_key = exchange.options['partner']['future']['key']
+        future_id = partner_future['id']
+        future_key = partner_future['key']
         assert future_id == 'ccxtfutures', 'kucoin - id: ' + future_id + ' not in options.'
         assert future_key == '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoin - key: ' + future_key + ' not in options.'
         try:
@@ -2442,8 +2963,10 @@ class testMainClass:
         exchange = self.init_offline_exchange('kucoinfutures')
         req_headers = {}
         id = 'ccxtfutures'
-        future_id = exchange.options['partner']['future']['id']
-        future_key = exchange.options['partner']['future']['key']
+        partner = exchange.safe_dict(exchange.options, 'partner', {})
+        partner_future = exchange.safe_dict(partner, 'future', {})
+        future_id = partner_future['id']
+        future_key = partner_future['key']
         assert future_id == id, 'kucoinfutures - id: ' + future_id + ' not in options.'
         assert future_key == '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoinfutures - key: ' + future_key + ' not in options.'
         try:
@@ -2593,34 +3116,48 @@ class testMainClass:
             await close(exchange)
         return True
 
-    # async testHyperliquid () {
-    #     const exchange = this.initOfflineExchange ('hyperliquid');
-    #     const id = '1';
-    #     let request: NullableDict = undefined;
-    #     try {
-    #         await exchange.createOrder ('SOL/USDC:USDC', 'limit', 'buy', 1, 100);
-    #     } catch (e) {
-    #         request = jsonParse (exchange.last_request_body);
-    #     }
-    #     const brokerId = (request['action']['brokerCode']).toString ();
-    #     assert (brokerId === id, 'hyperliquid - brokerId: ' + brokerId + ' does not start with id: ' + id);
-    #     if (!isSync ()) {
-    #         await close (exchange);
-    #     }
-    #     return true;
-    # }
+    async def test_hyperliquid(self):
+        exchange = self.init_offline_exchange('hyperliquid')
+        exchange.options['approvedBuilderFee'] = True
+        id = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6'.lower()
+        request = {}
+        try:
+            await exchange.create_order('SOL/USDC:USDC', 'limit', 'buy', 1, 100)
+        except Exception as e:
+            request = json_parse(exchange.last_request_body)
+        action = exchange.safe_dict(request, 'action', {})
+        builder = exchange.safe_dict(action, 'builder', {})
+        broker_id = str((builder['b']))
+        assert broker_id == id, 'hyperliquid - brokerId: ' + broker_id + ' does not start with id: ' + id
+        if not is_sync():
+            await close(exchange)
+        return True
+
     async def test_coinbaseinternational(self):
         exchange = self.init_offline_exchange('coinbaseinternational')
+        # ECDSA (P-256) auth-token signing needs a hex-encoded secret, unlike the generic dummy one
+        exchange.secret = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+        # pre-seed the gateway access token so createOrder signs the order directly instead of
+        # making a prior (offline-unreachable) public/auth network call
+        exchange.token = 'token'
+        token_expires = exchange.milliseconds() + 100000
+        exchange.options['v2TokenExpires'] = token_expires
         exchange.options['portfolio'] = 'random'
-        id = 'nfqkvdjp'
+        id = 'ccxt'
         assert exchange.options['brokerId'] == id, 'id not in options'
-        request = {}
+        client_order_id = None
         try:
             await exchange.create_order('BTC/USDC:USDC', 'limit', 'buy', 1, 20000)
         except Exception as e:
-            request = json_parse(exchange.last_request_body)
-        client_order_id = request['client_order_id']
-        assert client_order_id.startswith(str(id)), 'clientOrderId does not start with id'
+            # buy/sell are GET endpoints, so the label is in the query string, not a JSON body
+            url = exchange.last_request_url
+            url_parts = url.split('?')
+            assert len(url_parts) > 1, 'last_request_url has no query string: ' + url
+            query_str = exchange.safe_string(url_parts, 1)
+            query = self.urlencoded_to_dict(query_str)
+            client_order_id = query['label']
+        # the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
+        assert client_order_id is not None and client_order_id.startswith(id + '-'), 'clientOrderId ' + client_order_id + ' does not start with the brokerId prefix ' + id + '-'
         if not is_sync():
             await close(exchange)
         return True

@@ -46,7 +46,7 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -54,8 +54,8 @@ public partial class gemini : ccxt.gemini
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string messageHash = ("trades:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
+        string messageHash = ("trades:" + this.safeString(market, "symbol", ""));
+        string? marketId = this.safeString(market, "id");
         if ((marketId == null))
         {
             throw new ArgumentsRequired ((this.id + " watchTrades() marketId is required")) ;
@@ -67,8 +67,8 @@ public partial class gemini : ccxt.gemini
     { "symbols", new List<object> {marketId.ToUpper()} },
 }} },
         };
-        string subscribeHash = ("l2:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string? wsUrl = this.safeString((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws");
+        string subscribeHash = ("l2:" + this.safeString(market, "symbol", ""));
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         if ((wsUrl == null))
         {
             throw new ExchangeError ((this.id + " watchTrades() has no websocket url")) ;
@@ -78,7 +78,7 @@ public partial class gemini : ccxt.gemini
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)trades.getLimit((market.ContainsKey("symbol") ? market["symbol"] : null), limit));
+            limitResolved = trades.getLimit((market.ContainsKey("symbol") ? market["symbol"] : null), limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
@@ -94,21 +94,21 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object trades = await this.helperForWatchMultipleConstruct("trades", symbols, parameters);
-        List<object> first = this.safeList(trades, 0);
+        ccxt.pro.ArrayCache trades = await this.helperForWatchMultipleConstruct<ccxt.pro.ArrayCache>("trades", symbols, parameters);
+        IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit));
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
-    public override ccxt.Trade parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // regular v2 trade
@@ -169,7 +169,7 @@ public partial class gemini : ccxt.gemini
         }, market);
     }
 
-    public virtual void handleTrade(WebSocketClient client, object message)
+    public virtual void handleTrade(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -195,11 +195,11 @@ public partial class gemini : ccxt.gemini
             }
         }
         stored.append(ccxt.BaseExchange.FromTrade(trade));
-        string messageHash = ("trades:" + symbol);
+        string messageHash = ("trades:" + this.safeString(ccxt.BaseExchange.FromTrade(trade), "symbol", ""));
         client.resolve(stored, messageHash);
     }
 
-    public virtual void handleTrades(WebSocketClient client, object message)
+    public virtual void handleTrades(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -243,7 +243,7 @@ public partial class gemini : ccxt.gemini
         List<object> trades = this.safeList(message, "trades");
         if ((trades != null))
         {
-            string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbol = this.safeString(market, "symbol", "");
             Int64? tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
             ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
             if ((stored == null))
@@ -253,7 +253,7 @@ public partial class gemini : ccxt.gemini
             }
             for (int i = 0; i < trades.Count; i++)
             {
-                ccxt.Trade trade = this.parseWsTrade(trades[i], market);
+                ccxt.Trade trade = this.parseWsTrade(this.safeValue(trades, i), market);
                 stored.append(ccxt.BaseExchange.FromTrade(trade));
             }
             string messageHash = ("trades:" + symbol);
@@ -261,37 +261,35 @@ public partial class gemini : ccxt.gemini
         }
     }
 
-    public virtual void handleTradesForMultidata(WebSocketClient client, IList<object> trades, object timestamp)
+    public virtual void handleTradesForMultidata(WebSocketClient client, IList<object> trades, Int64? timestamp)
     {
-        if ((trades != null))
+        Int64? tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
+        Dictionary<string, object> storesForSymbols = new Dictionary<string, object>() {};
+        for (int i = 0; i < (trades?.Count ?? 0); i++)
         {
-            Int64? tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
-            Dictionary<string, object> storesForSymbols = new Dictionary<string, object>() {};
-            for (int i = 0; i < (trades?.Count ?? 0); i++)
+            IDictionary<string, object> rawTrade = this.safeDict(trades, i, new Dictionary<string, object>() {});
+            string marketId = this.safeString(rawTrade, "symbol", "").ToLower();
+            Dictionary<string, object> market = this.safeMarket(marketId);
+            string? symbol = this.safeString(market, "symbol", "");
+            ccxt.Trade trade = this.parseWsTrade(rawTrade, market);
+            trade.timestamp = ccxt.BaseExchange.StructInt64(timestamp);
+            trade.datetime = ccxt.BaseExchange.StructString(this.iso8601(timestamp));
+            ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
+            if ((stored == null))
             {
-                object marketId = getValue((trades != null && i < trades.Count ? trades[i] : null), "symbol");
-                Dictionary<string, object> market = this.safeMarket(((string)marketId).ToLower());
-                string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-                ccxt.Trade trade = this.parseWsTrade((trades != null && i < trades.Count ? trades[i] : null), market);
-                trade.timestamp = ccxt.BaseExchange.StructInt64(timestamp);
-                trade.datetime = ccxt.BaseExchange.StructString(this.iso8601(timestamp));
-                ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
-                if ((stored == null))
-                {
-                    stored = new ArrayCache(tradesLimit);
-                    this.trades[(string)symbol] = stored;
-                }
-                stored.append(ccxt.BaseExchange.FromTrade(trade));
-                storesForSymbols[(string)symbol] = stored;
+                stored = new ArrayCache(tradesLimit);
+                this.trades[(string)symbol] = stored;
             }
-            List<object> symbols = new List<object>(storesForSymbols.Keys);
-            for (int i = 0; i < symbols.Count; i++)
-            {
-                string? symbol = ((string)symbols[i]);
-                object stored = (symbol != null && storesForSymbols.ContainsKey(symbol) ? storesForSymbols[symbol] : null);
-                string messageHash = ("trades:" + symbol);
-                client.resolve(stored, messageHash);
-            }
+            stored.append(ccxt.BaseExchange.FromTrade(trade));
+            storesForSymbols[(string)symbol] = stored;
+        }
+        List<object> symbols = new List<object>(storesForSymbols.Keys);
+        for (int i = 0; i < symbols.Count; i++)
+        {
+            string? symbol = ((string)symbols[i]);
+            ccxt.pro.ArrayCache symbolStore = this.safeValue<ccxt.pro.ArrayCache>(storesForSymbols, symbol);
+            string messageHash = ("trades:" + symbol);
+            client.resolve(symbolStore, messageHash);
         }
     }
 
@@ -307,7 +305,7 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -325,8 +323,8 @@ public partial class gemini : ccxt.gemini
     { "symbols", new List<object> {this.safeStringUpper(market, "id")} },
 }} },
         };
-        string messageHash = ((("ohlcv:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + ":") + timeframeId);
-        string? wsUrl = this.safeString((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws");
+        string messageHash = ((("ohlcv:" + this.safeString(market, "symbol", "")) + ":") + timeframeId);
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         if ((wsUrl == null))
         {
             throw new ExchangeError ((this.id + " watchOHLCV() has no websocket url")) ;
@@ -336,12 +334,12 @@ public partial class gemini : ccxt.gemini
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ohlcv.getLimit(symbol, limit));
+            limitResolved = ohlcv.getLimit(symbol, limit);
         }
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
-    public virtual object handleOHLCV(WebSocketClient client, object message)
+    public virtual IDictionary<string, object> handleOHLCV(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -369,16 +367,15 @@ public partial class gemini : ccxt.gemini
         //     }
         //
         string? type = this.safeString(message, "type", "");
-        string? timeframeId = ((type == null) ? null : type.Substring(Math.Min(8, type.Length)));
-        int timeframeEndIndex = (timeframeId?.IndexOf("_", StringComparison.Ordinal) ?? -1);
-        timeframeId = slice(timeframeId, 0, timeframeEndIndex);
+        string? timeframeIdFull = ((type == null) ? null : type.Substring(Math.Min(8, type.Length)));
+        int timeframeEndIndex = (timeframeIdFull?.IndexOf("_", StringComparison.Ordinal) ?? -1);
+        string? timeframeId = ((timeframeIdFull == null) ? null : timeframeIdFull.Substring(0, Math.Max(Math.Min((timeframeEndIndex < 0 ? timeframeIdFull.Length + (timeframeEndIndex) : timeframeEndIndex), timeframeIdFull.Length), 0)));
         string marketId = this.safeString(message, "symbol", "").ToLower();
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? symbol = this.safeSymbol(marketId, market);
         List<object> changes = this.safeList(message, "changes", new List<object>() {});
         string? timeframe = this.findTimeframe(timeframeId);
-        IDictionary<string, object> ohlcvsBySymbol = this.safeDict(this.ohlcvs, symbol);
-        if ((ohlcvsBySymbol == null))
+        if (!((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol))))
         {
             this.ohlcvs[(string)symbol] = new Dictionary<string, object>() {};
         }
@@ -389,16 +386,14 @@ public partial class gemini : ccxt.gemini
             stored = new ArrayCacheByTimestamp(limit);
             if ((symbol != null) && (timeframe != null))
             {
-                ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+                (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
             }
         }
         int changesLength = changes.Count;
         // reverse order of array to store candles in ascending order
         for (Int64 i = 0; i < changesLength; i++)
         {
-            Int64 index = ((changesLength - i) - 1);
-            IList<object> parsed = this.parseOHLCV(getValue(changes, index), market);
-            stored.append(parsed);
+            stored.append(this.parseOHLCV(this.safeValue(changes, ((changesLength - i) - 1)), market));
         }
         string messageHash = ((("ohlcv:" + symbol) + ":") + timeframeId);
         client.resolve(stored, messageHash);
@@ -415,7 +410,7 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -423,8 +418,8 @@ public partial class gemini : ccxt.gemini
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string messageHash = ("orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
+        string messageHash = ("orderbook:" + this.safeString(market, "symbol", ""));
+        string? marketId = this.safeString(market, "id");
         if ((marketId == null))
         {
             throw new ArgumentsRequired ((this.id + " watchOrderBook() marketId is required")) ;
@@ -436,48 +431,69 @@ public partial class gemini : ccxt.gemini
     { "symbols", new List<object> {marketId.ToUpper()} },
 }} },
         };
-        string subscribeHash = ("l2:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        string? wsUrl = this.safeString((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws");
+        string subscribeHash = ("l2:" + this.safeString(market, "symbol", ""));
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         if ((wsUrl == null))
         {
             throw new ExchangeError ((this.id + " watchOrderBook() has no websocket url")) ;
         }
         string url = (wsUrl + "/v2/marketdata");
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, request, subscribeHash));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object message)
+    public virtual void handleOrderBook(WebSocketClient client, IDictionary<string, object> message)
     {
-        bool isInitial = ((message != null && ((IDictionary<string, object>)message).ContainsKey("auction_events"))) && ((message != null && ((IDictionary<string, object>)message).ContainsKey("trades"))) && ((message != null && ((IDictionary<string, object>)message).ContainsKey("changes")));
+        bool isInitial = ((message != null && message.ContainsKey("auction_events"))) && ((message != null && message.ContainsKey("trades"))) && ((message != null && message.ContainsKey("changes")));
         List<object> changes = this.safeList(message, "changes", new List<object>() {});
         string? marketId = this.safeStringLower(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ("orderbook:" + symbol);
-        // let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+        if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
         {
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
-        } else if (isInitial)
-        {
-            // handle https://github.com/ccxt/ccxt/issues/29210
-            if ((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))
-            {
-                ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
-            }
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+        if (isInitial)
+        {
+            // the initial message carries the full book (https://github.com/ccxt/ccxt/issues/29210)
+            List<object> bidsSnapshot = new List<object>() {};
+            List<object> asksSnapshot = new List<object>() {};
+            for (int i = 0; i < changes.Count; i++)
+            {
+                List<object> delta = this.safeList(changes, i);
+                List<object> bidAsk = new List<object> {this.safeNumber(delta, 1), this.safeNumber(delta, 2)};
+                if ((this.safeString(delta, 0) == "buy"))
+                {
+                    bidsSnapshot.Add(bidAsk);
+                } else
+                {
+                    asksSnapshot.Add(bidAsk);
+                }
+            }
+            ccxt.OrderBook snapshot = this.parseOrderBook(new Dictionary<string, object>() {
+                { "bids", bidsSnapshot },
+                { "asks", asksSnapshot },
+            }, symbol);
+            (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(snapshot));
+            client.resolve(orderbook, messageHash);
+            return;
+        }
         for (int i = 0; i < changes.Count; i++)
         {
-            object delta = changes[i];
+            List<object> delta = this.safeList(changes, i);
             double? price = this.safeNumber(delta, 1);
             double? size = this.safeNumber(delta, 2);
-            string side = ((this.safeString(delta, 0) == "buy")) ? "bids" : "asks";
-            object bookside = getValue(orderbook, side);
-            (bookside as IOrderBookSide).store(price, size);
-            orderbook[side] = bookside;
+            if ((this.safeString(delta, 0) == "buy"))
+            {
+                ccxt.pro.IBids bids = orderbook?.bids;
+                (bids as IOrderBookSide).store(price, size);
+            } else
+            {
+                ccxt.pro.IAsks asks = orderbook?.asks;
+                (asks as IOrderBookSide).store(price, size);
+            }
         }
         orderbook["symbol"] = symbol;
         ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
@@ -494,11 +510,11 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.helperForWatchMultipleConstruct("orderbook", symbols, parameters));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = await this.helperForWatchMultipleConstruct<ccxt.pro.IOrderBook>("orderbook", symbols, parameters);
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     /**
@@ -510,13 +526,13 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToTickers(await this.helperForWatchMultipleConstruct("bidsasks", symbols, parameters));
+        return ccxt.BaseExchange.ToTickers(await this.helperForWatchMultipleConstruct<object>("bidsasks", symbols, parameters));
     }
 
-    public virtual void handleBidsAsksForMultidata(WebSocketClient client, IList<object> rawBidAskChanges, object timestamp, object nonce)
+    public virtual void handleBidsAsksForMultidata(WebSocketClient client, IList<object> rawBidAskChanges, Int64? timestamp, Int64? nonce)
     {
         //
         // {
@@ -545,15 +561,21 @@ public partial class gemini : ccxt.gemini
         //     type: 'update'
         // }
         //
-        object marketId = getValue((rawBidAskChanges != null && 0 < rawBidAskChanges.Count ? rawBidAskChanges[0] : null), "symbol");
-        Dictionary<string, object> market = this.safeMarket(((string)marketId).ToLower());
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        if (!((this.bidsasks != null && symbol != null && this.bidsasks.ContainsKey(symbol))))
+        IDictionary<string, object> firstBidAsk = this.safeDict(rawBidAskChanges, 0);
+        string marketId = this.safeString(firstBidAsk, "symbol", "").ToLower();
+        Dictionary<string, object> market = this.safeMarket(marketId);
+        string? symbol = this.safeString(market, "symbol", "");
+        // read-modify-write: the cached entry is copied out, updated, and stored back whole
+        Dictionary<string, object> currentBidAsk = new Dictionary<string, object>() {};
+        if (((symbol != null) && (this.bidsasks != null && this.bidsasks.ContainsKey(symbol))))
         {
-            this.bidsasks[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(new Dictionary<string, object>() {}));
-            ((IDictionary<string,object>)(this.bidsasks != null && symbol != null && this.bidsasks.ContainsKey(symbol) ? this.bidsasks[symbol] : null))["symbol"] = symbol;
+            IDictionary<string, object> cachedBidAsk = this.safeDict(this.bidsasks, symbol);
+            currentBidAsk = this.extend(new Dictionary<string, object>() {}, cachedBidAsk);
+        } else
+        {
+            currentBidAsk = this.extend(ccxt.BaseExchange.FromTicker(this.parseTicker(new Dictionary<string, object>() {})));
+            currentBidAsk["symbol"] = symbol;
         }
-        object currentBidAsk = (this.bidsasks != null && symbol != null && this.bidsasks.ContainsKey(symbol) ? this.bidsasks[symbol] : null);
         string messageHash = ("bidsasks:" + symbol);
         // last update always overwrites the previous state and is the latest state
         for (int i = 0; i < (rawBidAskChanges?.Count ?? 0); i++)
@@ -569,24 +591,24 @@ public partial class gemini : ccxt.gemini
             double? size = this.parseNumber(sizeString);
             if (rawSide == "bid")
             {
-                ((IDictionary<string,object>)currentBidAsk)["bid"] = price;
-                ((IDictionary<string,object>)currentBidAsk)["bidVolume"] = size;
+                currentBidAsk["bid"] = price;
+                currentBidAsk["bidVolume"] = size;
             } else
             {
-                ((IDictionary<string,object>)currentBidAsk)["ask"] = price;
-                ((IDictionary<string,object>)currentBidAsk)["askVolume"] = size;
+                currentBidAsk["ask"] = price;
+                currentBidAsk["askVolume"] = size;
             }
         }
-        ((IDictionary<string,object>)currentBidAsk)["timestamp"] = timestamp;
-        ((IDictionary<string,object>)currentBidAsk)["datetime"] = this.iso8601(timestamp);
-        ((IDictionary<string,object>)currentBidAsk)["info"] = rawBidAskChanges;
+        currentBidAsk["timestamp"] = timestamp;
+        currentBidAsk["datetime"] = this.iso8601(timestamp);
+        currentBidAsk["info"] = rawBidAskChanges;
         Dictionary<string, object> bidsAsksDict = new Dictionary<string, object>() {};
         bidsAsksDict[(string)symbol] = currentBidAsk;
         this.bidsasks[(string)symbol] = currentBidAsk;
         client.resolve(bidsAsksDict, messageHash);
     }
 
-    public async virtual Task<object> helperForWatchMultipleConstruct(string itemHashName, object symbols = null, object parameters = null)
+    public async virtual Task<T> helperForWatchMultipleConstruct<T>(string itemHashName, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -599,7 +621,7 @@ public partial class gemini : ccxt.gemini
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false, true, true);
         Dictionary<string, object> firstMarket = this.market((symbolsNormalized != null && 0 < symbolsNormalized.Count ? symbolsNormalized[0] : null));
-        if (((((firstMarket != null && firstMarket.ContainsKey("spot") ? firstMarket["spot"] : null) as bool?) != true)) && ((((firstMarket != null && firstMarket.ContainsKey("linear") ? firstMarket["linear"] : null) as bool?) != true)))
+        if ((!(this.safeBool(firstMarket, "spot", false) == true)) && (!(this.safeBool(firstMarket, "linear", false) == true)))
         {
             throw new NotSupported ((this.id + " watchMultiple supports only spot or linear-swap symbols")) ;
         }
@@ -607,14 +629,15 @@ public partial class gemini : ccxt.gemini
         List<object> marketIds = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
-            string? symbol = ((string)symbolsNormalized[i]);
+            string? symbol = this.safeString(symbolsNormalized, i, "");
             string messageHash = ((itemHashName + ":") + symbol);
             messageHashes.Add(messageHash);
             Dictionary<string, object> market = this.market(symbol);
-            marketIds.Add((market.ContainsKey("id") ? market["id"] : null));
+            string? marketId = this.safeString(market, "id", "");
+            marketIds.Add(marketId);
         }
         string queryStr = String.Join(",", marketIds.ToArray());
-        string? wsUrl = this.safeString((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws");
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         if ((wsUrl == null))
         {
             throw new ExchangeError ((this.id + " helperForWatchMultipleConstruct() has no websocket url")) ;
@@ -630,10 +653,10 @@ public partial class gemini : ccxt.gemini
         {
             url = url + "trades=true&bids=false&offers=false";
         }
-        return await this.watchMultiple(url, messageHashes, null);
+        return await this.watchMultiple<T>(url, messageHashes, null);
     }
 
-    public virtual void handleOrderBookForMultidata(WebSocketClient client, IList<object> rawOrderBookChanges, object timestamp, object nonce)
+    public virtual void handleOrderBookForMultidata(WebSocketClient client, IList<object> rawOrderBookChanges, Int64? timestamp, Int64? nonce)
     {
         //
         // rawOrderBookChanges
@@ -650,11 +673,12 @@ public partial class gemini : ccxt.gemini
         //   },
         //   ...
         //
-        object marketId = getValue((rawOrderBookChanges != null && 0 < rawOrderBookChanges.Count ? rawOrderBookChanges[0] : null), "symbol");
-        Dictionary<string, object> market = this.safeMarket(((string)marketId).ToLower());
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        IDictionary<string, object> firstChange = this.safeDict(rawOrderBookChanges, 0);
+        string marketId = this.safeString(firstChange, "symbol", "").ToLower();
+        Dictionary<string, object> market = this.safeMarket(marketId);
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ("orderbook:" + symbol);
-        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+        if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
         {
             ccxt.pro.OrderBook ob = this.orderBook();
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = ob;
@@ -676,8 +700,6 @@ public partial class gemini : ccxt.gemini
                 (asks as IOrderBookSide).store(price, size);
             }
         }
-        orderbook["bids"] = bids;
-        orderbook["asks"] = asks;
         orderbook["symbol"] = symbol;
         orderbook["nonce"] = nonce;
         orderbook["timestamp"] = timestamp;
@@ -686,7 +708,7 @@ public partial class gemini : ccxt.gemini
         client.resolve(orderbook, messageHash);
     }
 
-    public virtual void handleL2Updates(WebSocketClient client, object message)
+    public virtual void handleL2Updates(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -740,10 +762,10 @@ public partial class gemini : ccxt.gemini
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? wsUrl = this.safeString((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws");
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         if ((wsUrl == null))
         {
             throw new ExchangeError ((this.id + " watchOrders() has no websocket url")) ;
@@ -768,12 +790,12 @@ public partial class gemini : ccxt.gemini
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)orders.getLimit(symbolResolved, limit));
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual object handleHeartbeat(WebSocketClient client, object message)
+    public virtual Dictionary<string, object> handleHeartbeat(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -788,7 +810,7 @@ public partial class gemini : ccxt.gemini
         return message;
     }
 
-    public virtual object handleSubscription(WebSocketClient client, object message)
+    public virtual Dictionary<string, object> handleSubscription(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -803,7 +825,7 @@ public partial class gemini : ccxt.gemini
         return message;
     }
 
-    public virtual void handleOrder(WebSocketClient client, object message)
+    public virtual void handleOrder(WebSocketClient client, IList<object> message)
     {
         //
         //     [
@@ -835,9 +857,9 @@ public partial class gemini : ccxt.gemini
             this.orders = new ArrayCacheBySymbolById(limit);
         }
         ccxt.pro.ArrayCache orders = this.orders;
-        for (int i = 0; i < getArrayLength(message); i++)
+        for (int i = 0; i < (message?.Count ?? 0); i++)
         {
-            ccxt.Order order = this.parseWsOrder(getValue(message, i));
+            ccxt.Order order = this.parseWsOrder(this.safeDict(message, i, new Dictionary<string, object>() {}));
             orders.append(ccxt.BaseExchange.FromOrder(order));
         }
         client.resolve(this.orders, messageHash);
@@ -932,12 +954,17 @@ public partial class gemini : ccxt.gemini
         return this.safeString(types, type, type);
     }
 
-    public virtual void handleError(WebSocketClient client, object message)
+    public virtual void handleError(WebSocketClient client, IDictionary<string, object> message)
     {
         throw new ExchangeError (this.json(message)) ;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleListMessage(WebSocketClient client, IList<object> message)
+    {
+        this.handleOrder(client, message);
+    }
+
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //  public
@@ -974,12 +1001,6 @@ public partial class gemini : ccxt.gemini
         //         }
         //     ]
         //
-        bool isArray = ((message is IList<object>) || (message.GetType().IsGenericType && message.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-        if (isArray)
-        {
-            this.handleOrder(client, message);
-            return;
-        }
         string? reason = this.safeString(message, "reason");
         if (reason == "error")
         {
@@ -1018,9 +1039,10 @@ public partial class gemini : ccxt.gemini
             int eventsLength = events.Count;
             for (int i = 0; i < events.Count; i++)
             {
-                object eventVar = events[i];
+                IDictionary<string, object> eventVar = this.safeDict(events, i, new Dictionary<string, object>() {});
                 string? eventType = this.safeString(eventVar, "type");
-                bool isOrderBook = (eventType == "change") && (inOp(eventVar, "side")) && this.inArray(getValue(eventVar, "side"), new List<object>() {"ask", "bid"});
+                string? side = this.safeString(eventVar, "side");
+                bool isOrderBook = (eventType == "change") && ((side != null)) && this.inArray(side, new List<object>() {"ask", "bid"});
                 string? eventReason = this.safeString(eventVar, "reason");
                 bool isBidAsk = (eventReason == "top-of-book") || (isOrderBook && (eventReason == "initial") && (eventsLength == 2));
                 if (isBidAsk)
@@ -1031,7 +1053,7 @@ public partial class gemini : ccxt.gemini
                     orderBookItems.Add(eventVar);
                 } else if (eventType == "trade")
                 {
-                    collectedEventsOfTrades.Add(events[i]);
+                    collectedEventsOfTrades.Add(eventVar);
                 }
             }
             int lengthBa = (bidaskItems?.Count ?? 0);
@@ -1065,17 +1087,18 @@ public partial class gemini : ccxt.gemini
             return;
         }
         this.checkRequiredCredentials();
-        int startIndex = getArrayLength(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? wsBaseUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", "");
+        int startIndex = (wsBaseUrl.Length - 0);
         int urlParamsIndex = url.IndexOf("?", StringComparison.Ordinal);
-        int urlLength = url.Length;
+        int urlLength = (url.Length - 0);
         int endIndex = (urlParamsIndex >= 0) ? urlParamsIndex : urlLength;
-        string? request = slice(url, startIndex, endIndex);
+        string? request = ((url == null) ? null : url[(int)(startIndex < 0 ? url.Length + startIndex : startIndex)..Math.Min((int)(endIndex < 0 ? url.Length + endIndex : endIndex), url.Length)]);
         Dictionary<string, object> payload = new Dictionary<string, object>() {
             { "request", request },
             { "nonce", this.incrementingNonce() },
         };
         string b64 = this.stringToBase64(this.json(payload));
-        string signature = this.hmac(this.encode(b64), this.encode(this.secret), sha384, "hex");
+        string signature = this.hmac(b64, this.secret, sha384, "hex");
         Dictionary<string, object> defaultOptions = new Dictionary<string, object>() {
             { "ws", new Dictionary<string, object>() {
                 { "options", new Dictionary<string, object>() {
@@ -1085,14 +1108,18 @@ public partial class gemini : ccxt.gemini
         };
         // this.options = this.extend (defaultOptions, this.options);
         this.extendExchangeOptions(defaultOptions);
-        object originalHeaders = getValue(getValue((this.options.ContainsKey("ws") ? this.options["ws"] : null), "options"), "headers");
+        IDictionary<string, object> wsOptions = this.safeDict(this.options, "ws", new Dictionary<string, object>() {});
         Dictionary<string, object> headers = new Dictionary<string, object>() {
             { "X-GEMINI-APIKEY", this.apiKey },
             { "X-GEMINI-PAYLOAD", b64 },
             { "X-GEMINI-SIGNATURE", signature },
         };
-        ((IDictionary<string,object>)getValue((this.options.ContainsKey("ws") ? this.options["ws"] : null), "options"))["headers"] = headers;
+        this.options["ws"] = this.extend(wsOptions, new Dictionary<string, object>() {
+            { "options", this.extend(this.safeDict(wsOptions, "options"), new Dictionary<string, object>() {
+                { "headers", headers },
+            }) },
+        });
         this.client(url);
-        ((IDictionary<string,object>)getValue((this.options.ContainsKey("ws") ? this.options["ws"] : null), "options"))["headers"] = originalHeaders;
+        this.options["ws"] = wsOptions;
     }
 }

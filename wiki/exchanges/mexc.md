@@ -38,6 +38,7 @@
 * [fetchFundingHistory](#fetchfundinghistory)
 * [fetchFundingInterval](#fetchfundinginterval)
 * [fetchFundingRate](#fetchfundingrate)
+* [fetchFundingRates](#fetchfundingrates)
 * [fetchFundingRateHistory](#fetchfundingratehistory)
 * [fetchLeverageTiers](#fetchleveragetiers)
 * [fetchDepositAddressesByNetwork](#fetchdepositaddressesbynetwork)
@@ -396,6 +397,7 @@ create a trade order
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.marginMode | <code>string</code> | No | only 'isolated' is supported for spot-margin trading |
 | params.triggerPrice | <code>float</code> | No | The price at which a trigger order is triggered at |
+| params.triggerDirection | <code>string</code> | No | *swap only* 'ascending' triggers when the price rises to triggerPrice, 'descending' when it falls to it, default is 'ascending' |
 | params.postOnly | <code>bool</code> | No | if true, the order will only be posted if it will be a maker order |
 | params.reduceOnly | <code>bool</code> | No | *contract only* indicates if this order is to reduce the size of a position |
 | params.hedged | <code>bool</code> | No | *swap only* true for hedged mode, false for one way mode, default is false |
@@ -912,6 +914,27 @@ mexc.fetchFundingRate (symbol, params?)
 ```
 
 
+<a name="fetchFundingRates" id="fetchfundingrates"></a>
+
+### fetchFundingRates{docsify-ignore}
+fetch the current funding rates of multiple swap markets
+
+**Kind**: instance method of [<code>mexc</code>](#mexc)  
+**Returns**: <code>object</code> - a dictionary of [funding rate structures](https://docs.ccxt.com/?id=funding-rates-structure), indexed by market symbols
+
+**See**: https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | unified market symbols, all swap markets are returned if not assigned |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+mexc.fetchFundingRates (symbols?, params?)
+```
+
+
 <a name="fetchFundingRateHistory" id="fetchfundingratehistory"></a>
 
 ### fetchFundingRateHistory{docsify-ignore}
@@ -1224,14 +1247,14 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 | params.internal | <code>object</code> | No | false by default, set to true for an "internal transfer" |
 | params.toAccountType | <code>object</code> | No | skipped by default, set to 'EMAIL|UID|MOBILE' when making an "internal transfer" |
 
 
 ```javascript
-mexc.withdraw (code, amount, address, tag, params?)
+mexc.withdraw (code, amount, address, params?)
 ```
 
 

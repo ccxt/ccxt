@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bullish as Exchange;
 
 class bullish extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bullish',
             'name' => 'Bullish',
@@ -822,9 +822,9 @@ class bullish extends Exchange {
             $spot = true;
             $contract = false;
             $margin = $this->safe_bool($market, 'marginTradingEnabled');
-        } else {
+        } elseif ($settle !== null) {
             $contractSize = $this->safe_number($market, 'contractMultiplier');
-            $symbol .= ':' . $settle;
+            $symbol = $base . '/' . $quote . ':' . $settle;
             $linear = $settle === $quote;
             $inverse = !$linear;
             if ($type === 'swap') {
@@ -834,17 +834,19 @@ class bullish extends Exchange {
                 $idParts = explode('-', $id);
                 $datePart = $this->safe_string($idParts, 2);
                 $dateYmd = mb_substr($datePart, 2);
-                $symbol .= '-' . $dateYmd;
+                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $dateYmd;
                 if ($type === 'future') {
                     $future = true;
                 } elseif ($type === 'option') {
                     $option = true;
                     $optionType = $this->safe_string_lower($market, 'optionType');
                     $strike = $this->parse_to_numeric($this->safe_string($market, 'optionStrikePrice'));
-                    $symbol .= '-' . $this->number_to_string($strike) . '-' . $this->safe_string($idParts, 4);
+                    $optionSide = $this->safe_string($idParts, 4, '');
+                    $symbol = $base . '/' . $quote . ':' . $settle . '-' . $dateYmd . '-' . $this->number_to_string($strike) . '-' . $optionSide;
                 }
             }
         }
+        $tradingFees = $this->safe_dict($this->fees, 'trading', array());
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -863,8 +865,8 @@ class bullish extends Exchange {
             'contract' => $contract,
             'linear' => $linear,
             'inverse' => $inverse,
-            'taker' => $this->fees['trading']['taker'],
-            'maker' => $this->fees['trading']['maker'],
+            'taker' => $tradingFees['taker'],
+            'maker' => $tradingFees['maker'],
             'contractSize' => $contractSize,
             'expiry' => $this->parse8601($expiryDatetime),
             'expiryDatetime' => $expiryDatetime,
@@ -1020,7 +1022,8 @@ class bullish extends Exchange {
          * @param {string} [$params->tradingAccountId] the trading account id to fetch trades for
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $request = array(
             'tradingAccountId' => $tradingAccountId,
@@ -1086,11 +1089,11 @@ class bullish extends Exchange {
             $this->load_markets();
         }
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
-        $paramsExtended = $params;
+        $orderIdParams = array();
         if ($clientOrderId === null) {
-            $paramsExtended = $this->extend(array( 'orderId' => $id ), $params);
+            $orderIdParams['orderId'] = $id;
         }
-        return $this->fetch_my_trades($symbol, $since, $limit, $paramsExtended);
+        return $this->fetch_my_trades($symbol, $since, $limit, $this->extend($orderIdParams, $params));
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1145,13 +1148,13 @@ class bullish extends Exchange {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($trade, 'createdAtTimestamp');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string($trade, 'quantity');
         $side = $this->safe_string_lower($trade, 'side');
-        $isTaker = $this->safe_bool($trade, 'isTaker');
-        $currency = $marketResolved['quote'];
+        $isTaker = $this->safe_bool($trade, 'isTaker', false);
+        $currency = $this->safe_string($marketResolved, 'quote');
         $code = $this->safe_currency_code($currency);
         $feeCost = $this->safe_number($trade, 'quoteFee');
         $fee = null;
@@ -1159,7 +1162,7 @@ class bullish extends Exchange {
             $fee = array( 'currency' => $code, 'cost' => $feeCost );
         }
         $takerOrMaker = null;
-        if ($isTaker === true) {
+        if ($isTaker) {
             $takerOrMaker = 'taker';
         } else {
             $takerOrMaker = 'maker';
@@ -1320,17 +1323,23 @@ class bullish extends Exchange {
         while ($errors <= $maxRetries) {
             try {
                 if ($method === 'fetchOHLCV') {
+                    if ($symbol === null) {
+                        throw new ArgumentsRequired($this->id . ' market() requires a symbol argument');
+                    }
                     return $this->fetch_ohlcv($symbol, $timeframe, $since, $limit, $paramsOmitted);
                 } elseif ($method === 'fetchFundingRateHistory') {
                     return $this->fetch_funding_rate_history($symbol, $since, $limit, $paramsOmitted);
                 } else {
+                    if ($symbol === null) {
+                        throw new ArgumentsRequired($this->id . ' market() requires a symbol argument');
+                    }
                     return $this->fetch_trades($symbol, $since, $limit, $paramsOmitted);
                 }
             } catch (Exception $e) {
                 if ($e instanceof RateLimitExceeded) {
                     throw $e; // if we are rate limited, we should not retry and fail fast
                 }
-                $errors += 1;
+                $errors = $errors + 1;
                 if ($errors > $maxRetries) {
                     throw $e;
                 }
@@ -1369,22 +1378,27 @@ class bullish extends Exchange {
             '_pageSize' => $maxLimit,
         );
         list($requestUntil, $paramsUntil) = $this->handle_until_option('createdAtDatetime[lte]', $request, $paramsPaginate);
-        $until = $this->safe_integer($requestUntil, 'createdAtDatetime[lte]');
+        $untilParam = $this->safe_integer($requestUntil, 'createdAtDatetime[lte]');
+        $until = null;
+        if ($untilParam !== null) {
+            $until = $untilParam;
+        }
         $duration = $this->parse_timeframe($timeframe);
-        $maxDelta = 1000 * $duration * $maxLimit;
+        $maxDelta = $duration * $maxLimit * 1000;
         $startTime = $since;
         // both of since and until are required
-        if ($startTime === null && $until === null) {
-            $until = $this->milliseconds();
-            $startTime = $until - $maxDelta;
-        } elseif ($startTime === null) {
-            $startTime = $until - $maxDelta;
-        } elseif ($until === null) {
+        if ($since === null && $untilParam === null) {
+            $now = $this->milliseconds();
+            $until = $now;
+            $startTime = $now - $maxDelta;
+        } elseif (($since === null) && ($untilParam !== null)) {
+            $startTime = $untilParam - $maxDelta;
+        } elseif ($untilParam === null) {
             $until = $this->sum($startTime, $maxDelta);
         }
-        $requestUntil['createdAtDatetime[gte]'] = $this->iso8601($startTime);
-        $requestUntil['createdAtDatetime[lte]'] = $this->iso8601($until);
-        $response = $this->publicGetV1MarketsSymbolCandle($this->extend($requestUntil, $paramsUntil));
+        $request['createdAtDatetime[gte]'] = $this->iso8601($startTime);
+        $request['createdAtDatetime[lte]'] = $this->iso8601($until);
+        $response = $this->publicGetV1MarketsSymbolCandle($this->extend($request, $paramsUntil));
         //
         //     [
         //         {
@@ -1399,8 +1413,7 @@ class bullish extends Exchange {
         //         }, ...
         //     ]
         //
-        $ohlcvs = $this->to_array($response);
-        return $this->parse_ohlcvs($ohlcvs, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limit);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1439,7 +1452,7 @@ class bullish extends Exchange {
             return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPagination, $maxLimit);
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadRequest($this->id . ' fetchFundingRateHistory() supports swap markets only');
         }
         $request = array(
@@ -1475,8 +1488,7 @@ class bullish extends Exchange {
                 'datetime' => $datetime,
             );
         }
-        $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+        return $this->filter_by_symbol_since_limit($this->sort_by($rates, 'timestamp'), $this->safe_string($market, 'symbol'), $since, $limit);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1498,10 +1510,11 @@ class bullish extends Exchange {
          * @param {bool} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $paginate = $this->safe_bool($params, 'paginate', false);
-        if ($paginate === true) {
+        if ($paginate) {
             $paramsPagination = $this->handle_pagination_params('fetchOrders', $since, $params);
             return $this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $paramsPagination, 100);
         }
@@ -1517,11 +1530,9 @@ class bullish extends Exchange {
         if ($limit !== null) {
             $request['_pageSize'] = $this->get_closest_limit($limit);
         }
-        $method = 'privateGetV2HistoryOrders';
-        $paramsMethod = null;
-        list($method, $paramsMethod) = $this->handle_option_string_and_params($paramsSinceAndUntil, 'fetchOrders', 'method', $method);
+        list($methodResolved, $paramsMethod) = $this->handle_option_string_and_params($paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders');
         $response = array();
-        if ($method === 'privateGetV2Orders') {
+        if ($methodResolved === 'privateGetV2Orders') {
             //
             //     [
             //         {
@@ -1552,7 +1563,7 @@ class bullish extends Exchange {
             //     ]
             //
             $response = $this->privateGetV2Orders($this->extend($request, $paramsMethod));
-        } elseif ($method === 'privateGetV2HistoryOrders') {
+        } elseif ($methodResolved === 'privateGetV2HistoryOrders') {
             $response = $this->privateGetV2HistoryOrders($this->extend($request, $paramsMethod));
         } else {
             throw new BadRequest($this->id . ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"');
@@ -1577,35 +1588,41 @@ class bullish extends Exchange {
     }
 
     public function handle_since_and_until(?int $since = null, $params = array(), ?string $sinceKey = 'createdAtDatetime[gte]', ?string $untilKey = 'createdAtDatetime[lte]'): array {
-        $until = $this->safe_integer($params, 'until');
-        $sinceFromUntil = ($since === null) && ($until !== null);
-        $paramsResult = $params;
-        if ($sinceFromUntil) {
-            $paramsResult = $this->omit($params, 'until');
+        $untilParam = $this->safe_integer($params, 'until');
+        $until = null;
+        if ($untilParam !== null) {
+            $until = $untilParam;
         }
-        if (($since !== null) || ($until !== null)) {
+        $sinceFromUntil = ($since === null) && ($untilParam !== null);
+        $timeParams = array();
+        if (($since !== null) || ($untilParam !== null)) {
             $timeDelta = 7 * 24 * 60 * 60 * 1000; // 7 days
             $sinceResolved = $since;
-            if ($since === null) {
-                $sinceResolved = $until - $timeDelta;
+            if (($since === null) && ($untilParam !== null)) {
+                $sinceResolved = $untilParam - $timeDelta;
             }
-            if (($since !== null) && ($until === null)) {
-                $until = $this->sum($since, $timeDelta);
+            if (($since !== null) && ($untilParam === null)) {
                 $now = $this->milliseconds();
-                if ($until > $now) {
+                $latestSince = $now - $timeDelta;
+                if ($since > $latestSince) {
                     $until = $now;
+                } else {
+                    $until = $this->sum($since, $timeDelta);
                 }
             }
-            $sinceDate = $this->iso8601($sinceResolved);
-            $untilDate = $this->iso8601($until);
-            $paramsResult[$sinceKey] = $sinceDate;
-            $paramsResult[$untilKey] = $untilDate;
+            $timeParams[$sinceKey] = $this->iso8601($sinceResolved);
+            $timeParams[$untilKey] = $this->iso8601($until);
         }
+        $merged = $this->extend($params, $timeParams);
+        $paramsResult = $sinceFromUntil ? $this->omit($merged, 'until') : $merged;
         return $paramsResult;
     }
 
     public function get_closest_limit(?int $limit): ?int {
         $pageSize = 5;
+        if ($limit === null) {
+            return $pageSize;
+        }
         if (($limit > 5) && ($limit < 26)) {
             $pageSize = 25;
         } elseif (($limit > 25) && ($limit < 51)) {
@@ -1707,7 +1724,8 @@ class bullish extends Exchange {
          * @param {string} [$params->traidingAccountId] the trading account $id (mandatory parameter)
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $market = null;
         if ($symbol !== null) {
@@ -1768,7 +1786,8 @@ class bullish extends Exchange {
          * @param {string} $params->traidingAccountId the trading account id (mandatory parameter)
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $market = $this->market($symbol);
         $request = array(
@@ -1784,8 +1803,8 @@ class bullish extends Exchange {
         if ($postOnly) {
             $orderType = 'POST_ONLY';
         }
-        list($timeInForce, $paramsTimeInForce) = $this->handle_option_string_and_params($paramsPostOnly, 'createOrder', 'timeInForce', 'GTC'); // is mandatory
-        $paramsTimeInForce['timeInForce'] = strtoupper($timeInForce);
+        list($timeInForce, $paramsTimeInForceRaw) = $this->handle_option_string_and_params($paramsPostOnly, 'createOrder', 'timeInForce', 'GTC'); // is mandatory
+        $paramsTimeInForce = $this->extend($paramsTimeInForceRaw, array( 'timeInForce' => strtoupper($timeInForce) ));
         if (!$isMarketOrder) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1829,7 +1848,8 @@ class bullish extends Exchange {
          * @param {string} [$params->clientOrderId] a unique identifier for the order, automatically generated if not sent
          * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $market = $this->market($symbol);
         $request = array(
@@ -1845,7 +1865,7 @@ class bullish extends Exchange {
             $request['type'] = strtoupper($type);
         }
         $postOnly = $this->safe_bool($params, 'postOnly', false);
-        if ($postOnly === true) {
+        if ($postOnly) {
             $request['type'] = 'POST_ONLY';
         }
         if ($amount !== null) {
@@ -1854,7 +1874,7 @@ class bullish extends Exchange {
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        $paramsOmitted = ($postOnly === true) ? $this->omit($params, 'postOnly') : $params;
+        $paramsOmitted = ($postOnly) ? $this->omit($params, 'postOnly') : $params;
         $response = $this->privatePostV2Command($this->extend($request, $paramsOmitted));
         return $this->parse_order($response, $market);
     }
@@ -1872,7 +1892,8 @@ class bullish extends Exchange {
          * @param {string} [$params->traidingAccountId] the trading account $id (mandatory parameter)
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
@@ -1907,7 +1928,8 @@ class bullish extends Exchange {
          * @param {string} $params->traidingAccountId the trading account id (mandatory parameter)
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $request = array(
             'tradingAccountId' => $tradingAccountId,
@@ -2033,7 +2055,7 @@ class bullish extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'OPEN' => 'open',
             'CLOSED' => 'closed',
@@ -2043,7 +2065,7 @@ class bullish extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'LMT' => 'limit',
             'MKT' => 'market',
@@ -2065,17 +2087,18 @@ class bullish extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $request = array();
         list($requestUntil, $paramsUntil) = $this->handle_until_option('createdAtDatetime[lte]', $request, $params);
         $until = $this->safe_integer($requestUntil, 'createdAtDatetime[lte]');
         if ($until !== null) {
-            $requestUntil['createdAtDatetime[lte]'] = $this->iso8601($until);
+            $request['createdAtDatetime[lte]'] = $this->iso8601($until);
         }
         if ($since !== null) {
-            $requestUntil['createdAtDatetime[gte]'] = $this->iso8601($since);
+            $request['createdAtDatetime[gte]'] = $this->iso8601($since);
         }
-        $response = $this->privateGetV1WalletsTransactions($this->extend($requestUntil, $paramsUntil));
+        $response = $this->privateGetV1WalletsTransactions($this->extend($request, $paramsUntil));
         //
         //     {
         //         "data": [
@@ -2118,7 +2141,7 @@ class bullish extends Exchange {
         return $this->parse_transactions($data, $currency, $since, $limit);
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -2127,14 +2150,15 @@ class bullish extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} [$tag]
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @param {string} $params->timestamp the timestamp of the withdrawal $request (mandatory)
          * @param {string} $params->nonce the nonce of the withdrawal $request (mandatory)
          * @param {string} $params->network network for withdraw (mandatory)
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         // todo check this method properly
         $currency = $this->currency($code);
         $request = array(
@@ -2240,7 +2264,7 @@ class bullish extends Exchange {
         );
     }
 
-    public function parse_transaction_type(?string $type) {
+    public function parse_transaction_type(?string $type): ?string {
         $types = array(
             'DEPOSIT' => 'deposit',
             'WITHDRAW' => 'withdrawal',
@@ -2248,7 +2272,7 @@ class bullish extends Exchange {
         return $this->safe_string($types, $type, $type);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'COMPLETE' => 'ok',
             'FAILED' => 'failed',
@@ -2258,10 +2282,9 @@ class bullish extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function load_account($params = array()): string {
-        $tradingAccountId = null;
-        $paramsTradingAccountId = null;
-        list($tradingAccountId, $paramsTradingAccountId) = $this->handle_option_string_and_params($params, 'loadAccount', 'tradingAccountId');
+    public function load_account($params = array()): ?string {
+        list($tradingAccountIdOption, $paramsTradingAccountId) = $this->handle_option_string_and_params($params, 'loadAccount', 'tradingAccountId');
+        $tradingAccountId = $tradingAccountIdOption;
         if ($tradingAccountId === null) {
             $response = $this->privateGetV1AccountsTradingAccounts($paramsTradingAccountId);
             $accounts = $this->to_array($response);
@@ -2274,11 +2297,11 @@ class bullish extends Exchange {
                 }
             }
         }
-        if ($tradingAccountId === null) {
-            throw new ArgumentsRequired($this->id . ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account');
+        if ($tradingAccountId !== null) {
+            $this->options['tradingAccountId'] = $tradingAccountId;
+            return $this->safe_string($this->options, 'tradingAccountId');
         }
-        $this->options['tradingAccountId'] = $tradingAccountId;
-        return $tradingAccountId;
+        throw new ArgumentsRequired($this->id . ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account');
     }
 
     public function fetch_accounts($params = array()): array {
@@ -2290,7 +2313,8 @@ class bullish extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=account-structure account structures~ indexed by the account type
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $response = $this->privateGetV1AccountsTradingAccounts($params);
         //
         //     [
@@ -2394,7 +2418,8 @@ class bullish extends Exchange {
          * @param {string} [$params->network] $network for deposit address
          * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $currency = $this->currency($code);
         $request = array(
             'symbol' => $currency['id'],
@@ -2412,14 +2437,15 @@ class bullish extends Exchange {
         $safeResponse = $this->to_array($response);
         $length = count($safeResponse);
         $data = $this->safe_dict($safeResponse, 0, array());
-        $network = null;
-        $network = $this->handle_network_code_and_params($params)[0];
-        $networkDefinedByUser = $network !== null;
+        $networkAndParams = $this->handle_network_code_and_params($params);
+        $networkParam = $networkAndParams[0];
+        $networkDefinedByUser = $networkParam !== null;
+        $network = $networkParam;
         if (($length > 1) || ($networkDefinedByUser)) {
             // some currencies have multiple networks
             if ($network === null) {
                 // use default network if not specified and multiple are available
-                $network = $this->default_network_code($code);
+                $network = $this->safe_string($this->safe_dict($this->options, 'defaultNetworks', array()), $code, $this->safe_string($this->options, 'defaultNetwork'));
             }
             if ($network !== null) {
                 // find the entry that matches the network or return first entry if not found and user did not specify a network
@@ -2437,7 +2463,7 @@ class bullish extends Exchange {
                 }
             }
         }
-        return $this->parse_deposit_address($data, $currency);
+        return $this->parse_deposit_address($this->extend(array(), $data), $currency);
     }
 
     public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
@@ -2462,18 +2488,19 @@ class bullish extends Exchange {
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} $params->tradingAccountId the trading account id (mandatory parameter)
-         * @param {string} [$params->code] unified currency $code, default is null
+         * @param {string} [$params->code] unified $currency $code, default is null
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $request = array(
             'tradingAccountId' => $tradingAccountId,
         );
-        $response = null;
         $code = $this->safe_string($params, 'code');
         if ($code !== null) {
-            $request['symbol'] = $this->currency($code)['id'];
+            $currency = $this->currency($code);
+            $request['symbol'] = $currency['id'];
             $response = $this->privateGetV1AccountsAssetSymbol($this->extend($request, $params));
             return $this->parse_balance_for_single_currency($response, $code);
         } else {
@@ -2494,7 +2521,7 @@ class bullish extends Exchange {
             //         }, ...
             //     ]
             //
-            return $this->parse_balance($response);
+            return $this->parse_balance_list($response);
         }
     }
 
@@ -2507,12 +2534,13 @@ class bullish extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array(
             'info' => $response,
         );
-        for ($i = 0; $i < count($response); $i++) {
-            $balance = $this->safe_dict($response, $i);
+        $rows = $this->to_array($response);
+        for ($i = 0; $i < count($rows); $i++) {
+            $balance = $this->safe_dict($rows, $i);
             $symbol = $this->safe_string($balance, 'assetSymbol');
             $code = $this->safe_currency_code($symbol);
             $account = $this->account();
@@ -2536,7 +2564,8 @@ class bullish extends Exchange {
          * @param {string} $params->tradingAccountId the trading account id
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $request = array(
             'tradingAccountId' => $tradingAccountId,
@@ -2563,8 +2592,7 @@ class bullish extends Exchange {
         //         }
         //     ]
         //
-        $results = $this->parse_positions($response, $symbols);
-        return $this->filter_by_array_positions($results, 'symbol', $symbols);
+        return $this->filter_by_array_positions($this->parse_positions($response, $symbols), 'symbol', $symbols);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -2590,7 +2618,7 @@ class bullish extends Exchange {
         //     ]
         //
         $marketResolved = $this->safe_market($this->safe_string($position, 'symbol'), $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($position, 'createdAtTimestamp');
         $side = $this->safe_string($position, 'side');
         return $this->safe_position(array(
@@ -2624,7 +2652,7 @@ class bullish extends Exchange {
         ));
     }
 
-    public function parse_position_side(?string $side) {
+    public function parse_position_side(?string $side): ?string {
         $sides = array(
             'BUY' => 'long',
             'SELL' => 'short',
@@ -2646,7 +2674,8 @@ class bullish extends Exchange {
          * @param {string} $params->tradingAccountId the trading account id
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $maxLimit = 100;
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTransfers', 'paginate', false);
@@ -2706,7 +2735,8 @@ class bullish extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=$transfer-structure $transfer structure~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         // todo check this method properly
         $currency = $this->currency($code);
         $request = array(
@@ -2726,7 +2756,7 @@ class bullish extends Exchange {
         $transferOptions = $this->safe_dict($this->options, 'transfer', array());
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
         $transfer = $this->parse_transfer($response, $currency);
-        if ($fillResponseFromRequest === true) {
+        if ($fillResponseFromRequest) {
             $transfer['fromAccount'] = $fromAccount;
             $transfer['toAccount'] = $toAccount;
             $transfer['amount'] = $amount;
@@ -2776,7 +2806,7 @@ class bullish extends Exchange {
         );
     }
 
-    public function parse_transfer_status(?string $status) {
+    public function parse_transfer_status(?string $status): ?string {
         $statuses = array(
             'CLOSED' => 'ok',
             'OPEN' => 'pending',
@@ -2800,7 +2830,8 @@ class bullish extends Exchange {
          * @param {string} $params->tradingAccountId the trading account id
          * @return {array[]} an array of ~@link https://docs.ccxt.com/?id=borrow-rate-structure borrow rate structures~
          */
-        array( $this->load_markets(), $this->handle_token() );
+        $this->load_markets();
+        $this->handle_token();
         $tradingAccountId = $this->load_account($params);
         $currency = $this->currency($code);
         $request = array(
@@ -2812,15 +2843,15 @@ class bullish extends Exchange {
         list($requestUntil, $paramsUntil) = $this->handle_until_option('createdAtDatetime[lte]', $request, $params);
         $until = $this->safe_integer($requestUntil, 'createdAtDatetime[lte]');
         // current endpoint requires both since and until parameters
-        if ($startTimestamp === null) {
+        if ($since === null) {
             $startTimestamp = $now - 1000 * 60 * 60 * 24 * 90; // Only the last 90 days of data is available for querying
         }
         if ($until === null) {
             $until = $now;
         }
-        $requestUntil['createdAtDatetime[gte]'] = $this->iso8601($startTimestamp);
-        $requestUntil['createdAtDatetime[lte]'] = $this->iso8601($until);
-        $response = $this->privateGetV1HistoryBorrowInterest($this->extend($requestUntil, $paramsUntil));
+        $request['createdAtDatetime[gte]'] = $this->iso8601($startTimestamp);
+        $request['createdAtDatetime[lte]'] = $this->iso8601($until);
+        $response = $this->privateGetV1HistoryBorrowInterest($this->extend($request, $paramsUntil));
         //
         //     [
         //         {
@@ -2859,7 +2890,7 @@ class bullish extends Exchange {
         );
     }
 
-    public function get_timestamp() {
+    public function get_timestamp(): float {
         return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
@@ -2922,7 +2953,7 @@ class bullish extends Exchange {
         return $this->parse_open_interest($response, $market);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "createdAtDatetime": "2021-05-20T01:01:01.000Z",
@@ -2974,24 +3005,26 @@ class bullish extends Exchange {
         ), $market);
     }
 
-    public function sign(string $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $requestHeaders = $headers;
-        $requestBody = $body;
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $requestHeaders = null;
+        $requestBody = null;
         $request = $this->omit($params, $this->extract_params($path));
         $endpoint = '/' . $this->implode_params($path, $params);
-        $apiUrl = $this->safe_string($this->urls['api'], $api);
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $url = $apiUrl . $endpoint;
-        if ($api === 'private') {
+        if ($apiName === 'private') {
             $this->check_required_credentials();
             $nonce = (string) $this->microseconds();
             $timestamp = (string) $this->get_timestamp();
+            $headers = array();
             if ($method === 'GET') {
                 $payload = $timestamp . $nonce . $method . '/trading-api/' . $path;
                 $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'hex');
-                $requestHeaders = array(
+                $headers = array(
                     'BX-TIMESTAMP' => $timestamp,
                     'BX-NONCE' => $nonce,
                     'BX-SIGNATURE' => $signature,
@@ -2999,32 +3032,28 @@ class bullish extends Exchange {
             } elseif ($method === 'POST') {
                 $requestBody = $this->json($params);
                 $payload = $timestamp . $nonce . $method . '/trading-api/' . $path . $requestBody;
-                $digest = $this->hash($this->encode($payload), 'sha256', 'hex');
-                $signature = $this->hmac($this->encode($digest), $this->encode($this->secret), 'sha256', 'hex');
-                $requestHeaders = array(
+                $signature = $this->hmac($this->encode($this->hash($this->encode($payload), 'sha256', 'hex')), $this->encode($this->secret), 'sha256', 'hex');
+                $headers = array(
                     'BX-TIMESTAMP' => $timestamp,
                     'BX-NONCE' => $nonce,
                     'BX-SIGNATURE' => $signature,
                     'Content-Type' => 'application/json',
                 );
-                $requestHeaders['Content-Type'] = 'application/json';
                 $rateLimitToken = $this->safe_string($request, 'rateLimitToken');
                 if ($rateLimitToken !== null) {
-                    $requestHeaders['BX-RATE-LIMIT-TOKEN'] = $rateLimitToken;
+                    $headers['BX-RATE-LIMIT-TOKEN'] = $rateLimitToken;
                 }
             }
             if ($path === 'v1/users/hmac/login') {
-                $requestHeaders = ($requestHeaders === null) ? array() : $requestHeaders;
-                $requestHeaders['BX-PUBLIC-KEY'] = $this->apiKey;
+                $headers['BX-PUBLIC-KEY'] = $this->apiKey;
             } else {
-                $token = $this->token;
-                if (($token === null)) {
+                if (($this->token === null) || ($this->token === '')) {
                     throw new AuthenticationError($this->id . ' requires a token, please call signIn() first');
                 }
-                $requestHeaders = ($requestHeaders === null) ? array() : $requestHeaders;
-                $requestHeaders['Authorization'] = 'Bearer ' . $token;
+                $headers['Authorization'] = 'Bearer ' . $this->token;
                 // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
+            $requestHeaders = $headers;
         }
         if ($method === 'GET') {
             $query = $this->urlencode($request);
@@ -3053,25 +3082,27 @@ class bullish extends Exchange {
         //     }
         //
         $token = $this->safe_string($response, 'token');
-        $authorizer = $this->safe_string($response, 'authorizer');
-        $this->options['authorizer'] = $authorizer;
-        $this->token = $token;
+        $this->options['authorizer'] = $this->safe_string($response, 'authorizer');
+        if ($token !== null) {
+            $this->token = $token;
+        } else {
+            $this->token = '';
+        }
         $this->options['tokenExpires'] = $this->sum($this->milliseconds(), 1000 * 60 * 60 * 24); // token expires in 24 hours
         return $token;
     }
 
     public function handle_token($params = array()): string {
         $now = $this->milliseconds();
-        $token = $this->token;
         $tokenExpires = $this->safe_integer($this->options, 'tokenExpires');
-        if (($token === null) || ($tokenExpires === null) || ($now > $tokenExpires)) {
+        if (($this->token === null) || ($this->token === '') || ($tokenExpires === null) || ($now > $tokenExpires)) {
             return $this->sign_in();
         } else {
             return $this->token;
         }
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -3088,10 +3119,10 @@ class bullish extends Exchange {
         //             "errorCodeName": "ORDER_SIZE_OUTSIDE_VALID_RANGE"
         //         }
         //
-        $code = $this->safe_string($response, 'errorCode');
+        $codeError = $this->safe_string($response, 'errorCode');
         $type = $this->safe_string($response, 'type');
-        if (($code !== null && $code !== '0' && $code !== '1001') || ($type !== null && $type === 'HttpInvalidParameterException')) {
-            $message = '';
+        if (($codeError !== null && $codeError !== '0' && $codeError !== '1001') || ($type !== null && $type === 'HttpInvalidParameterException')) {
+            $message = null;
             $errorCodeName = $this->safe_string($response, 'errorCodeName');
             if ($errorCodeName !== null) {
                 $message = $errorCodeName;
@@ -3101,7 +3132,7 @@ class bullish extends Exchange {
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
             throw new ExchangeError($feedback); // unknown message
         }
         return null;

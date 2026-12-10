@@ -77,7 +77,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchBalance
-     * @see https://docs.deribit.com/#user-portfolio-currency
+     * @see https://docs.deribit.com/subscriptions/user/userportfoliocurrency
      * @description watch balance and get the amount of funds available for trading or funds locked in orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
@@ -89,7 +89,7 @@ export default class deribit extends deribitRest {
         const currencies = this.safeList(this.options, 'currencies', []);
         const channels = [];
         for (let i = 0; i < currencies.length; i++) {
-            const currencyCode = this.safeString(currencies, i);
+            const currencyCode = this.safeString(currencies, i, '');
             channels.push('user.portfolio.' + currencyCode);
         }
         const subscribe = {
@@ -162,7 +162,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchTicker
-     * @see https://docs.deribit.com/#ticker-instrument_name-interval
+     * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
      * @description watches a price ticker, a statistical calculation with the information for a specific market.
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -183,12 +183,13 @@ export default class deribit extends deribitRest {
         if (interval === 'raw') {
             await this.authenticate();
         }
-        const channel = 'ticker.' + market['id'] + '.' + interval;
+        const marketId = this.safeString(market, 'id', '');
+        const channel = 'ticker.' + marketId + '.' + interval;
         const message = {
             'jsonrpc': '2.0',
             'method': 'public/subscribe',
             'params': {
-                'channels': ['ticker.' + market['id'] + '.' + interval],
+                'channels': ['ticker.' + marketId + '.' + interval],
             },
             'id': this.requestId(),
         };
@@ -198,7 +199,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchTickers
-     * @see https://docs.deribit.com/#ticker-instrument_name-interval
+     * @see https://docs.deribit.com/subscriptions/market-data/tickerinstrument_nameinterval
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @param {string[]} [symbols] unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -222,7 +223,7 @@ export default class deribit extends deribitRest {
         const channels = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
-            channels.push('ticker.' + market['id'] + '.' + interval);
+            channels.push('ticker.' + this.safeString(market, 'id', '') + '.' + interval);
         }
         const message = {
             'jsonrpc': '2.0',
@@ -286,7 +287,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchBidsAsks
-     * @see https://docs.deribit.com/#quote-instrument_name
+     * @see https://docs.deribit.com/subscriptions/market-data/quoteinstrument_name
      * @description watches best bid & ask for symbols
      * @param {string[]} [symbols] unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -301,7 +302,7 @@ export default class deribit extends deribitRest {
         const channels = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
-            channels.push('quote.' + market['id']);
+            channels.push('quote.' + this.safeString(market, 'id', ''));
         }
         const message = {
             'jsonrpc': '2.0',
@@ -344,7 +345,7 @@ export default class deribit extends deribitRest {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const ticker = this.parseWsBidAsk(data);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         this.bidsasks[symbol] = ticker;
         const messageHash = this.safeString(params, 'channel');
         client.resolve(ticker, messageHash);
@@ -369,7 +370,7 @@ export default class deribit extends deribitRest {
      * @method
      * @name deribit#watchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://docs.deribit.com/#trades-instrument_name-interval
+     * @see https://docs.deribit.com/subscriptions/trades/tradesinstrument_nameinterval
      * @param {string} symbol unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -385,7 +386,7 @@ export default class deribit extends deribitRest {
      * @method
      * @name deribit#watchTradesForSymbols
      * @description get the list of most recent trades for a list of symbols
-     * @see https://docs.deribit.com/#trades-instrument_name-interval
+     * @see https://docs.deribit.com/subscriptions/trades/tradesinstrument_nameinterval
      * @param {string[]} symbols unified symbol of the market to fetch trades for
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -432,7 +433,6 @@ export default class deribit extends deribitRest {
         const channel = this.safeString(params, 'channel', '');
         const parts = channel.split('.');
         const marketId = this.safeString(parts, 1);
-        const interval = this.safeString(parts, 2);
         const symbol = this.safeSymbol(marketId);
         const market = this.safeMarket(marketId);
         const trades = this.safeList(params, 'data', []);
@@ -442,11 +442,11 @@ export default class deribit extends deribitRest {
         }
         const stored = this.trades[symbol];
         for (let i = 0; i < trades.length; i++) {
-            const trade = trades[i];
-            const parsed = this.parseTrade(trade, market);
+            const parsed = this.parseTrade(this.safeDict(trades, i, {}), market);
             stored.append(parsed);
         }
         this.trades[symbol] = stored;
+        const interval = this.safeString(parts, 2, '');
         const messageHash = 'trades|' + symbol + '|' + interval;
         client.resolve(this.trades[symbol], messageHash);
     }
@@ -454,7 +454,7 @@ export default class deribit extends deribitRest {
      * @method
      * @name deribit#watchMyTrades
      * @description get the list of trades associated with the user
-     * @see https://docs.deribit.com/#user-trades-instrument_name-interval
+     * @see https://docs.deribit.com/subscriptions/user/usertradesinstrument_nameinterval
      * @param {string} symbol unified symbol of the market to fetch trades for. Use 'any' to watch all trades
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
@@ -530,7 +530,7 @@ export default class deribit extends deribitRest {
         for (let i = 0; i < parsed.length; i++) {
             const trade = parsed[i];
             cachedTrades.append(trade);
-            const symbol = trade['symbol'];
+            const symbol = this.safeString(trade, 'symbol');
             marketIds[symbol] = true;
         }
         client.resolve(cachedTrades, channel);
@@ -538,7 +538,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchOrderBook
-     * @see https://docs.deribit.com/#book-instrument_name-group-depth-interval
+     * @see https://docs.deribit.com/subscriptions/orderbook/bookinstrument_namegroupdepthinterval
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
@@ -554,7 +554,7 @@ export default class deribit extends deribitRest {
      * @method
      * @name deribit#watchOrderBookForSymbols
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.deribit.com/#book-instrument_name-group-depth-interval
+     * @see https://docs.deribit.com/subscriptions/orderbook/bookinstrument_namegroupdepthinterval
      * @param {string[]} symbols unified array of symbols
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -569,15 +569,12 @@ export default class deribit extends deribitRest {
         const [useDepthEndpoint, paramsUseDepthEndpoint] = this.handleOptionBoolAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
         const [group, paramsGroup] = this.handleOptionStringAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
-        let descriptor = interval;
         if (useDepthEndpoint) {
-            descriptor = group + '.' + depth + '.' + interval;
+            const depthDescriptor = group + '.' + depth + '.' + interval;
+            const depthOrderbook = await this.watchMultipleWrapper('book', depthDescriptor, symbols, paramsGroup);
+            return depthOrderbook.limit();
         }
-        let paramsResolved = paramsUseDepthEndpoint;
-        if (useDepthEndpoint) {
-            paramsResolved = paramsGroup;
-        }
-        const orderbook = await this.watchMultipleWrapper('book', descriptor, symbols, paramsResolved);
+        const orderbook = await this.watchMultipleWrapper('book', interval, symbols, paramsUseDepthEndpoint);
         return orderbook.limit();
     }
     handleOrderBook(client, message) {
@@ -634,14 +631,11 @@ export default class deribit extends deribitRest {
         const partsLength = parts.length;
         const isDetailed = partsLength === 5;
         if (isDetailed) {
-            const group = this.safeString(parts, 2);
-            const depth = this.safeString(parts, 3);
-            const interval = this.safeString(parts, 4);
-            descriptor = group + '.' + depth + '.' + interval;
+            const interval = this.safeString(parts, 4, '');
+            descriptor = this.safeString(parts, 2, '') + '.' + this.safeString(parts, 3, '') + '.' + interval;
         }
         else {
-            const interval = this.safeString(parts, 2);
-            descriptor = interval;
+            descriptor = this.safeString(parts, 2, '');
         }
         const marketId = this.safeString(data, 'instrument_name');
         const symbol = this.safeSymbol(marketId);
@@ -667,19 +661,21 @@ export default class deribit extends deribitRest {
         const asks = this.safeList(data, 'asks', []);
         const cleanedBids = [];
         for (let i = 0; i < bids.length; i++) {
-            cleanedBids.push([bids[i][1], bids[i][2]]);
+            const bid = this.safeList(bids, i, []);
+            cleanedBids.push([bid[1], bid[2]]);
         }
         const cleanedAsks = [];
         for (let i = 0; i < asks.length; i++) {
-            cleanedAsks.push([asks[i][1], asks[i][2]]);
+            const ask = this.safeList(asks, i, []);
+            cleanedAsks.push([ask[1], ask[2]]);
         }
         data['bids'] = cleanedBids;
         data['asks'] = cleanedAsks;
         return data;
     }
     handleDelta(bookside, delta) {
-        const price = delta[1];
-        const amount = delta[2];
+        const price = this.safeNumber(delta, 1);
+        const amount = this.safeNumber(delta, 2);
         const action = this.safeString(delta, 0);
         if (action === 'new' || action === 'change') {
             bookside.storeArray([price, amount, 1]);
@@ -696,7 +692,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchOrders
-     * @see https://docs.deribit.com/#user-orders-instrument_name-raw
+     * @see https://docs.deribit.com/subscriptions/user/userordersinstrument_nameraw
      * @description watches information on multiple orders made by the user
      * @param {string} symbol unified market symbol of the market orders were made in
      * @param {int} [since] the earliest time in ms to fetch orders for
@@ -773,12 +769,13 @@ export default class deribit extends deribitRest {
         }
         const params = this.safeDict(message, 'params', {});
         const channel = this.safeString(params, 'channel', '');
-        const data = this.safeValue(params, 'data', {});
+        const dataList = this.safeList(params, 'data');
         let orders = [];
-        if (Array.isArray(data)) {
-            orders = this.parseOrders(data);
+        if (dataList !== undefined) {
+            orders = this.parseOrders(dataList);
         }
         else {
+            const data = this.safeDict(params, 'data', {});
             const order = this.parseOrder(data);
             orders = [order];
         }
@@ -791,7 +788,7 @@ export default class deribit extends deribitRest {
     /**
      * @method
      * @name deribit#watchOHLCV
-     * @see https://docs.deribit.com/#chart-trades-instrument_name-resolution
+     * @see https://docs.deribit.com/subscriptions/market-data/charttradesinstrument_nameresolution
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
@@ -806,13 +803,14 @@ export default class deribit extends deribitRest {
         }
         const symbolValue = this.symbol(symbol);
         const ohlcvs = await this.watchOHLCVForSymbols([[symbolValue, timeframe]], since, limit, params);
-        return ohlcvs[symbolValue][timeframe];
+        const bySymbol = ohlcvs[symbolValue];
+        return bySymbol[timeframe];
     }
     /**
      * @method
      * @name deribit#watchOHLCVForSymbols
      * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.deribit.com/#chart-trades-instrument_name-resolution
+     * @see https://docs.deribit.com/subscriptions/market-data/charttradesinstrument_nameresolution
      * @param {string[][]} symbolsAndTimeframes array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
@@ -857,7 +855,7 @@ export default class deribit extends deribitRest {
         const marketId = this.safeString(parts, 2);
         const rawTimeframe = this.safeString(parts, 3);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const wsOptions = this.safeDict(this.options, 'ws', {});
         const timeframes = this.safeDict(wsOptions, 'timeframes', {});
         const unifiedTimeframe = this.findTimeframe(rawTimeframe, timeframes);
@@ -873,7 +871,7 @@ export default class deribit extends deribitRest {
         stored.append(parsed);
         this.ohlcvs[symbol][unifiedTimeframe] = stored;
         const resolveData = [symbol, unifiedTimeframe, stored];
-        const messageHash = 'chart.trades|' + symbol + '|' + rawTimeframe;
+        const messageHash = 'chart.trades|' + symbol + '|' + this.safeString(parts, 3, '');
         client.resolve(resolveData, messageHash);
     }
     parseWsOHLCV(ohlcv, market = undefined) {
@@ -905,30 +903,35 @@ export default class deribit extends deribitRest {
         const rawSubscriptions = [];
         const messageHashes = [];
         const isOHLCV = (channelName === 'chart.trades');
-        const symbols = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
-        this.marketSymbols(symbols, undefined, false);
+        const symbols = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
+        const marketSymbols = this.marketSymbols(symbols, undefined, false);
         if (symbolsArray === undefined) {
             throw new ArgumentsRequired(this.id + ' watchMultipleWrapper() symbolsArray is required');
         }
-        for (let i = 0; i < symbolsArray.length; i++) {
+        for (let i = 0; i < marketSymbols.length; i++) {
             if (symbolsArray === undefined) {
                 throw new ArgumentsRequired(this.id + ' watchMultipleWrapper() symbolsArray is required');
             }
-            const current = symbolsArray[i];
             let market = undefined;
-            let currentDescriptor = undefined;
+            let currentDescriptor = '';
             if (isOHLCV) {
-                market = this.market(current[0]);
-                const unifiedTf = current[1];
-                currentDescriptor = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                const currentPair = this.safeList(symbolsArray, i, []);
+                market = this.market(this.safeString(currentPair, 0));
+                const unifiedTf = this.safeString(currentPair, 1);
+                const exchangeTf = this.safeString(this.timeframes, unifiedTf, unifiedTf);
+                if (exchangeTf !== undefined) {
+                    currentDescriptor = exchangeTf;
+                }
             }
             else {
-                market = this.market(current);
-                currentDescriptor = channelDescriptor;
+                market = this.market(this.safeString(symbolsArray, i));
+                if (channelDescriptor !== undefined) {
+                    currentDescriptor = channelDescriptor;
+                }
             }
-            const message = channelName + '.' + market['id'] + '.' + currentDescriptor;
+            const message = channelName + '.' + this.safeString(market, 'id', '') + '.' + currentDescriptor;
             rawSubscriptions.push(message);
-            messageHashes.push(channelName + '|' + market['symbol'] + '|' + currentDescriptor);
+            messageHashes.push(channelName + '|' + this.safeString(market, 'symbol', '') + '|' + currentDescriptor);
         }
         const request = {
             'jsonrpc': '2.0',
@@ -939,7 +942,7 @@ export default class deribit extends deribitRest {
             'id': this.requestId(),
         };
         const extendedRequest = this.deepExtend(request, params);
-        const maxMessageByteLimit = 32768 - 1; // 'Message Too Big: limit 32768B'
+        const maxMessageByteLimit = 32767; // 'Message Too Big: limit 32768B'
         const jsonedText = this.json(extendedRequest);
         if (jsonedText.length >= maxMessageByteLimit) {
             throw new ExchangeError(this.id + ' requested subscription length over limit, try to reduce symbols amount');

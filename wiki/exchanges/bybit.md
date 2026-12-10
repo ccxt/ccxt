@@ -22,7 +22,7 @@
 * [fetchOrderBook](#fetchorderbook)
 * [fetchBalance](#fetchbalance)
 * [createMarketBuyOrderWithCost](#createmarketbuyorderwithcost)
-* [createMarkeSellOrderWithCost](#createmarkesellorderwithcost)
+* [createMarketSellOrderWithCost](#createmarketsellorderwithcost)
 * [createOrder](#createorder)
 * [createOrders](#createorders)
 * [editOrder](#editorder)
@@ -95,6 +95,7 @@
 * [unWatchTickers](#unwatchtickers)
 * [unWatchTicker](#unwatchticker)
 * [watchBidsAsks](#watchbidsasks)
+* [unWatchBidsAsks](#unwatchbidsasks)
 * [watchOHLCV](#watchohlcv)
 * [watchOHLCVForSymbols](#watchohlcvforsymbols)
 * [unWatchOHLCVForSymbols](#unwatchohlcvforsymbols)
@@ -122,7 +123,6 @@
 enables or disables demo trading mode
 
 **Kind**: instance method of [<code>bybit</code>](#bybit)  
-
 **See**: https://bybit-exchange.github.io/docs/v5/demo  
 
 | Param | Type | Required | Description |
@@ -499,9 +499,9 @@ bybit.createMarketBuyOrderWithCost (symbol, cost, params?)
 ```
 
 
-<a name="createMarkeSellOrderWithCost" id="createmarkesellorderwithcost"></a>
+<a name="createMarketSellOrderWithCost" id="createmarketsellorderwithcost"></a>
 
-### createMarkeSellOrderWithCost{docsify-ignore}
+### createMarketSellOrderWithCost{docsify-ignore}
 create a market sell order by providing the symbol and cost
 
 **Kind**: instance method of [<code>bybit</code>](#bybit)  
@@ -517,7 +517,7 @@ create a market sell order by providing the symbol and cost
 
 
 ```javascript
-bybit.createMarkeSellOrderWithCost (symbol, cost, params?)
+bybit.createMarketSellOrderWithCost (symbol, cost, params?)
 ```
 
 
@@ -1213,13 +1213,13 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 | params.accountType | <code>string</code> | No | 'UTA', 'FUND', 'FUND,UTA', and 'SPOT (for classic accounts only) |
 
 
 ```javascript
-bybit.withdraw (code, amount, address, tag, params?)
+bybit.withdraw (code, amount, address, params?)
 ```
 
 
@@ -2330,6 +2330,27 @@ watches best bid & ask for symbols
 
 ```javascript
 bybit.watchBidsAsks (symbols, params?)
+```
+
+
+<a name="unWatchBidsAsks" id="unwatchbidsasks"></a>
+
+### unWatchBidsAsks{docsify-ignore}
+unWatches best bid & ask for symbols
+
+**Kind**: instance method of [<code>bybit</code>](#bybit)  
+**Returns**: <code>object</code> - a [ticker structure](https://docs.ccxt.com/?id=ticker-structure)
+
+**See**: https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch the ticker for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+bybit.unWatchBidsAsks (symbols, params?)
 ```
 
 

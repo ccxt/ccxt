@@ -27,7 +27,7 @@ from ccxt.base.precise import Precise
 
 class gemini(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(gemini, self).describe(), {
             'id': 'gemini',
             'name': 'Gemini',
@@ -569,11 +569,14 @@ class gemini(Exchange, ImplicitAPI):
     async def fetch_markets_from_web(self, params: dict = {}) -> list[Market]:
         data = await self.fetch_web_endpoint('fetchMarkets', 'webGetRestApi', False, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>')
         error = self.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.'
+        if not isinstance(data, str):
+            raise NotSupported(error)
         tables = data.split('tbody>')
         numTables = len(tables)
         if numTables < 2:
             raise NotSupported(error)
-        rows = tables[1].split("\n<tr>\n")  # eslint-disable-line quotes
+        table = self.safe_string(tables, 1, '')
+        rows = table.split("\n<tr>\n")  # eslint-disable-line quotes
         numRows = len(rows)
         if numRows < 2:
             raise NotSupported(error)
@@ -592,17 +595,21 @@ class gemini(Exchange, ImplicitAPI):
             #         '<td>0.01 USD', // quote currency price increment
             #         '</tr>'
             #     ]
-            marketId = cells[0].replace('<td>', '')
-            marketId = marketId.replace('*', '')
+            cell0 = self.safe_string(cells, 0, '')
+            marketIdRaw = cell0.replace('<td>', '')
+            marketId = marketIdRaw.replace('*', '')
             # const base = this.safeCurrencyCode (baseId);
-            minAmountString = cells[1].replace('<td>', '')
+            cell1 = self.safe_string(cells, 1, '')
+            minAmountString = cell1.replace('<td>', '')
             minAmountParts = minAmountString.split(' ')
             minAmount = self.safe_number(minAmountParts, 0)
-            amountPrecisionString = cells[2].replace('<td>', '')
+            cell2 = self.safe_string(cells, 2, '')
+            amountPrecisionString = cell2.replace('<td>', '')
             amountPrecisionParts = amountPrecisionString.split(' ')
-            idLength = len(marketId) - 0
+            idLength = len(marketId)
             startingIndex = idLength - 3
-            pricePrecisionString = cells[3].replace('<td>', '')
+            cell3 = self.safe_string(cells, 3, '')
+            pricePrecisionString = cell3.replace('<td>', '')
             pricePrecisionParts = pricePrecisionString.split(' ')
             quoteId = self.safe_string_lower(pricePrecisionParts, 1, marketId[startingIndex:idLength])
             baseId = self.safe_string_lower(amountPrecisionParts, 1, marketId.replace(quoteId, ''))
@@ -681,7 +688,7 @@ class gemini(Exchange, ImplicitAPI):
         fetchUsdtMarkets = self.safe_list(self.options, 'fetchUsdtMarkets', [])
         result = []
         for i in range(0, len(fetchUsdtMarkets)):
-            marketId = fetchUsdtMarkets[i]
+            marketId = self.safe_string(fetchUsdtMarkets, i, '')
             request = {
                 'symbol': marketId,
             }
@@ -706,7 +713,7 @@ class gemini(Exchange, ImplicitAPI):
         brokenPairs = self.safe_list(self.options, 'brokenPairs', [])
         marketIds = []
         allMarketIds = []
-        if isinstance(marketIdsRaw, list):
+        if marketIdsRaw is not None:
             allMarketIds = marketIdsRaw
         for i in range(0, len(allMarketIds)):
             if not self.in_array(allMarketIds[i], brokenPairs):
@@ -714,7 +721,7 @@ class gemini(Exchange, ImplicitAPI):
         if self.safe_bool(options, 'fetchDetailsForAllSymbols', False):
             promises = []
             for i in range(0, len(marketIds)):
-                marketId = marketIds[i]
+                marketId = self.safe_string(marketIds, i, '')
                 request = {
                     'symbol': marketId,
                 }
@@ -742,7 +749,7 @@ class gemini(Exchange, ImplicitAPI):
             if tradingPairs is not None:
                 indexedTradingPairs = self.index_by(tradingPairs, 0)
                 for i in range(0, len(marketIds)):
-                    marketId = marketIds[i]
+                    marketId = self.safe_string(marketIds, i, '')
                     pairInfo = self.safe_list(indexedTradingPairs, marketId.upper())
                     if pairInfo is not None and not self.in_array(marketId, brokenPairs):
                         parsed = self.parse_market(pairInfo)
@@ -814,13 +821,15 @@ class gemini(Exchange, ImplicitAPI):
             settleId = self.safe_string(response, 'contract_price_currency')
         else:
             # if no detailed API was called, then parse either string or array
-            if isString:
+            if isinstance(response, str):
                 marketId = response
             else:
                 marketId = self.safe_string_lower(response, 0)
                 tickSize = self.parse_number(self.parse_precision(self.safe_string(response, 1)))  # priceTickDecimalPlaces
                 amountPrecision = self.parse_number(self.parse_precision(self.safe_string(response, 2)))  # quantityTickDecimalPlaces
                 minSize = self.safe_number(response, 3)  # quantityMinimum
+            if marketId is None:
+                raise ExchangeError(self.id + ' parseMarket() missing marketId')
             marketIdUpper = marketId.upper()
             isPerp = (marketIdUpper.find('PERP') >= 0)
             marketIdWithoutPerp = marketIdUpper.replace('PERP', '')
@@ -828,14 +837,18 @@ class gemini(Exchange, ImplicitAPI):
             lowerCaseId = marketIdWithoutPerp.lower()
             if lowerCaseId in conflictingMarkets:
                 conflictingMarket = conflictingMarkets[lowerCaseId]
-                baseId = conflictingMarket['base']
-                quoteId = conflictingMarket['quote']
+                baseId = self.safe_string(conflictingMarket, 'base')
+                quoteId = self.safe_string(conflictingMarket, 'quote')
                 if isPerp:
-                    settleId = conflictingMarket['quote']
+                    settleId = self.safe_string(conflictingMarket, 'quote')
             else:
-                quoteCurrencies = self.handle_option('fetchMarketsFromAPI', 'quoteCurrencies', [])
+                quoteCurrenciesOption = self.handle_option('fetchMarketsFromAPI', 'quoteCurrencies', [])
+                quoteCurrencies = []
+                quoteCurrenciesList = self.safe_string_list([quoteCurrenciesOption], [0])
+                if quoteCurrenciesList is not None:
+                    quoteCurrencies = quoteCurrenciesList
                 for i in range(0, len(quoteCurrencies)):
-                    quoteCurrency = quoteCurrencies[i]
+                    quoteCurrency = self.safe_string(quoteCurrencies, i, '')
                     if marketIdWithoutPerp.endswith(quoteCurrency):
                         quoteLength = self.parse_to_int(-1 * len(quoteCurrency))
                         baseId = marketIdWithoutPerp[0:quoteLength]
@@ -849,8 +862,8 @@ class gemini(Exchange, ImplicitAPI):
             return None
         settle = self.safe_currency_code(settleId)
         symbol = base + '/' + quote
-        if settleId is not None:
-            symbol = symbol + ':' + settle
+        if settle is not None:
+            symbol = base + '/' + quote + ':' + settle
             swap = True
             contractSize = tickSize  # always same
             linear = True  # always linear
@@ -978,17 +991,18 @@ class gemini(Exchange, ImplicitAPI):
         return self.parse_ticker(response, market)
 
     async def fetch_ticker_v1_and_v2(self, symbol: str, params: dict = {}) -> Ticker:
+        await self.load_markets()
         tickerPromiseA = self.fetch_ticker_v1(symbol, params)
         tickerPromiseB = self.fetch_ticker_v2(symbol, params)
         tickerA, tickerB = await asyncio.gather(*[tickerPromiseA, tickerPromiseB])
         return self.deep_extend(tickerA, {
-            'open': tickerB['open'],
-            'high': tickerB['high'],
-            'low': tickerB['low'],
-            'change': tickerB['change'],
-            'percentage': tickerB['percentage'],
-            'average': tickerB['average'],
-            'info': tickerB['info'],
+            'open': self.safe_string(tickerB, 'open'),
+            'high': self.safe_string(tickerB, 'high'),
+            'low': self.safe_string(tickerB, 'low'),
+            'change': self.safe_string(tickerB, 'change'),
+            'percentage': self.safe_string(tickerB, 'percentage'),
+            'average': self.safe_string(tickerB, 'average'),
+            'info': self.safe_dict(tickerB, 'info'),
         })
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -1057,7 +1071,7 @@ class gemini(Exchange, ImplicitAPI):
         base = None
         quote = None
         if (marketId is not None) and (marketResolved is None):
-            idLength = len(marketId) - 0
+            idLength = len(marketId)
             if idLength == 7:
                 baseId = marketId[0:4]
                 quoteId = marketId[4:7]
@@ -1233,7 +1247,7 @@ class gemini(Exchange, ImplicitAPI):
         #
         return self.parse_trades(response, market, since, limit)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {'info': response}
         for i in range(0, len(response)):
             balance = self.safe_dict(response, i)
@@ -1318,7 +1332,7 @@ class gemini(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         response = await self.privatePostV1Balances(params)
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1437,7 +1451,6 @@ class gemini(Exchange, ImplicitAPI):
             type = 'market'
         else:
             type = self.safe_string(order, 'type')
-        fee = None
         marketId = self.safe_string(order, 'symbol')
         symbol = self.safe_symbol(marketId, market)
         id = self.safe_string(order, 'order_id')
@@ -1475,7 +1488,7 @@ class gemini(Exchange, ImplicitAPI):
             'amount': amount,
             'filled': filled,
             'remaining': remaining,
-            'fee': fee,
+            'fee': None,
             'trades': None,
         }, market)
 
@@ -1603,7 +1616,9 @@ class gemini(Exchange, ImplicitAPI):
         triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stop_price', 'stopPrice'])
         # timeInForce and postOnly are consumed only by non-trigger orders
         omitKeys = ['clientOrderId', 'client_order_id', 'type', 'triggerPrice', 'stop_price', 'stopPrice']
-        optionKeys = ['timeInForce', 'postOnly'] if (triggerPrice is None) else []
+        optionKeys = []
+        if triggerPrice is None:
+            optionKeys = ['timeInForce', 'postOnly']
         paramsOmitted = self.omit(params, self.array_concat(omitKeys, optionKeys))
         if typeValue == 'stopLimit':
             raise ArgumentsRequired(self.id + ' createOrder() requires a triggerPrice parameter or a stop_price parameter for ' + typeValue + ' orders')
@@ -1621,7 +1636,7 @@ class gemini(Exchange, ImplicitAPI):
                 elif timeInForce == 'PO':
                     request['options'] = ['maker-or-cancel']
             postOnly = self.safe_bool(params, 'postOnly', False)
-            if postOnly is True:
+            if postOnly:
                 request['options'] = ['maker-or-cancel']
             # allowing override for auction-only and indication-of-interest order options
             options = self.safe_string(params, 'options')
@@ -1723,7 +1738,7 @@ class gemini(Exchange, ImplicitAPI):
         response = await self.privatePostV1Mytrades(self.extend(request, params))
         return self.parse_trades(response, market, since, limit)
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -1732,13 +1747,12 @@ class gemini(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tagAndParams = self.handle_withdraw_tag_and_params(tag, params)
-        paramsWithdrawTag = tagAndParams[1]
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
@@ -1776,7 +1790,7 @@ class gemini(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' withdraw() failed: ' + self.json(response))
         return self.parse_transaction(response, currency)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         nonceMethod = self.safe_string(self.options, 'nonce', 'milliseconds')
         if nonceMethod == 'milliseconds':
             return self.milliseconds()
@@ -1860,7 +1874,7 @@ class gemini(Exchange, ImplicitAPI):
             'fee': fee,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'Advanced': 'ok',
             'Complete': 'ok',
@@ -1900,7 +1914,7 @@ class gemini(Exchange, ImplicitAPI):
             await self.load_markets()
         indexedByNetwork = await self.fetch_deposit_addresses_by_network(code, params)
         networkCode = self.handle_network_code_and_params(params)[0]
-        return self.safe_value(indexedByNetwork, networkCode)
+        return self.safe_dict(indexedByNetwork, networkCode)
 
     async def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
@@ -1916,7 +1930,7 @@ class gemini(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        codeValue = currency['code']
+        codeValue = self.safe_string(currency, 'code', '')
         networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is None:
             raise ArgumentsRequired(self.id + ' fetchDepositAddresses() requires a network parameter')
@@ -1930,17 +1944,18 @@ class gemini(Exchange, ImplicitAPI):
         # single network, so the last address the venue lists for it wins — same as before)
         return self.index_by(results, 'network')
 
-    def sign(self, path: str, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
         url = '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         headersSigned = None
-        if api == 'private':
+        if apiName == 'private':
             self.check_required_credentials()
-            apiKey = self.apiKey
-            if apiKey.find('account') < 0:
+            if self.apiKey.find('account') < 0:
                 raise AuthenticationError(self.id + ' sign() requires an account-key, master-keys are not-supported')
             # gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
-            nonce = str(self.incrementing_nonce())
+            nonceValue = self.incrementing_nonce()
+            nonce = self.number_to_string(nonceValue)
             finalUrl = url
             request = self.extend({
                 'request': finalUrl,
@@ -1956,19 +1971,18 @@ class gemini(Exchange, ImplicitAPI):
                 'X-GEMINI-SIGNATURE': signature,
             }
         else:
-            if len(query) > 0:
+            if not (self.is_empty(query)):
                 url += '?' + self.urlencode(query)
-        apiUrl = self.safe_string(self.urls['api'], api)
+        apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
         fullUrl = apiUrl + url
-        headersResolved = headersSigned if (api == 'private') else headers
-        bodyResolved = body
+        bodyResolved = None
         if (method == 'POST') or (method == 'DELETE'):
             bodyResolved = self.json(query)
-        return {'url': fullUrl, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {'url': fullUrl, 'method': method, 'body': bodyResolved, 'headers': headersSigned}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             if isinstance(body, str):
                 feedback = self.id + ' ' + body
@@ -2021,14 +2035,14 @@ class gemini(Exchange, ImplicitAPI):
 
     async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-        fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+        fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
 
-        https://docs.gemini.com/rest-api/#candles
+        https://developer.gemini.com/trading/rest-api/market-data/list-candles
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
-        :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch
+        :param int [since]: inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+        :param int [limit]: maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
@@ -2048,10 +2062,7 @@ class gemini(Exchange, ImplicitAPI):
         #         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         #     ]
         #
-        candles = []
-        if isinstance(response, list):
-            candles = response
-        return self.parse_ohlcvs(candles, market, timeframe, since, limit)
+        return self.parse_ohlcvs(response, market, timeframe, since, limit)
 
     async def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -2081,7 +2092,7 @@ class gemini(Exchange, ImplicitAPI):
         #
         return self.parse_open_interest(response, market)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #    {
         #        product_type: 'PerpetualSwapContract',

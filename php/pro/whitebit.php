@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class whitebit extends \ccxt\async\whitebit {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -88,10 +88,9 @@ class whitebit extends \ccxt\async\whitebit {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
-        $timeframes = $this->safe_dict($this->options, 'timeframes', array());
-        $interval = $this->safe_integer($timeframes, $timeframe);
-        $marketId = $market['id'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $interval = $this->safe_integer($this->options['timeframes'], $timeframe);
+        $marketId = $this->safe_string($market, 'id');
         // currently there is no way of knowing
         // the interval upon getting an update
         // so that can't be part of the message hash, and the user can only subscribe
@@ -131,14 +130,12 @@ class whitebit extends \ccxt\async\whitebit {
             $data = $params[$i];
             $marketId = $this->safe_string($data, 7);
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $messageHash = 'candles' . ':' . $symbol;
             $parsed = $this->parse_ohlcv($data, $market);
-            // this.ohlcvs[symbol] = this.safeValue (this.ohlcvs, symbol);
             if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
                 $this->ohlcvs[$symbol] = array();
             }
-            // let stored = this.ohlcvs[symbol]['unknown']; // we don't know the timeframe but we need to respect the type
             if (!(is_array($this->ohlcvs[$symbol]) && array_key_exists('unknown' ?? '', $this->ohlcvs[$symbol]))) {
                 $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
                 $stored = new ArrayCacheByTimestamp($limit);
@@ -173,8 +170,7 @@ class whitebit extends \ccxt\async\whitebit {
         $limitValue = ($limit === null) ? 10 : $limit;
         $messageHash = 'orderbook' . ':' . $market['symbol'];
         $method = 'depth_subscribe';
-        $options = $this->safe_dict($this->options, 'watchOrderBook', array());
-        $defaultPriceInterval = $this->safe_string($options, 'priceInterval', '0');
+        $defaultPriceInterval = $this->safe_string($this->options['watchOrderBook'], 'priceInterval', '0');
         $priceInterval = $this->safe_string($params, 'priceInterval', $defaultPriceInterval);
         $paramsOmitted = $this->omit($params, 'priceInterval');
         $reqParams = array(
@@ -226,7 +222,7 @@ class whitebit extends \ccxt\async\whitebit {
         //  }
         //
         $params = $this->safe_list($message, 'params', array());
-        $isSnapshot = $this->safe_bool($params, 0);
+        $isSnapshot = $this->safe_bool($params, 0, false);
         $marketId = $this->safe_string($params, 2);
         $market = $this->safe_market($marketId);
         $symbol = $market['symbol'];
@@ -239,7 +235,7 @@ class whitebit extends \ccxt\async\whitebit {
         $orderbook = $this->orderbooks[$symbol];
         $orderbook['timestamp'] = $timestamp;
         $orderbook['datetime'] = $this->iso8601($timestamp);
-        if ($isSnapshot === true) {
+        if ($isSnapshot) {
             $snapshot = $this->parse_order_book($data, $symbol);
             $orderbook->reset($snapshot);
         } else {
@@ -258,7 +254,7 @@ class whitebit extends \ccxt\async\whitebit {
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -282,7 +278,7 @@ class whitebit extends \ccxt\async\whitebit {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $method = 'market_subscribe';
         $messageHash = 'ticker:' . $symbolValue;
         // every time we want to subscribe to another market we have to "re-subscribe" sending it all again
@@ -308,7 +304,7 @@ class whitebit extends \ccxt\async\whitebit {
         }
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         $method = 'market_subscribe';
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $id = $this->incrementing_nonce();
         $messageHashes = array();
         $args = array();
@@ -349,7 +345,7 @@ class whitebit extends \ccxt\async\whitebit {
         $tickers = $this->safe_list($message, 'params', array());
         $marketId = $this->safe_string($tickers, 0);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $rawTicker = $this->safe_dict($tickers, 1, array());
         $messageHash = 'ticker' . ':' . $symbol;
         $ticker = $this->parse_ticker($rawTicker, $market);
@@ -396,7 +392,7 @@ class whitebit extends \ccxt\async\whitebit {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trades' . ':' . $symbolValue;
         $method = 'trades_subscribe';
         // every time we want to subscribe to another market we have to 're-subscribe' sending it all again
@@ -436,7 +432,7 @@ class whitebit extends \ccxt\async\whitebit {
         $params = $this->safe_list($message, 'params', array());
         $marketId = $this->safe_string($params, 0);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -445,11 +441,25 @@ class whitebit extends \ccxt\async\whitebit {
         }
         $data = $this->safe_list($params, 1, array());
         $parsedTrades = $this->parse_trades($data, $market);
+        // every re-subscribe replays the recent trades of the markets already subscribed
+        $tradeIdPrefix = 'tradeId:' . $symbol . ':';
+        $appended = 0;
         for ($j = 0; $j < count($parsedTrades); $j++) {
+            $tradeId = $this->safe_string($parsedTrades[$j], 'id');
+            if ($tradeId !== null) {
+                $seenKey = $tradeIdPrefix . $tradeId;
+                if ($this->safe_bool($this->options, $seenKey, false)) {
+                    continue;
+                }
+                $this->options[$seenKey] = true;
+            }
             $stored->append($parsedTrades[$j]);
+            $appended = $appended + 1;
         }
-        $messageHash = 'trades:' . $market['symbol'];
-        $client->resolve($stored, $messageHash);
+        if ($appended > 0) {
+            $messageHash = 'trades:' . $symbol;
+            $client->resolve($stored, $messageHash);
+        }
     }
 
     public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -476,7 +486,7 @@ class whitebit extends \ccxt\async\whitebit {
         }
         Async\await($this->authenticate());
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'myTrades:' . $symbolValue;
         $method = 'deals_subscribe';
         $trades = Async\await($this->watch_multiple_subscription($messageHash, $method, $symbolValue, true, $params));
@@ -507,7 +517,7 @@ class whitebit extends \ccxt\async\whitebit {
         //       "id": null
         //   }
         //
-        $trade = $this->safe_value($message, 'params');
+        $trade = $this->safe_list($message, 'params', array());
         if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $this->myTrades = new ArrayCache($limit);
@@ -515,7 +525,7 @@ class whitebit extends \ccxt\async\whitebit {
         $stored = $this->myTrades;
         $parsed = $this->parse_ws_trade($trade);
         $stored->append($parsed);
-        $symbol = $parsed['symbol'];
+        $symbol = $this->safe_string($parsed, 'symbol', '');
         $messageHash = 'myTrades:' . $symbol;
         $client->resolve($stored, $messageHash);
     }
@@ -551,7 +561,7 @@ class whitebit extends \ccxt\async\whitebit {
             if ($feeCurrencyId !== null) {
                 $feeCurrencyCode = $this->safe_currency_code($feeCurrencyId);
             } else {
-                $feeCurrencyCode = $marketResolved['quote'];
+                $feeCurrencyCode = $this->safe_string($marketResolved, 'quote');
             }
             $fee = array(
                 'cost' => $feeCost,
@@ -613,7 +623,7 @@ class whitebit extends \ccxt\async\whitebit {
         }
         Async\await($this->authenticate());
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'orders:' . $symbolValue;
         $method = 'ordersPending_subscribe';
         $trades = Async\await($this->watch_multiple_subscription($messageHash, $method, $symbolValue, false, $params));
@@ -661,7 +671,7 @@ class whitebit extends \ccxt\async\whitebit {
         $status = $this->safe_integer($params, 0);
         $parsed = $this->parse_ws_order($this->extend($data, array( 'status' => $status )));
         $stored->append($parsed);
-        $symbol = $parsed['symbol'];
+        $symbol = $this->safe_string($parsed, 'symbol', '');
         $messageHash = 'orders:' . $symbol;
         $client->resolve($this->orders, $messageHash);
     }
@@ -711,7 +721,7 @@ class whitebit extends \ccxt\async\whitebit {
         }
         $timestamp = $this->safe_timestamp($order, 'ctime');
         $lastTradeTimestamp = $this->safe_timestamp($order, 'mtime');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $rawSide = $this->safe_integer($order, 'side');
         $side = 'buy';
         if ($rawSide === 1) {
@@ -761,7 +771,7 @@ class whitebit extends \ccxt\async\whitebit {
         ), $marketResolved);
     }
 
-    public function parse_ws_order_type(mixed $status): string {
+    public function parse_ws_order_type(?string $status): ?string {
         $statuses = array(
             '1' => 'limit',
             '2' => 'market',
@@ -798,15 +808,14 @@ class whitebit extends \ccxt\async\whitebit {
         }
         list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchBalance', null, $params);
         $messageHash = 'wallet:';
-        $method = null;
+        $method = 'balanceMargin_subscribe';
         if ($type === 'spot') {
             $method = 'balanceSpot_subscribe';
             $messageHash .= 'spot';
         } else {
-            $method = 'balanceMargin_subscribe';
             $messageHash .= 'margin';
         }
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $client = $this->client($url);
         $this->set_balance_cache($client, $type, $messageHash);
         list($fetchBalanceSnapshot, $paramsFetchBalanceSnapshot) = $this->handle_option_bool_and_params($paramsMarketType, 'watchBalance', 'fetchBalanceSnapshot', true);
@@ -819,7 +828,7 @@ class whitebit extends \ccxt\async\whitebit {
         return Async\await($this->watch_private($messageHash, $method, array(), $paramsAwaitBalanceSnapshot));
     }
 
-    public function set_balance_cache(Client $client, ?string $type, mixed $subscriptionHash) {
+    public function set_balance_cache(Client $client, ?string $type, string $subscriptionHash) {
         if (is_array($client->subscriptions) && array_key_exists($subscriptionHash ?? '', $client->subscriptions)) {
             return;
         }
@@ -833,11 +842,11 @@ class whitebit extends \ccxt\async\whitebit {
         }
     }
 
-    public function load_balance_snapshot(mixed $client, mixed $messageHash, mixed $type, mixed $subscriptionHash) {
+    public function load_balance_snapshot(Client $client, string $messageHash, ?string $type, string $subscriptionHash) {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type, $subscriptionHash);
     }
 
-    private function do_load_balance_snapshot(mixed $client, mixed $messageHash, mixed $type, mixed $subscriptionHash) {
+    private function do_load_balance_snapshot(Client $client, string $messageHash, ?string $type, string $subscriptionHash) {
         $response = Async\await($this->fetch_balance(array( 'type' => $type )));
         $this->balance = $this->extend($response, $this->balance);
         // don't remove the future from the .futures cache
@@ -893,7 +902,7 @@ class whitebit extends \ccxt\async\whitebit {
         $data = $this->safe_list($message, 'params', array());
         for ($i = 0; $i < count($data); $i++) {
             $balanceDict = $this->safe_dict($data, $i, array());
-            $this->balance['info'] = $balanceDict;
+            $this->balance['info'] = $this->safe_dict($data, $i, array());
             if ($isMargin) {
                 $currencyId = $this->safe_string($balanceDict, 'a');
                 $code = $this->safe_currency_code($currencyId);
@@ -929,12 +938,12 @@ class whitebit extends \ccxt\async\whitebit {
         $client->resolve($this->balance, $messageHash);
     }
 
-    public function watch_public(string $messageHash, string $method, array $reqParams = array(), $params = array()) {
+    public function watch_public(string $messageHash, string $method, array $reqParams, $params = array()) {
         return Async\async(self::do_watch_public(...))($messageHash, $method, $reqParams, $params);
     }
 
-    private function do_watch_public(string $messageHash, string $method, array $reqParams = array(), $params = array()) {
-        $url = $this->urls['api']['ws'];
+    private function do_watch_public(string $messageHash, string $method, array $reqParams, $params = array()) {
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $id = $this->incrementing_nonce();
         $request = array(
             'id' => $id,
@@ -953,7 +962,7 @@ class whitebit extends \ccxt\async\whitebit {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $id = $this->incrementing_nonce();
         $client = $this->safe_value($this->clients, $url);
         $request = null;
@@ -961,7 +970,7 @@ class whitebit extends \ccxt\async\whitebit {
         if ($client === null) {
             $subscription = array();
             $market = $this->market($symbol);
-            $marketId = $market['id'];
+            $marketId = $this->safe_string($market, 'id');
             if ($marketId !== null) {
                 $subscription[$marketId] = true;
             }
@@ -980,9 +989,9 @@ class whitebit extends \ccxt\async\whitebit {
             $subscription = $this->safe_dict($client->subscriptions, $method, array());
             $hasSymbolSubscription = true;
             $market = $this->market($symbol);
-            $marketId = $market['id'];
+            $marketId = $this->safe_string($market, 'id');
             $isSubscribed = $this->safe_bool($subscription, $marketId, false);
-            if ($isSubscribed !== true) {
+            if (!$isSubscribed) {
                 if ($marketId !== null) {
                     $subscription[$marketId] = true;
                 }
@@ -994,7 +1003,8 @@ class whitebit extends \ccxt\async\whitebit {
             } else {
                 // resubscribe
                 $marketIdsNew = array();
-                $marketIdsNew = is_array($subscription) ? array_keys($subscription) : array();
+                $subscribed = $this->extend(array(), $subscription);
+                $marketIdsNew = is_array($subscribed) ? array_keys($subscribed) : array();
                 if ($isNested) {
                     $marketIdsNew = array( $marketIdsNew );
                 }
@@ -1011,14 +1021,14 @@ class whitebit extends \ccxt\async\whitebit {
         }
     }
 
-    public function watch_private(string $messageHash, string $method, array $reqParams = array(), $params = array()) {
+    public function watch_private(string $messageHash, string $method, array $reqParams, $params = array()) {
         return Async\async(self::do_watch_private(...))($messageHash, $method, $reqParams, $params);
     }
 
-    private function do_watch_private(string $messageHash, string $method, array $reqParams = array(), $params = array()) {
+    private function do_watch_private(string $messageHash, string $method, array $reqParams, $params = array()) {
         $this->check_required_credentials();
         Async\await($this->authenticate());
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $id = $this->incrementing_nonce();
         $request = array(
             'id' => $id,
@@ -1035,7 +1045,7 @@ class whitebit extends \ccxt\async\whitebit {
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $client = $this->client($url);
         $subscribeHash = 'authenticated';
         // handleAuthenticate () resolves the handshake future with 1, so 1 is
@@ -1130,7 +1140,7 @@ class whitebit extends \ccxt\async\whitebit {
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "error": { code: 1, message: "invalid argument" },
@@ -1175,7 +1185,7 @@ class whitebit extends \ccxt\async\whitebit {
         }
         $id = $this->safe_integer($message, 'id');
         if ($id !== null) {
-            $this->handle_subscription_status($client, $message, $id);
+            $this->handle_subscription_status($client, $message);
             return;
         }
         $methods = array(
@@ -1196,7 +1206,8 @@ class whitebit extends \ccxt\async\whitebit {
         }
     }
 
-    public function handle_subscription_status(Client $client, array $message, ?int $id) {
+    public function handle_subscription_status(Client $client, array $message) {
+        $id = $this->safe_integer($message, 'id');
         // not every method stores its subscription
         // as an object so we can't do indeById here
         $subs = $client->subscriptions;
@@ -1208,7 +1219,7 @@ class whitebit extends \ccxt\async\whitebit {
                 if (($subId !== null) && ($subId === $id)) {
                     $method = $this->safe_value($subscription, 'method');
                     if ($method !== null) {
-                        $method($client, $message);
+                        $this->handle_authenticate($client, $message);
                         return;
                     }
                 }

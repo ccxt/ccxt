@@ -1,6 +1,6 @@
 import { Dict, List } from '../base/types.js';
 import { Exchange as _Exchange } from '../base/Exchange.js';
-interface Exchange {
+declare abstract class Exchange extends _Exchange {
     spotKlinePublicGetPublicJson(params?: {}): Promise<Dict>;
     spotKlinePublicGetPublicCurrencyJson(params?: {}): Promise<Dict>;
     spotV1PublicGetPing(params?: {}): Promise<Dict>;
@@ -25,7 +25,7 @@ interface Exchange {
     spotV1PrivatePostOrder(params?: {}): Promise<Dict>;
     spotV1PrivatePostWithdrawCommit(params?: {}): Promise<Dict>;
     spotV1PrivateDeleteOrder(params?: {}): Promise<Dict>;
-    spotV2PrivateGetMyTrades(params?: {}): Promise<Dict>;
+    spotV2PrivateGetMyTrades(params?: {}): Promise<List>;
     fapiV1PublicGetPing(params?: {}): Promise<Dict>;
     fapiV1PublicGetTime(params?: {}): Promise<Dict>;
     fapiV1PublicGetContracts(params?: {}): Promise<List>;
@@ -69,7 +69,5 @@ interface Exchange {
     openV1PrivatePostPoseidonApiV1ListenKey(params?: {}): Promise<Dict>;
     openV1PrivatePutPoseidonApiV1ListenKeyListenKey(params?: {}): Promise<Dict>;
     openV1PrivateDeletePoseidonApiV1ListenKeyListenKey(params?: {}): Promise<Dict>;
-}
-declare abstract class Exchange extends _Exchange {
 }
 export default Exchange;

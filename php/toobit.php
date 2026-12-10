@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\toobit as Exchange;
 
 class toobit extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'toobit',
             'name' => 'Toobit',
@@ -444,7 +444,6 @@ class toobit extends Exchange {
                 'networks' => array(
                     'BTC' => 'BTC',
                     'ERC20' => 'ETH',
-                    'ETH' => 'ETH',
                     'BEP20' => 'BSC',
                     'TRC20' => 'TRX',
                     'SOL' => 'SOL',
@@ -481,7 +480,7 @@ class toobit extends Exchange {
                     'sandbox' => false,
                     'createOrder' => array(
                         'marginMode' => false,
-                        'triggerPrice' => true,
+                        'triggerPrice' => false,
                         'triggerPriceType' => null,
                         'triggerDirection' => false,
                         'stopLossPrice' => false,
@@ -516,7 +515,7 @@ class toobit extends Exchange {
                         'marginMode' => false,
                         'trigger' => false,
                         'trailing' => false,
-                        'symbolRequired' => false,
+                        'symbolRequired' => true,
                     ),
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
@@ -537,10 +536,76 @@ class toobit extends Exchange {
                     'fetchClosedOrders' => null,
                 ),
                 'forDerivatives' => array(
+                    'sandbox' => false,
+                    'createOrder' => array(
+                        'marginMode' => false,
+                        'triggerPrice' => false,
+                        'triggerPriceType' => null,
+                        'triggerDirection' => false,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                        'attachedStopLossTakeProfit' => array(
+                            'triggerPriceType' => array(
+                                'last' => true,
+                                'mark' => true,
+                                'index' => false,
+                            ),
+                            'price' => true,
+                        ),
+                        'timeInForce' => array(
+                            'IOC' => true,
+                            'FOK' => true,
+                            'PO' => false,
+                            'GTD' => false,
+                        ),
+                        'hedged' => false,
+                        'trailing' => false,
+                        'leverage' => false,
+                        'marketBuyRequiresPrice' => false,
+                        'marketBuyByCost' => false,
+                        'selfTradePrevention' => false,
+                        'iceberg' => false,
+                    ),
                     'createOrders' => null,
+                    'fetchOHLCV' => array(
+                        'limit' => 1000,
+                    ),
+                    'fetchMyTrades' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'daysBack' => null,
+                        'untilDays' => null,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOrder' => array(
+                        'marginMode' => false,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOpenOrders' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => false,
+                    ),
+                    'fetchOrders' => null,
+                    'fetchClosedOrders' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'daysBack' => null,
+                        'daysBackCanceled' => null,
+                        'untilDays' => null,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => false,
+                    ),
                 ),
                 'swap' => array(
-                    'linear' => null,
+                    'linear' => array(
+                        'extends' => 'forDerivatives',
+                    ),
                     'inverse' => null,
                 ),
                 'future' => array(
@@ -554,9 +619,6 @@ class toobit extends Exchange {
     public function fetch_status($params = array()): array {
         /**
          * the latest known information on the availability of the exchange API
-         *
-         * @see https://toobit-docs.github.io/apidocs/spot/v1/en/#test-connectivity
-         *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
          */
@@ -733,7 +795,7 @@ class toobit extends Exchange {
             $coin = $coins[$i];
             $parsed = $this->parse_currency($coin);
             if ($parsed !== null) {
-                $code = $parsed['code'];
+                $code = $this->safe_string($parsed, 'code', '');
                 $result[$code] = $parsed;
             }
         }
@@ -802,14 +864,15 @@ class toobit extends Exchange {
         /**
          * retrieves data on $all markets for toobit
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#exchange-information
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#exchange-information
+         * @see https://api-docs.toobit.com/api/spot-market-data.html#exchange-information
+         * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#exchange-information
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market data
+         * @return {array[]} an array of objects representing market data
          */
-        $response = $this->safe_dict($this->options, 'exchangeInfo');
-        if ($response !== null) {
+        $cachedInfo = $this->safe_dict($this->options, 'exchangeInfo');
+        $response = $cachedInfo;
+        if ($cachedInfo !== null) {
             $this->options['exchangeInfo'] = null; // reset it to avoid using old cached data
         } else {
             $response = $this->commonGetApiV1ExchangeInfo($params);
@@ -947,8 +1010,7 @@ class toobit extends Exchange {
         $all = $this->array_concat($symbols, $contracts);
         $result = array();
         for ($i = 0; $i < count($all); $i++) {
-            $market = $all[$i];
-            $parsed = $this->parse_market($market);
+            $parsed = $this->parse_market($this->safe_dict($all, $i, array()));
             if ($parsed !== null) {
                 $result[] = $parsed;
             }
@@ -961,7 +1023,7 @@ class toobit extends Exchange {
         $baseId = $this->safe_string($market, 'baseAsset', '');
         $quoteId = $this->safe_string($market, 'quoteAsset');
         $baseParts = explode('-', $baseId);
-        $baseIdClean = $baseParts[0];
+        $baseIdClean = $this->safe_string($baseParts, 0);
         $base = $this->safe_currency_code($baseIdClean);
         $quote = $this->safe_currency_code($quoteId);
         if (($base === null) || ($quote === null)) {
@@ -977,12 +1039,12 @@ class toobit extends Exchange {
         $lotSizeFilter = $this->safe_dict($filtersByType, 'LOT_SIZE', array());
         $minNotionalFilter = $this->safe_dict($filtersByType, 'MIN_NOTIONAL', array());
         $symbol = $base . '/' . $quote;
-        $isContract = (is_array($market) && array_key_exists('contractMultiplier' ?? '', $market));
+        $isContract = ($this->safe_string($market, 'contractMultiplier') !== null);
         $inverse = $this->safe_bool_2($market, 'isInverse', 'inverse');
         if ($isContract) {
-            $symbol .= ':' . $settle;
+            $symbol = $base . '/' . $quote . ':' . $settle;
         }
-        return $this->safe_market_structure(array(
+        $result = array(
             'id' => $id,
             'symbol' => $symbol,
             'base' => $base,
@@ -999,8 +1061,8 @@ class toobit extends Exchange {
             'option' => false,
             'active' => $active,
             'contract' => $isContract,
-            'linear' => $isContract ? ($inverse !== true) : null,
-            'inverse' => $isContract ? $inverse : null,
+            'linear' => null,
+            'inverse' => null,
             'contractSize' => $this->safe_number($market, 'contractMultiplier'),
             'expiry' => null,
             'expiryDatetime' => null,
@@ -1030,7 +1092,12 @@ class toobit extends Exchange {
             ),
             'created' => null,
             'info' => $market,
-        ));
+        );
+        if ($isContract) {
+            $result['linear'] = ($inverse !== true);
+            $result['inverse'] = $inverse;
+        }
+        return $this->safe_market_structure($result);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -1169,23 +1236,16 @@ class toobit extends Exchange {
         $timestamp = $this->safe_integer_2($trade, 't', 'time');
         $priceString = $this->safe_string_2($trade, 'p', 'price');
         $amountString = $this->safe_string_2($trade, 'q', 'qty');
-        $isBuyer = $this->safe_bool($trade, 'isBuyer');
+        $isBuyer = $this->safe_bool($trade, 'isBuyer', false);
         $side = null;
         $isBuyerMaker = $this->safe_bool($trade, 'ibm');
-        if ($isBuyerMaker === null) {
-            $isBuyerTaker = $this->safe_bool($trade, 'm');
-            if ($isBuyerTaker !== null) {
-                $isBuyerMaker = !$isBuyerTaker;
-            }
-        }
+        $isBuyerTaker = $this->safe_bool($trade, 'm');
         if ($isBuyerMaker !== null) {
-            if ($isBuyerMaker) {
-                $side = 'sell';
-            } else {
-                $side = 'buy';
-            }
+            $side = $isBuyerMaker ? 'sell' : 'buy';
+        } elseif ($isBuyerTaker !== null) {
+            $side = $isBuyerTaker ? 'buy' : 'sell';
         } else {
-            if ($isBuyer === true) {
+            if ($isBuyer) {
                 $side = 'buy';
             } else {
                 $side = 'sell';
@@ -1206,7 +1266,7 @@ class toobit extends Exchange {
             $takerOrMaker = $isMaker ? 'maker' : 'taker';
         }
         $marketResolved = $this->safe_market(null, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return $this->safe_trade(array(
             'info' => $trade,
             'timestamp' => $timestamp,
@@ -1238,6 +1298,8 @@ class toobit extends Exchange {
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
          * @param {int} [$limit] the maximum amount of $candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API $endpoint
+         * @param {string} [$params->price] "mark" or "index" for mark price and index price $candles
+         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
          * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1248,21 +1310,43 @@ class toobit extends Exchange {
             'symbol' => $market['id'],
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
-        if ($since !== null) {
-            $request['startTime'] = $since;
-        }
         $until = $this->safe_integer($params, 'until');
-        if ($until !== null) {
-            $request['endTime'] = $until;
-        }
         $paramsOmitted = ($until !== null) ? $this->omit($params, 'until') : $params;
+        list($endpoint, $paramsPrice) = $this->handle_option_string_and_params($paramsOmitted, 'fetchOHLCV', 'price');
+        $isPriceKlines = ($endpoint === 'index') || ($endpoint === 'mark');
+        $startKey = 'startTime';
+        $endKey = 'endTime';
+        if ($isPriceKlines) {
+            $startKey = 'from';
+            $endKey = 'to';
+        }
+        if ($since !== null) {
+            $request[$startKey] = $since;
+        }
+        if ($until !== null) {
+            $request[$endKey] = $until;
+        } elseif ($isPriceKlines && ($since !== null)) {
+            // mark and index klines walk backwards from `to` and ignore a lone `from`
+            $duration = $this->parse_timeframe($timeframe);
+            if ($limit === null) {
+                $request['to'] = $this->sum($since, $duration * 2000 * 1000); // exchange default limit
+            } else {
+                $request['to'] = $this->sum($since, $duration * $limit * 1000);
+            }
+        } elseif (($since !== null) && ($limit !== null)) {
+            // without an end time the exchange returns the latest candles, not the ones starting at since
+            $durationMs = $this->parse_timeframe($timeframe) * 1000;
+            // last ms of the window: since + durationMs * limit - 1 (no `+`: PHP would print string concat)
+            $request['endTime'] = min($since - (1 - $durationMs * $limit), $this->milliseconds());
+        }
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = array();
-        list($endpoint, $paramsPrice) = $this->handle_option_string_and_params($paramsOmitted, 'fetchOHLCV', 'price');
+        $candles = array();
         if ($endpoint === 'index') {
-            $response = $this->commonGetQuoteV1IndexKlines($this->extend($request, $paramsPrice));
+            $request['symbol'] = $this->safe_string($market['info'], 'indexToken'); // index klines take the index id instead of the market id
+            $indexResponse = $this->commonGetQuoteV1IndexKlines($this->extend($request, $paramsPrice));
+            $candles = $this->safe_list($indexResponse, 'data', array());
             //
             //     {
             //         "code": 200,
@@ -1291,7 +1375,8 @@ class toobit extends Exchange {
             //     }
             //
         } elseif ($endpoint === 'mark') {
-            $response = $this->commonGetQuoteV1MarkPriceKlines($this->extend($request, $paramsPrice));
+            $markResponse = $this->commonGetQuoteV1MarkPriceKlines($this->extend($request, $paramsPrice));
+            $candles = $this->safe_list($markResponse, 'data', array());
             //
             //     {
             //         "code": 200,
@@ -1310,7 +1395,7 @@ class toobit extends Exchange {
             //     }
             //
         } else {
-            $response = $this->commonGetQuoteV1Klines($this->extend($request, $paramsPrice));
+            $candles = $this->commonGetQuoteV1Klines($this->extend($request, $paramsPrice));
             //
             //    [
             //        [
@@ -1328,10 +1413,6 @@ class toobit extends Exchange {
             //        ],
             //        ...
             //
-        }
-        $candles = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $candles = $response;
         }
         return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
     }
@@ -1351,12 +1432,12 @@ class toobit extends Exchange {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
          *
-         * @see https://api-docs.toobit.com/api/spot-$market-data.html#_24hr-ticker-price-change-statistics
-         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#_24hr-ticker-price-change-statistics
+         * @see https://api-docs.toobit.com/api/spot-$market-data.html#_24hr-$ticker-price-change-statistics
+         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#_24hr-$ticker-price-change-statistics
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1397,7 +1478,15 @@ class toobit extends Exchange {
         //        },
         //        ...
         //
-        return $this->parse_tickers($response, $symbolsNormalized, $paramsMarketType);
+        $rows = array();
+        for ($i = 0; $i < count($response); $i++) {
+            $ticker = $response[$i];
+            $marketId = $this->safe_string($ticker, 's');
+            if (($marketId !== null) && ($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
+                $rows[] = $ticker;
+            }
+        }
+        return $this->parse_tickers($rows, $symbolsNormalized, $paramsMarketType);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1406,9 +1495,10 @@ class toobit extends Exchange {
         $timestamp = $this->safe_integer($ticker, 't');
         $last = $this->safe_string($ticker, 'c');
         $baseVolume = $this->safe_string($ticker, 'v');
-        if (($marketResolved['contract'] === true) && ($marketResolved['contractSize'] !== null)) {
+        $contractSize = $this->safe_number($marketResolved, 'contractSize');
+        if (($this->safe_bool($marketResolved, 'contract', false)) && ($contractSize !== null)) {
             // 'v' counts contracts, and a ticker reports base volume
-            $baseVolume = Precise::string_mul($baseVolume, $this->number_to_string($marketResolved['contractSize']));
+            $baseVolume = Precise::string_mul($baseVolume, $this->number_to_string($contractSize));
         }
         return $this->safe_ticker(array(
             'symbol' => $marketResolved['symbol'],
@@ -1416,9 +1506,9 @@ class toobit extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'h'),
             'low' => $this->safe_string($ticker, 'l'),
-            'bid' => null,
+            'bid' => $this->safe_string($ticker, 'b'),
             'bidVolume' => null,
-            'ask' => null,
+            'ask' => $this->safe_string($ticker, 'a'),
             'askVolume' => null,
             'vwap' => null,
             'open' => $this->safe_string($ticker, 'o'),
@@ -1440,7 +1530,7 @@ class toobit extends Exchange {
          * fetches the last price for multiple markets
          *
          * @see https://api-docs.toobit.com/api/spot-$market-data.html#symbol-price-ticker
-         * @see https://toobit-docs.github.io/apidocs/usdt_swap/v1/en/#symbol-price-ticker
+         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#symbol-price-ticker
          *
          * @param {string[]|null} $symbols unified $symbols of the markets to fetch the last prices
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1477,7 +1567,7 @@ class toobit extends Exchange {
             'symbol' => $marketResolved['symbol'],
             'timestamp' => null,
             'datetime' => null,
-            'price' => $this->safe_number_omit_zero($entry, 'price'),
+            'price' => $this->safe_number_omit_zero($entry, 'p'),
             'side' => null,
             'info' => $entry,
         );
@@ -1488,7 +1578,7 @@ class toobit extends Exchange {
          * fetches the bid and ask price and volume for multiple markets
          *
          * @see https://api-docs.toobit.com/api/spot-$market-data.html#symbol-order-book-ticker
-         * @see https://toobit-docs.github.io/apidocs/usdt_swap/v1/en/#symbol-order-book-ticker
+         * @see https://api-docs.toobit.com/api/usdt-m-$market-data.html#symbol-order-book-ticker
          *
          * @param {string[]} [$symbols] unified $symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -1518,10 +1608,10 @@ class toobit extends Exchange {
         //            "t": "1755936610506"
         //        }, ...
         //
-        return $this->parse_bids_asks_custom($response, $symbolsNormalized);
+        return $this->parse_bids_asks_custom($response, $symbolsNormalized, array());
     }
 
-    public function parse_bids_asks_custom(array $tickers, ?array $symbols = null, $params = array()): array {
+    public function parse_bids_asks_custom(array $tickers, ?array $symbols, array $params): array {
         $results = array();
         for ($i = 0; $i < count($tickers); $i++) {
             $parsedTicker = $this->parse_bid_ask_custom($tickers[$i]);
@@ -1529,7 +1619,7 @@ class toobit extends Exchange {
             $results[] = $ticker;
         }
         $symbolsNormalized = $this->market_symbols($symbols);
-        return $this->filter_by_array($results, 'symbol', $symbolsNormalized);
+        return $this->filter_by_array_tickers($results, 'symbol', $symbolsNormalized);
     }
 
     public function parse_bid_ask_custom(array $ticker): array {
@@ -1584,7 +1674,7 @@ class toobit extends Exchange {
         return $this->parse_funding_rates($response, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         $marketId = $this->safe_string($contract, 'symbol');
         $symbol = $this->safe_symbol($marketId, $market);
         $nextFundingRate = $this->safe_number($contract, 'rate');
@@ -1655,7 +1745,7 @@ class toobit extends Exchange {
         return $this->parse_funding_rate_histories($response, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         $timestamp = $this->safe_integer($contract, 'settleTime');
         $marketId = $this->safe_string($contract, 'symbol');
         return array(
@@ -1714,10 +1804,10 @@ class toobit extends Exchange {
             //    }
             //
         }
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(mixed $response): array {
         $result = array(
             'info' => $response,
             'timestamp' => null,
@@ -1759,7 +1849,7 @@ class toobit extends Exchange {
         }
         $market = $this->market($symbol);
         $response = array();
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             list($request, $paramsRequest) = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
             $response = $this->privatePostApiV1SpotOrder($this->extend($request, $paramsRequest));
         } else {
@@ -1789,7 +1879,7 @@ class toobit extends Exchange {
         //         "priceType": "INPUT"                   // only in contract
         //     }
         //
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function create_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -1818,7 +1908,7 @@ class toobit extends Exchange {
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
         }
         list($isPostOnly, $paramsPostOnly) = $this->handle_post_only($type === 'market', false, $paramsCost);
-        if ($isPostOnly === true) {
+        if ($isPostOnly) {
             $request['type'] = 'LIMIT_MAKER';
         } else {
             $request['type'] = strtoupper($type);
@@ -1857,7 +1947,7 @@ class toobit extends Exchange {
             $request['priceType'] = 'MARKET';
         }
         list($isPostOnly, $paramsPostOnly) = $this->handle_post_only($type === 'market', false, $paramsReduceOnly);
-        if ($isPostOnly === true) {
+        if ($isPostOnly) {
             $request['timeInForce'] = 'LIMIT_MAKER';
         }
         $values = $this->handle_trigger_prices_and_params($symbol, $paramsPostOnly);
@@ -1876,7 +1966,7 @@ class toobit extends Exchange {
         );
         if ($hasStopLoss) {
             $request['stopLoss'] = $this->safe_value($stopLoss, 'triggerPrice');
-            $limitPrice = $this->safe_value($stopLoss, 'price');
+            $limitPrice = $this->safe_string($stopLoss, 'price');
             if ($limitPrice !== null) {
                 $request['slOrderType'] = 'LIMIT';
                 $request['slLimitPrice'] = $this->price_to_precision($symbol, $limitPrice);
@@ -1888,7 +1978,7 @@ class toobit extends Exchange {
         }
         if ($hasTakeProfit) {
             $request['takeProfit'] = $this->safe_value($takeProfit, 'triggerPrice');
-            $limitPrice = $this->safe_value($takeProfit, 'price');
+            $limitPrice = $this->safe_string($takeProfit, 'price');
             if ($limitPrice !== null) {
                 $request['tpOrderType'] = 'LIMIT';
                 $request['tpLimitPrice'] = $this->price_to_precision($symbol, $limitPrice);
@@ -1899,7 +1989,7 @@ class toobit extends Exchange {
             }
         }
         $paramsOmitted = $this->omit($paramsTrigger, array( 'stopLoss', 'takeProfit' ));
-        if (!(is_array($paramsOmitted) && array_key_exists('newClientOrderId' ?? '', $paramsOmitted))) {
+        if ($this->safe_string($paramsOmitted, 'newClientOrderId') === null) {
             $request['newClientOrderId'] = $this->uuid();
         }
         return array( $request, $paramsOmitted );
@@ -1981,10 +2071,8 @@ class toobit extends Exchange {
             }
             $rawSideLower = $this->safe_string($sideParts, 0);
         }
+        // omitZero already maps '0.0' to undefined
         $triggerPrice = $this->omit_zero($this->safe_string($order, 'stopPrice'));
-        if ($triggerPrice === '0.0') {
-            $triggerPrice = null;
-        }
         return $this->safe_order(array(
             'info' => $order,
             'id' => $this->safe_string($order, 'orderId'),
@@ -2015,7 +2103,7 @@ class toobit extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'PENDING_NEW' => 'open',
             'NEW' => 'open',
@@ -2031,7 +2119,7 @@ class toobit extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $status) {
+    public function parse_order_type(?string $status): ?string {
         $statuses = array(
             'MARKET' => 'market',
             'LIMIT' => 'limit',
@@ -2055,6 +2143,9 @@ class toobit extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $request = array();
         if ($this->safe_string($params, 'clientOrderId') === null) {
             $request['orderId'] = $id;
@@ -2079,7 +2170,7 @@ class toobit extends Exchange {
         if ($status !== 'open') {
             throw new OrderNotFound($this->id . ' order ' . $id . ' can not be canceled, ' . $this->json($response));
         }
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -2140,9 +2231,8 @@ class toobit extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $idsString = implode(',', $ids);
         $request = array(
-            'ids' => $idsString,
+            'ids' => implode(',', $ids),
         );
         $market = null;
         if ($symbol !== null) {
@@ -2204,7 +2294,7 @@ class toobit extends Exchange {
         );
         $market = $this->market($symbol);
         $response = array();
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->privateGetApiV1SpotOrder($this->extend($request, $params));
         } else {
             $response = $this->privateGetApiV1FuturesOrder($this->extend($request, $params));
@@ -2237,7 +2327,7 @@ class toobit extends Exchange {
         //        "priceType": "INPUT"                 // only in CONTRACT
         //    }
         //
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2396,7 +2486,7 @@ class toobit extends Exchange {
         $marketType = $this->handle_market_type_and_params('fetchClosedOrders', $market, $paramsUntil)[0];
         $response = array();
         if ($marketType === 'spot') {
-            throw new NotSupported($this->id . ' fetchOrders() is not supported for ' . $marketType . ' markets');
+            throw new NotSupported($this->id . ' fetchClosedOrders() is not supported for ' . $marketType . ' markets');
         } else {
             $response = $this->privateGetApiV1FuturesHistoryOrders($requestUntil);
             //
@@ -2696,9 +2786,10 @@ class toobit extends Exchange {
             if ($symbol === null) {
                 throw new BadRequest($this->id . ' fetchTradingFees requires a params["symbol"]');
             }
-            $market = $this->market($symbol);
+            $symbolMarket = $this->market($symbol);
+            $market = $symbolMarket;
             $request = array(
-                'symbol' => $market['id'],
+                'symbol' => $symbolMarket['id'],
             );
             $response = $this->privateGetApiV1FuturesCommissionRate($this->extend($request, $paramsSymbol));
         }
@@ -2711,11 +2802,10 @@ class toobit extends Exchange {
         // }
         //
         $result = array();
-        $entry = $response;
-        $marketId = $this->safe_string($entry, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $fee = $this->parse_trading_fee($entry, $market);
-        $result[$market['symbol']] = $fee;
+        $marketResolved = $this->safe_market($this->safe_string($response, 'symbol'), $market);
+        $fee = $this->parse_trading_fee($response, $marketResolved);
+        $feeSymbol = $this->safe_string($marketResolved, 'symbol', '');
+        $result[$feeSymbol] = $fee;
         return $result;
     }
 
@@ -2774,10 +2864,10 @@ class toobit extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
-        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         if ($limit !== null) {
-            $requestUntil['limit'] = $limit;
+            $request['limit'] = $limit;
         }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
         $response = array();
         if ($type === 'deposits') {
             $response = $this->privateGetApiV1AccountDepositOrders($this->extend($requestUntil, $paramsUntil));
@@ -2832,7 +2922,23 @@ class toobit extends Exchange {
             // ]
             //
         }
-        return $this->parse_transactions($response, $currency, $since, $limit, $paramsUntil);
+        $transactType = ($type === 'deposits') ? 'deposit' : 'withdrawal';
+        $results = array();
+        for ($i = 0; $i < count($response); $i++) {
+            $results[] = $this->extend($this->parse_transaction_with_type($this->safe_dict($response, $i, array()), $currency, $transactType), $paramsUntil);
+        }
+        $sorted = $this->sort_by($results, 'timestamp');
+        $currencyCode = ($currency !== null) ? $this->safe_string($currency, 'code') : null;
+        return $this->filter_by_currency_since_limit($sorted, $currencyCode, $since, $limit);
+    }
+
+    public function parse_transaction_with_type(array $transaction, ?array $currency = null, ?string $transactType = null): array {
+        $result = $this->parse_transaction($transaction, $currency);
+        if ($transactType !== null) {
+            $result['type'] = $transactType;
+            $result['status'] = $this->parse_transaction_status($this->safe_string($transaction, 'status'), $transactType);
+        }
+        return $result;
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -2892,7 +2998,9 @@ class toobit extends Exchange {
         $tagFrom = $this->safe_string($transaction, 'fromAddressTag');
         $addressTo = $this->safe_string($transaction, 'address');
         $addressFrom = $this->safe_string($transaction, 'fromAddress');
-        $isWithdraw = (is_array($transaction) && array_key_exists('arriveQuantity' ?? '', $transaction));
+        $arriveQuantity = $this->safe_string($transaction, 'arriveQuantity');
+        $success = $this->safe_bool($transaction, 'success');
+        $isWithdraw = ($arriveQuantity !== null) || ($success !== null);
         $type = $isWithdraw ? 'withdrawal' : 'deposit';
         return array(
             'info' => $transaction,
@@ -2910,7 +3018,7 @@ class toobit extends Exchange {
             'type' => $type,
             'amount' => $this->safe_number($transaction, 'quantity'),
             'currency' => $code,
-            'status' => $this->parse_transaction_status($this->safe_string($transaction, 'status')),
+            'status' => $this->parse_transaction_status($this->safe_string($transaction, 'status'), $type),
             'updated' => null,
             'fee' => $fee,
             'comment' => null,
@@ -2918,16 +3026,29 @@ class toobit extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
-        $statuses = array(
-            '2' => 'pending',
-            '12' => 'pending',
-            '11' => 'failed',
-            '3' => 'ok',
+    public function parse_transaction_status(?string $status, ?string $type = null): ?string {
+        $statusesByType = array(
+            'deposit' => array(
+                '2' => 'ok', // DEPOSIT_CAN_WITHDRAW
+                '11' => 'failed', // REJECT
+                '12' => 'pending', // AUDIT
+            ),
+            'withdrawal' => array(
+                '0' => 'pending', // WITHDRAWAL_STATUS_UNKNOWN
+                '1' => 'pending', // BROKER_AUDITING_STATUS
+                '2' => 'failed', // BROKER_REJECT_STATUS
+                '3' => 'pending', // AUDITING_STATUS
+                '6' => 'ok', // WITHDRAWAL_SUCCESS_STATUS
+                '7' => 'failed', // WITHDRAWAL_FAILURE_STATUS
+                '9' => 'canceled', // WITHDRAWAL_CANCELLED_STATUS
+                '10' => 'pending', // WAIT_MERCHANT_PASS
+                '11' => 'pending', // APPLY_CANCEL, cancellation requested but not final yet
+            ),
         );
         if ($status === null) {
             return null;
         }
+        $statuses = $this->safe_dict($statusesByType, $type, array());
         return $this->safe_string($statuses, $status, $status);
     }
 
@@ -2980,7 +3101,7 @@ class toobit extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -2989,13 +3110,14 @@ class toobit extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag a memo for the transaction
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination $tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @param {string} [$params->addressType] recipient identifier type, one of BLOCK_CHAIN, PHONE_NUMBER, EMAIL, or UID
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
+        list($tag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         $this->check_address($address);
-        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($paramsWithdrawTag);
         if ($networkCode === null) {
             throw new ArgumentsRequired($this->id . ' withdraw() : param["network"] is required');
         }
@@ -3006,7 +3128,7 @@ class toobit extends Exchange {
         $request = array(
             'coin' => $currency['id'],
             'address' => $address,
-            'quantity' => $this->currency_to_precision($currency['code'], $amount),
+            'quantity' => $this->currency_to_precision($this->safe_string($currency, 'code'), $amount),
             'chainType' => $this->network_code_to_id($networkCode, $code),
             'clientOrderId' => $this->milliseconds(),
         );
@@ -3204,7 +3326,7 @@ class toobit extends Exchange {
             'unrealizedPnl' => $this->safe_number($position, 'unrealizedPnL'),
             'side' => $side,
             'contracts' => $this->parse_number($quantity),
-            'contractSize' => null,
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'timestamp' => null,
             'datetime' => null,
             'hedged' => null,
@@ -3220,8 +3342,9 @@ class toobit extends Exchange {
         ));
     }
 
-    public function sign(string $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $baseApiUrl = $this->safe_string($this->urls['api'], $api);
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
         if ($baseApiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
@@ -3231,10 +3354,10 @@ class toobit extends Exchange {
         $isDelete = $method === 'DELETE';
         $extraQuery = array();
         $query = $this->omit($params, $this->extract_params($path));
-        if ($api !== 'private') {
+        if ($apiName !== 'private') {
             // Public endpoints
             if (!$isPost) {
-                if (count($query) > 0) {
+                if (!$this->is_empty($query)) {
                     $url .= '?' . $this->urlencode($query);
                 }
             }
@@ -3246,7 +3369,7 @@ class toobit extends Exchange {
             $extraQuery['timestamp'] = (string) $timestamp;
             $queryExtended = $this->extend($query, $extraQuery);
             $queryString = '';
-            $privateBody = null;
+            $privateBody = '';
             if ($isPost || $isDelete) {
                 // everything else except Batch-Orders
                 if ((gettype($params) !== 'array' || array_keys($params) !== array_keys(array_keys($params)))) {
@@ -3258,13 +3381,9 @@ class toobit extends Exchange {
             } else {
                 $queryString = $this->urlencode($queryExtended);
             }
-            $payloadBody = $body;
-            if ($isPost || $isDelete) {
-                $payloadBody = $privateBody;
-            }
             $payload = $queryString;
-            if ($payloadBody !== null) {
-                $payload = $payloadBody . $payload;
+            if ($isPost || $isDelete) {
+                $payload = $privateBody . $queryString;
             }
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'hex');
             if ($queryString !== '') {
@@ -3279,16 +3398,16 @@ class toobit extends Exchange {
                 'X-BB-API-PLATFORM' => $this->safe_string($this->options, 'brokerId', '177321641268789'),
                 'Content-Type' => 'application/x-www-form-urlencoded',
             );
-            $requestBody = $body;
+            $requestBody = null;
             if ($isPost || $isDelete) {
                 $requestBody = $privateBody;
             }
             return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $privateHeaders );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

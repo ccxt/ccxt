@@ -1,6 +1,6 @@
 import { Dict } from '../base/types.js';
 import { Exchange as _Exchange } from '../base/Exchange.js';
-interface Exchange {
+declare abstract class Exchange extends _Exchange {
     publicGetMarketTickers(params?: {}): Promise<Dict>;
     publicGetMarketTicker(params?: {}): Promise<Dict>;
     publicGetMarketBooks(params?: {}): Promise<Dict>;
@@ -59,6 +59,7 @@ interface Exchange {
     publicGetPublicVipInterestRateLoanQuota(params?: {}): Promise<Dict>;
     publicGetPublicMmInstrumentTypes(params?: {}): Promise<Dict>;
     publicGetPublicDeltaHedgeCurrencies(params?: {}): Promise<Dict>;
+    publicGetPublicCorporateActions(params?: {}): Promise<Dict>;
     publicGetRubikStatTradingDataSupportCoin(params?: {}): Promise<Dict>;
     publicGetRubikStatContractsOpenInterestHistory(params?: {}): Promise<Dict>;
     publicGetRubikStatTakerVolume(params?: {}): Promise<Dict>;
@@ -146,6 +147,7 @@ interface Exchange {
     privateGetAssetDepositHistory(params?: {}): Promise<Dict>;
     privateGetAssetWithdrawalHistory(params?: {}): Promise<Dict>;
     privateGetAssetDepositWithdrawStatus(params?: {}): Promise<Dict>;
+    privateGetAssetTravelRuleGetLocked(params?: {}): Promise<Dict>;
     privateGetAssetMonthlyStatement(params?: {}): Promise<Dict>;
     privateGetAssetConvertCurrencies(params?: {}): Promise<Dict>;
     privateGetAssetConvertCurrencyPair(params?: {}): Promise<Dict>;
@@ -294,6 +296,7 @@ interface Exchange {
     privateGetAffiliateInviteeDetail(params?: {}): Promise<Dict>;
     privateGetAffiliatePerformanceSummary(params?: {}): Promise<Dict>;
     privateGetAffiliateInviteeList(params?: {}): Promise<Dict>;
+    privateGetAffiliateInviteeRelation(params?: {}): Promise<Dict>;
     privateGetAffiliateLinkList(params?: {}): Promise<Dict>;
     privateGetAffiliateCoInviterList(params?: {}): Promise<Dict>;
     privateGetAffiliateSubAffiliateList(params?: {}): Promise<Dict>;
@@ -339,6 +342,7 @@ interface Exchange {
     privatePostAssetWithdrawal(params?: {}): Promise<Dict>;
     privatePostAssetWithdrawalLightning(params?: {}): Promise<Dict>;
     privatePostAssetCancelWithdrawal(params?: {}): Promise<Dict>;
+    privatePostAssetTravelRuleUnlock(params?: {}): Promise<Dict>;
     privatePostAssetConvertDustAssets(params?: {}): Promise<Dict>;
     privatePostAssetMonthlyStatement(params?: {}): Promise<Dict>;
     privatePostAssetConvertEstimateQuote(params?: {}): Promise<Dict>;
@@ -471,7 +475,5 @@ interface Exchange {
     privatePostBrokerDmaSubaccountApikey(params?: {}): Promise<Dict>;
     privatePostBrokerDmaTrades(params?: {}): Promise<Dict>;
     privatePostBrokerFdRebatePerOrders(params?: {}): Promise<Dict>;
-}
-declare abstract class Exchange extends _Exchange {
 }
 export default Exchange;

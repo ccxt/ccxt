@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/coincheck.js';
 import { BadSymbol, ExchangeError, AuthenticationError, ArgumentsRequired } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, Fee, FeeString, Int, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, Status, Endpoint } from './base/types.js';
+import type { Balances, Currency, Dict, Fee, FeeString, Int, Market, NullableDict, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, Transaction, int, Status, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -14,7 +14,7 @@ import type { Balances, Currency, Dict, Fee, FeeString, Int, Market, NullableDic
  * @augments Exchange
  */
 export default class coincheck extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'coincheck',
             'name': 'Coincheck',
@@ -266,17 +266,18 @@ export default class coincheck extends Exchange {
         });
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
         const codes = Object.keys (this.currencies);
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
             const currency = this.currency (code);
             const currencyId = currency['id'];
-            if (currencyId in response) {
+            const free = this.safeString (response, currencyId);
+            if (free !== undefined) {
                 const account = this.account ();
                 const reserved = currencyId + '_reserved';
-                account['free'] = this.safeString (response, currencyId);
+                account['free'] = free;
                 account['used'] = this.safeString (response, reserved);
                 result[code] = account;
             }
@@ -399,7 +400,6 @@ export default class coincheck extends Exchange {
         const amount = this.safeString (order, 'pending_amount');
         const remaining = this.safeString (order, 'pending_amount');
         const price = this.safeString (order, 'rate');
-        const status = undefined;
         const marketId = this.safeString (order, 'pair');
         const symbol = this.safeSymbol (marketId, market, '_');
         return this.safeOrder ({
@@ -415,7 +415,7 @@ export default class coincheck extends Exchange {
             'type': undefined,
             'timeInForce': undefined,
             'postOnly': undefined,
-            'status': status,
+            'status': undefined,
             'symbol': symbol,
             'price': price,
             'triggerPrice': undefined,
@@ -559,19 +559,20 @@ export default class coincheck extends Exchange {
         const priceString = this.safeString (trade, 'rate');
         const marketId = this.safeString (trade, 'pair');
         const marketResolved: Market = this.safeMarket (marketId, market, '_');
-        const baseId = marketResolved['baseId'];
-        const quoteId = marketResolved['quoteId'];
-        const symbol = marketResolved['symbol'];
+        const baseId = this.safeString (marketResolved, 'baseId');
+        const quoteId = this.safeString (marketResolved, 'quoteId');
+        const symbol = this.safeString (marketResolved, 'symbol');
         let takerOrMaker: Str = undefined;
         let amountString: Str = undefined;
         let costString: Str = undefined;
         let side: Str = undefined;
         let fee: FeeString = undefined;
         let orderId: Str = undefined;
-        if ('liquidity' in trade) {
-            if (this.safeString (trade, 'liquidity') === 'T') {
+        const liquidity = this.safeString (trade, 'liquidity');
+        if (liquidity !== undefined) {
+            if (liquidity === 'T') {
                 takerOrMaker = 'taker';
-            } else if (this.safeString (trade, 'liquidity') === 'M') {
+            } else if (liquidity === 'M') {
                 takerOrMaker = 'maker';
             }
             const funds = this.safeDict (trade, 'funds', {});
@@ -912,7 +913,7 @@ export default class coincheck extends Exchange {
         return this.parseTransactions (data, currency, since, limit, { 'type': 'withdrawal' });
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             // withdrawals
             'pending': 'pending',
@@ -993,11 +994,12 @@ export default class coincheck extends Exchange {
         };
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds ();
     }
 
-    override sign (path: string, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const apiName = api[0];
         let bodySigned: Str = undefined;
         let headersSigned: NullableDict = undefined;
         const apiUrl = this.safeString (this.urls['api'], 'rest');
@@ -1006,8 +1008,9 @@ export default class coincheck extends Exchange {
         }
         let url = apiUrl + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
-        if (api === 'public') {
-            if (Object.keys (query).length > 0) {
+        const hasQuery = Object.keys (query).length > 0;
+        if (apiName === 'public') {
+            if (hasQuery) {
                 url += '?' + this.urlencode (query);
             }
         } else {
@@ -1015,13 +1018,13 @@ export default class coincheck extends Exchange {
             const nonce = this.nonce ().toString ();
             let queryString = '';
             if (method === 'GET') {
-                if (Object.keys (query).length > 0) {
+                if (hasQuery) {
                     url += '?' + this.urlencode (this.keysort (query));
                 }
             } else {
-                if (Object.keys (query).length > 0) {
-                    bodySigned = this.urlencode (this.keysort (query));
-                    queryString = bodySigned;
+                if (hasQuery) {
+                    queryString = this.urlencode (this.keysort (query));
+                    bodySigned = queryString;
                 }
             }
             const auth = nonce + url + queryString;
@@ -1032,12 +1035,12 @@ export default class coincheck extends Exchange {
                 'ACCESS-SIGNATURE': this.hmac (this.encode (auth), this.encode (this.secret), sha256),
             };
         }
-        const headersResolved: NullableDict = (headersSigned === undefined) ? headers : headersSigned;
-        const bodyResolved: Str = (bodySigned === undefined) ? body : bodySigned;
+        const headersResolved: NullableDict = headersSigned;
+        const bodyResolved: Str = bodySigned;
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -1046,12 +1049,12 @@ export default class coincheck extends Exchange {
         //     {"success":false,"error":"invalid authentication"}
         //
         const success = this.safeBool (response, 'success', true);
-        if (success !== true) {
+        if (!success) {
             const error = this.safeString (response, 'error');
             const feedback = this.id + ' ' + this.json (response);
             this.throwExactlyMatchedException (this.exceptions['exact'], error, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], body, feedback);
-            throw new ExchangeError (this.id + ' ' + this.json (response));
+            throw new ExchangeError (feedback);
         }
         return undefined;
     }

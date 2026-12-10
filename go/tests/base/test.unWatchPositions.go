@@ -16,18 +16,18 @@ func createOrderAfterDelayBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICor
 
 	<-exchange.Sleep(3000)
 
-	r := <-exchange.CreateOrderAsync("BTC/USDT:USDT", "market", "buy", 0.001)
+	r := <-exchange.(ccxt.ICreateOrder).CreateOrderAsync("BTC/USDT:USDT", "market", "buy", 0.001)
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	return nil
 }
-func TestUnWatchPositionsAsync(exchange ccxt.ICoreExchange, skippedProperties any, symbol any) <-chan ccxt.AsyncResult[any] {
+func TestUnWatchPositionsAsync(exchange ccxt.ICoreExchange, skippedProperties any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testUnWatchPositionsBody(ch, exchange, skippedProperties, symbol)
 	return ch
 }
-func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol any) any {
+func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	chSent := false
@@ -35,7 +35,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	var method string = "unWatchPositions"
 	exchange.SetSandboxMode(true)
 	// First, we need to subscribe to positions to test the unsubscribe functionality
-	var positionsSubscription any = nil
+	var positionsSubscription []any = nil
 
 	{
 		func() (ret_ any) {
@@ -46,7 +46,8 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 					}
 					ret_ = func() any {
 						// catch block:
-						if !EvalTruthy(IsTemporaryFailure(e)) {
+						eErr, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(eErr) {
 							panic(e)
 						}
 
@@ -61,30 +62,28 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 			// try block:
 			// First call uses snapshot
 
-			r := <-exchange.WatchPositionsAsync()
+			r := <-exchange.(ccxt.IWatchPositions).WatchPositionsAsync()
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			var rValueBox any = nil
-			if r.Value != nil {
-				rValueBox = r.Value
+			if r.Value == nil {
+				positionsSubscription = nil
+			} else {
+				positionsSubscription = ccxt.PositionsToList(r.Value)
 			}
-			positionsSubscription = (UnWrapType(rValueBox))
-			PanicOnError(positionsSubscription)
 			// trigger a position update
 			exchange.Spawn(CreateOrderAfterDelayAsync, exchange)
 			// Second call uses subscription
 
-			r1 := <-exchange.WatchPositionsAsync()
+			r1 := <-exchange.(ccxt.IWatchPositions).WatchPositionsAsync()
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var r1ValueBox any = nil
-			if r1.Value != nil {
-				r1ValueBox = r1.Value
+			if r1.Value == nil {
+				positionsSubscription = nil
+			} else {
+				positionsSubscription = ccxt.PositionsToList(r1.Value)
 			}
-			positionsSubscription = (UnWrapType(r1ValueBox))
-			PanicOnError(positionsSubscription)
 			return nil
 		}()
 		if chSent {
@@ -93,7 +92,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify that we have a subscription
-	Assert(IsArray(positionsSubscription), Add(Add(Add(exchange.GetId(), " "), method), " requires a valid positions subscription to test unsubscribe"))
+	Assert((positionsSubscription != nil), exchange.GetId()+" "+method+" requires a valid positions subscription to test unsubscribe")
 	// Assert unWatchPositions for one symbol is not supported
 	var errorResponse any = nil
 
@@ -125,7 +124,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 		}
 
 	}
-	Assert(!IsEqual(errorResponse, nil), Add(Add(Add(Add(exchange.GetId(), " "), method), " must throw an error when unwatching a specific symbol, returned "), exchange.Json(errorResponse)))
+	Assert(!IsEqual(errorResponse, nil), exchange.GetId()+" "+method+" must throw an error when unwatching a specific symbol, returned "+exchange.Json(errorResponse))
 	// Test unwatching all positions (without specific symbols)
 	var responseAll any = nil
 
@@ -138,7 +137,8 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 					}
 					ret_ = func() any {
 						// catch block:
-						if !EvalTruthy(IsTemporaryFailure(e)) {
+						eErr, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(eErr) {
 							panic(e)
 						}
 						panic(e)
@@ -161,9 +161,9 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify the response for unwatching all positions
-	Assert(!IsEqual(responseAll, nil), Add(Add(Add(Add(exchange.GetId(), " "), method), " must return a response when unwatching all positions, returned "), exchange.Json(responseAll)))
+	Assert(!IsEqual(responseAll, nil), exchange.GetId()+" "+method+" must return a response when unwatching all positions, returned "+exchange.Json(responseAll))
 	// Test that we can resubscribe after unwatching (to ensure cleanup was proper)
-	var resubscribeResponse any = nil
+	var resubscribeResponse []any = nil
 
 	{
 		func() (ret_ any) {
@@ -174,38 +174,37 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 					}
 					ret_ = func() any {
 						// catch block:
-						if !EvalTruthy(IsTemporaryFailure(e)) {
+						eErr, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(eErr) {
 							panic(e)
 						}
-						panic(Error(Add(Add(Add(exchange.GetId(), " "), method), " failed to resubscribe after unwatch, indicating potential cleanup issues")))
+						panic(Error(exchange.GetId() + " " + method + " failed to resubscribe after unwatch, indicating potential cleanup issues"))
 
 					}()
 				}
 			}()
 			// try block:
 
-			r4 := <-exchange.WatchPositionsAsync()
+			r4 := <-exchange.(ccxt.IWatchPositions).WatchPositionsAsync()
 			if r4.Err != nil {
 				panic(r4.Err)
 			}
-			var r4ValueBox any = nil
-			if r4.Value != nil {
-				r4ValueBox = r4.Value
+			if r4.Value == nil {
+				resubscribeResponse = nil
+			} else {
+				resubscribeResponse = ccxt.PositionsToList(r4.Value)
 			}
-			resubscribeResponse = (UnWrapType(r4ValueBox))
-			PanicOnError(resubscribeResponse)
 			exchange.Spawn(CreateOrderAfterDelayAsync, exchange)
 
-			r5 := <-exchange.WatchPositionsAsync()
+			r5 := <-exchange.(ccxt.IWatchPositions).WatchPositionsAsync()
 			if r5.Err != nil {
 				panic(r5.Err)
 			}
-			var r5ValueBox any = nil
-			if r5.Value != nil {
-				r5ValueBox = r5.Value
+			if r5.Value == nil {
+				resubscribeResponse = nil
+			} else {
+				resubscribeResponse = ccxt.PositionsToList(r5.Value)
 			}
-			resubscribeResponse = (UnWrapType(r5ValueBox))
-			PanicOnError(resubscribeResponse)
 			return nil
 		}()
 		if chSent {
@@ -214,7 +213,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify resubscription works
-	Assert(IsArray(resubscribeResponse), Add(Add(Add(Add(exchange.GetId(), " "), method), " must allow resubscription after unwatch, returned "), exchange.Json(resubscribeResponse)))
+	Assert((resubscribeResponse != nil), exchange.GetId()+" "+method+" must allow resubscription after unwatch, returned "+exchange.Json(resubscribeResponse))
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil

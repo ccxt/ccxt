@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bithumb import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, MarketInterface
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, MarketInterface
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -23,7 +23,7 @@ from ccxt.base.precise import Precise
 
 class bithumb(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bithumb, self).describe(), {
             'id': 'bithumb',
             'name': 'Bithumb',
@@ -371,12 +371,14 @@ class bithumb(Exchange, ImplicitAPI):
                 '30m': 30,
                 '1h': 60,
                 '4h': 240,
+                '1d': 'days',
+                '1w': 'weeks',
+                '1M': 'months',
             },
             'options': {
                 'generation': 2,  # either API generation 1 or 2
-                # Bithumb v2 ticker endpoint returns HTTP 414 when the `markets` query string is too long.
-                # Keep this conservative to reduce requests while staying below URL-length limits.
-                'fetchTickersGeneration2MaxMarketIdsPerRequest': 300,
+                # Bithumb v2 ticker endpoint rejects more than 200 ids in `markets`
+                'fetchTickersGeneration2MaxMarketIdsPerRequest': 200,
                 'createMarketBuyOrderRequiresPrice': True,
                 'quoteCurrencies': {
                     'KRW': {
@@ -412,14 +414,18 @@ class bithumb(Exchange, ImplicitAPI):
 
     def amount_to_precision(self, symbol: Str, amount: object) -> Str:
         market = self.market(symbol)
-        return self.decimal_to_precision(amount, TRUNCATE, market['precision']['amount'], DECIMAL_PLACES)
+        return self.decimal_to_precision(amount, TRUNCATE, self.safe_integer(market['precision'], 'amount'), DECIMAL_PLACES)
 
     def get_gen2_market_id(self, market: Market) -> str:
         marketId = self.safe_string(market, 'id')
         if (marketId is not None) and (marketId.find('-') >= 0):
             return marketId
-        quoteId = self.safe_string_2(market, 'quoteId', 'quote')
-        baseId = self.safe_string_2(market, 'baseId', 'base')
+        quoteId = self.safe_string(market, 'quoteId')
+        if quoteId is None:
+            quoteId = self.safe_string(market, 'quote', '')
+        baseId = self.safe_string(market, 'baseId')
+        if baseId is None:
+            baseId = self.safe_string(market, 'base', '')
         return quoteId + '-' + baseId
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
@@ -459,8 +465,8 @@ class bithumb(Exchange, ImplicitAPI):
                 if marketId is not None:
                     parts = marketId.split('-')
                     # to match gen 1, the quoteId is the first currency derived from the market id
-                    baseId = parts[1]
-                    quoteId = parts[0]
+                    baseId = self.safe_string(parts, 1)
+                    quoteId = self.safe_string(parts, 0)
                     base = self.safe_currency_code(baseId)
                     quote = self.safe_currency_code(quoteId)
                 if (base is None) or (quote is None):
@@ -559,7 +565,6 @@ class bithumb(Exchange, ImplicitAPI):
             results = promises
             for i in range(0, len(quotes)):
                 quote = quotes[i]
-                quoteId = quote
                 response = self.safe_dict(results, i)
                 data = self.safe_dict(response, 'data', {})
                 extension = self.safe_dict(quoteCurrencies, quote, {})
@@ -584,7 +589,7 @@ class bithumb(Exchange, ImplicitAPI):
                         'quote': quote,
                         'settle': None,
                         'baseId': currencyId,
-                        'quoteId': quoteId,
+                        'quoteId': quote,
                         'settleId': None,
                         'type': 'spot',
                         'spot': True,
@@ -626,7 +631,7 @@ class bithumb(Exchange, ImplicitAPI):
                     result.append(entry)
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: object) -> Balances:
         #
         # generation 1
         #
@@ -660,21 +665,10 @@ class bithumb(Exchange, ImplicitAPI):
                 code = codes[i]
                 account = self.account()
                 currency = self.currency(code)
-                lowerCurrencyId = self.safe_string_lower(currency, 'id')
+                lowerCurrencyId = self.safe_string_lower(currency, 'id', '')
                 account['total'] = self.safe_string(balances, 'total_' + lowerCurrencyId)
                 account['used'] = self.safe_string(balances, 'in_use_' + lowerCurrencyId)
                 account['free'] = self.safe_string(balances, 'available_' + lowerCurrencyId)
-                result[code] = account
-        else:
-            for i in range(0, len(response)):
-                entry = self.safe_dict(response, i)
-                account = self.account()
-                currencyId = self.safe_string(entry, 'currency')
-                code = self.safe_currency_code(currencyId)
-                if code is None:
-                    continue
-                account['free'] = self.safe_string(entry, 'balance')
-                account['used'] = self.safe_string(entry, 'locked')
                 result[code] = account
         return self.safe_balance(result)
 
@@ -692,9 +686,8 @@ class bithumb(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'fetchBalance', 'generation', 2)
-        response = None
         if generation == 2:
-            response = self.privateGetV1Accounts(paramsGeneration)
+            accounts = self.privateGetV1Accounts(paramsGeneration)
             #
             #     [
             #         {
@@ -707,22 +700,33 @@ class bithumb(Exchange, ImplicitAPI):
             #         },
             #     ]
             #
-        else:
-            request = {
-                'currency': 'ALL',
-            }
-            response = self.privatePostInfoBalance(self.extend(request, paramsGeneration))
-            #
-            #     {
-            #         "status": "0000",
-            #         "data": {
-            #             "total_krw": "51026.000000",
-            #             "in_use_krw": "0.00000000",
-            #             "available_krw": "51026.00000000",
-            #         }
-            #     }
-            #
-        return self.parse_balance(response)
+            result = {'info': accounts}
+            for i in range(0, len(accounts)):
+                entry = self.safe_dict(accounts, i)
+                account = self.account()
+                currencyId = self.safe_string(entry, 'currency')
+                code = self.safe_currency_code(currencyId)
+                if code is None:
+                    continue
+                account['free'] = self.safe_string(entry, 'balance')
+                account['used'] = self.safe_string(entry, 'locked')
+                result[code] = account
+            return self.safe_balance(result)
+        request = {
+            'currency': 'ALL',
+        }
+        response = self.privatePostInfoBalance(self.extend(request, paramsGeneration))
+        #
+        #     {
+        #         "status": "0000",
+        #         "data": {
+        #             "total_krw": "51026.000000",
+        #             "in_use_krw": "0.00000000",
+        #             "available_krw": "51026.00000000",
+        #         }
+        #     }
+        #
+        return self.parse_balance_list(response)
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -742,7 +746,6 @@ class bithumb(Exchange, ImplicitAPI):
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'fetchOrderBook', 'generation', 2)
         market = self.market(symbol)
         request = {}
-        response = None
         data = None
         timestamp = None
         if generation == 2:
@@ -960,7 +963,9 @@ class bithumb(Exchange, ImplicitAPI):
             # Bithumb v2 ticker payloads are inconsistent for all-market calls,
             # so we aggregate 300 markets per request only when symbols are not provided.
             marketIds = []
-            symbolsForMarketIds = self.symbols if (symbols is None) else symbols
+            symbolsForMarketIds = self.symbols
+            if symbols is not None:
+                symbolsForMarketIds = symbols
             symbolsForMarketIdsLength = len(symbolsForMarketIds)
             for i in range(0, symbolsForMarketIdsLength):
                 market = self.market(symbolsForMarketIds[i])
@@ -968,26 +973,26 @@ class bithumb(Exchange, ImplicitAPI):
             marketIdsLength = len(marketIds)
             if marketIdsLength == 0:
                 return result
-            marketIdsChunks = []
+            singleMarketIds = []
             promises = []
-            if symbols is not None:
-                request['markets'] = ','.join(marketIds)
-                marketIdsChunks.append(marketIds)
-                promises.append(self.publicGetV1Ticker(self.extend(request, paramsGeneration)))
-            else:
-                maxMarketIdsPerRequest = self.safe_integer(self.options, 'fetchTickersGeneration2MaxMarketIdsPerRequest', 300)
-                if (maxMarketIdsPerRequest is None) or (maxMarketIdsPerRequest < 1):
-                    maxMarketIdsPerRequest = 300
-                marketIdsChunk = []
-                for i in range(0, marketIdsLength):
-                    marketIdsChunk.append(marketIds[i])
-                    marketIdsChunkLength = len(marketIdsChunk)
-                    isLastMarketId = (i == (marketIdsLength - 1))
-                    if (marketIdsChunkLength >= maxMarketIdsPerRequest) or isLastMarketId:
-                        marketIdsChunks.append(marketIdsChunk)
-                        request['markets'] = ','.join(marketIdsChunk)
-                        promises.append(self.publicGetV1Ticker(self.extend(request, paramsGeneration)))
-                        marketIdsChunk = []
+            # the exchange rejects more than 200 market ids per request
+            maxMarketIdsOption = self.safe_integer(self.options, 'fetchTickersGeneration2MaxMarketIdsPerRequest', 200)
+            maxMarketIdsPerRequest = 200
+            if (maxMarketIdsOption is not None) and (maxMarketIdsOption >= 1):
+                maxMarketIdsPerRequest = self.parse_to_int(maxMarketIdsOption)
+            marketIdsChunk = []
+            for i in range(0, marketIdsLength):
+                marketIdsChunk.append(marketIds[i])
+                marketIdsChunkLength = len(marketIdsChunk)
+                isLastMarketId = (i == (marketIdsLength - 1))
+                if (marketIdsChunkLength >= maxMarketIdsPerRequest) or isLastMarketId:
+                    if marketIdsChunkLength == 1:
+                        singleMarketIds.append(marketIds[i])
+                    else:
+                        singleMarketIds.append('')
+                    request['markets'] = ','.join(marketIdsChunk)
+                    promises.append(self.publicGetV1Ticker(self.extend(request, paramsGeneration)))
+                    marketIdsChunk = []
             #
             #     [
             #         {
@@ -1023,25 +1028,22 @@ class bithumb(Exchange, ImplicitAPI):
             responses = promises
             responsesLength = len(responses)
             for i in range(0, responsesLength):
-                response = responses[i]
-                if self.is_dictionary(response) and ('data' in response) and (response['data'] is not None):
-                    response = response['data']
-                expectedMarketId = None
-                marketIdsChunk = self.safe_list(marketIdsChunks, i, [])
-                firstMarketId = self.safe_string(marketIdsChunk, 0)
-                if (firstMarketId is not None) and (self.safe_string(marketIdsChunk, 1) is None):
-                    expectedMarketId = firstMarketId
+                response = self.safe_value(responses, i)
+                if self.is_dictionary(response) and (self.safe_value(response, 'data') is not None):
+                    response = self.safe_value(response, 'data')
+                expectedMarketId = self.safe_string(singleMarketIds, i)
                 tickers = []
                 if isinstance(response, list):
                     tickers = response
                 elif self.is_dictionary(response):
-                    if ('market' in response) or ('trade_date' in response) or ('trade_timestamp' in response):
+                    if (self.safe_string(response, 'market') is not None) or (self.safe_string(response, 'trade_date') is not None) or (self.safe_string(response, 'trade_timestamp') is not None):
                         tickers = [response]
                     else:
-                        ids = list(response.keys())
+                        responseDict = self.extend({}, response)
+                        ids = list(responseDict.keys())
                         for j in range(0, len(ids)):
                             id = ids[j]
-                            ticker = self.safe_dict(response, id)
+                            ticker = self.safe_dict(responseDict, id)
                             if ticker is not None:
                                 ticker['market'] = self.safe_string(ticker, 'market', id)
                                 tickers.append(ticker)
@@ -1054,7 +1056,7 @@ class bithumb(Exchange, ImplicitAPI):
                     symbol = self.safe_symbol(marketId, market)
                     if symbol is None:
                         continue
-                    result[symbol] = self.parse_ticker(entry, market)
+                    result[symbol] = self.parse_ticker(self.safe_dict(tickers, j, {}), market)
         else:
             quoteCurrencies = self.safe_dict(self.options, 'quoteCurrencies', {})
             quotes = list(quoteCurrencies.keys())
@@ -1105,14 +1107,13 @@ class bithumb(Exchange, ImplicitAPI):
                 currencyIds = list(tickers.keys())
                 for j in range(0, len(currencyIds)):
                     currencyId = currencyIds[j]
-                    ticker = data[currencyId]
+                    ticker = self.extend({}, data[currencyId])
                     base = self.safe_currency_code(currencyId)
-                    if (base is None) or (quote is None):
+                    if base is None:
                         continue
                     symbol = base + '/' + quote
                     market = self.safe_market(symbol)
-                    ticker['date'] = timestamp
-                    result[symbol] = self.parse_ticker(ticker, market)
+                    result[symbol] = self.parse_ticker(self.extend(ticker, {'date': timestamp}), market)
         return self.filter_by_array_tickers(result, 'symbol', symbols)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
@@ -1132,7 +1133,6 @@ class bithumb(Exchange, ImplicitAPI):
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'fetchTicker', 'generation', 2)
         market = self.market(symbol)
         request = {}
-        response = None
         data = {}
         if generation == 2:
             request['markets'] = self.get_gen2_market_id(market)
@@ -1194,7 +1194,7 @@ class bithumb(Exchange, ImplicitAPI):
             #     }
             #
             data = self.safe_dict(response, 'data', {})
-        return self.parse_ticker(data, market)
+        return self.parse_ticker(self.extend({}, data), market)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
@@ -1255,6 +1255,8 @@ class bithumb(Exchange, ImplicitAPI):
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.generation]: if you want to use the API generation 1 or 2, default is 2
+        :param int [params.until]: generation 2 only, timestamp in ms of the latest candle to fetch
+        :param boolean [params.paginate]: generation 2 only, default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1262,24 +1264,45 @@ class bithumb(Exchange, ImplicitAPI):
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'fetchOHLCV', 'generation', 2)
         market = self.market(symbol)
         request = {}
-        response = None
         data = []
         if generation == 2:
+            paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
+            if paginate:
+                return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 200)
+            until = self.safe_integer(paramsGeneration, 'until')
+            requestParams = self.omit(paramsGeneration, ['until', 'paginate'])
             request['market'] = self.get_gen2_market_id(market)
+            # the v1 candles endpoints return at most 200 candles, and a single candle when count is omitted
+            count = 200
             if limit is not None:
-                request['count'] = limit
+                count = min(limit, 200)
+            if (limit is not None) or (since is not None) or (until is not None):
+                request['count'] = count
+            # the v1 candles endpoints only page backwards: `to` is the exclusive end of the range,
+            # and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
+            to = None
+            if until is not None:
+                to = self.sum(until, 1000)  # `to` is exclusive with second precision, keep the candle that opens at `until`
+            if since is not None:
+                duration = self.parse_timeframe(timeframe) * 1000
+                sinceEnd = self.sum(since, duration * count)
+                if (to is None) or (sinceEnd < to):
+                    to = sinceEnd
+            if to is not None:
+                toKst = to + 32400000
+                request['to'] = self.ymdhms(toKst, ' ')
             if timeframe == '1d':
-                response = self.publicGetV1CandlesDays(self.extend(request, paramsGeneration))
+                data = self.publicGetV1CandlesDays(self.extend(request, requestParams))
             elif timeframe == '1w':
-                response = self.publicGetV1CandlesWeeks(self.extend(request, paramsGeneration))
+                data = self.publicGetV1CandlesWeeks(self.extend(request, requestParams))
             elif timeframe == '1M':
-                response = self.publicGetV1CandlesMonths(self.extend(request, paramsGeneration))
+                data = self.publicGetV1CandlesMonths(self.extend(request, requestParams))
             else:
                 timeframeInteger = self.safe_integer(self.timeframes, timeframe)
                 if timeframeInteger is None:
                     raise BadRequest(self.id + ' fetchOHLCV() unsupported timeframe ' + timeframe)
                 request['unit'] = timeframeInteger
-                response = self.publicGetV1CandlesMinutesUnit(self.extend(request, paramsGeneration))
+                data = self.publicGetV1CandlesMinutesUnit(self.extend(request, requestParams))
             #
             #     [
             #         {
@@ -1297,7 +1320,6 @@ class bithumb(Exchange, ImplicitAPI):
             #         },
             #     ]
             #
-            data = response
         else:
             legacyTimeframes = {
                 '1m': '1m',
@@ -1400,23 +1422,28 @@ class bithumb(Exchange, ImplicitAPI):
         #     }
         #
         # a workaround for their bug in date format, hours are not 0-padded
-        timestamp = self.safe_integer(trade, 'timestamp')
-        isGenerationTwo = (timestamp is not None)
+        generationTwoTimestamp = self.safe_integer(trade, 'timestamp')
+        timestamp = generationTwoTimestamp
+        isGenerationTwo = (generationTwoTimestamp is not None)
         transactionDatetime = self.safe_string(trade, 'transaction_date')
         if transactionDatetime is not None:
             parts = transactionDatetime.split(' ')
             numParts = len(parts)
             if numParts > 1:
                 transactionDate = parts[0]
-                transactionTime = parts[1]
-                if len(transactionTime) < 8:
-                    transactionTime = '0' + transactionTime
-                timestamp = self.parse8601(transactionDate + ' ' + transactionTime)
+                rawTransactionTime = self.safe_string(parts, 1, '')
+                transactionTime = rawTransactionTime
+                if len(rawTransactionTime) < 8:
+                    transactionTime = '0' + rawTransactionTime
+                kstTimestamp = self.parse8601(transactionDate + ' ' + transactionTime)
+                timestamp = kstTimestamp
+                if (kstTimestamp is not None) and (not isGenerationTwo):
+                    timestamp = kstTimestamp - 9 * 3600000  # they report UTC + 9 hours, server in Korean timezone
             else:
-                timestamp = self.safe_integer_product(trade, 'transaction_date', 0.001)
-        if (timestamp is not None) and (not isGenerationTwo):
-            timestamp -= 9 * 3600000  # they report UTC + 9 hours, server in Korean timezone
-        type = None
+                productTimestamp = self.safe_integer_product(trade, 'transaction_date', 0.001)
+                timestamp = productTimestamp
+                if (productTimestamp is not None) and (not isGenerationTwo):
+                    timestamp = productTimestamp - 9 * 3600000  # they report UTC + 9 hours, server in Korean timezone
         side = self.safe_string_lower_2(trade, 'ask_bid', 'type')
         if side == 'bid':
             side = 'buy'
@@ -1428,9 +1455,8 @@ class bithumb(Exchange, ImplicitAPI):
         marketId = self.safe_string(trade, 'market')
         marketResolved = self.safe_market(marketId, market)
         priceString = self.safe_string_2(trade, 'price', 'trade_price')
-        amountString = self.safe_string(trade, 'trade_volume')
-        if amountString is None:
-            amountString = self.fix_comma_number(self.safe_string_2(trade, 'units_traded', 'units'))
+        tradeVolume = self.safe_string(trade, 'trade_volume')
+        amountString = self.fix_comma_number(self.safe_string_2(trade, 'units_traded', 'units')) if (tradeVolume is None) else tradeVolume
         costString = self.safe_string(trade, 'total')
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
@@ -1448,7 +1474,7 @@ class bithumb(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'symbol': marketResolved['symbol'],
             'order': None,
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': None,
             'price': priceString,
@@ -1478,7 +1504,6 @@ class bithumb(Exchange, ImplicitAPI):
         request = {}
         if limit is not None:
             request['count'] = limit
-        response = None
         data = []
         if generation == 2:
             request['market'] = self.get_gen2_market_id(market)
@@ -1557,13 +1582,13 @@ class bithumb(Exchange, ImplicitAPI):
             side = self.safe_string(rawOrder, 'side')
             if side is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires each order to have a side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_order_request(symbol, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
-        orderSymbols = self.market_symbols(orderSymbols, None, False, True, True)
-        market = self.market(orderSymbols[0])
+        symbols = self.market_symbols(orderSymbols, None, False, True, True)
+        market = self.market(symbols[0])
         request = {
             'batch_orders': ordersRequests,
         }
@@ -1585,7 +1610,7 @@ class bithumb(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'batch_orders_response', [])
         return self.parse_orders(data, market)
 
-    def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> dict:
+    def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
  @ignore
         helper function to build the request *for generation 2 createOrder and createOrders only*
@@ -1632,18 +1657,15 @@ class bithumb(Exchange, ImplicitAPI):
             if side == 'buy':
                 typeRequest = 'price'
                 # for market buy it requires the amount of quote currency to spend
-                cost = self.safe_string(paramsOrder, 'cost')
+                costParam = self.safe_string(paramsOrder, 'cost')
                 createMarketBuyOrderRequiresPrice, paramsRequiresPrice = self.handle_option_bool_and_params(self.omit(paramsOrder, 'cost'), 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
                 paramsOrder = paramsRequiresPrice
+                amountString = self.number_to_string(amount)
+                cost = amountString if (costParam is None) else costParam
                 if createMarketBuyOrderRequiresPrice:
-                    if (price is None) and (cost is None):
+                    if (price is None) and (costParam is None):
                         raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
-                    else:
-                        amountString = self.number_to_string(amount)
-                        priceString = self.number_to_string(price)
-                        cost = Precise.string_mul(amountString, priceString)
-                else:
-                    cost = self.number_to_string(amount) if (cost is None) else cost
+                    cost = Precise.string_mul(amountString, self.number_to_string(price))
                 request['price'] = self.price_to_precision(symbol, cost)
             else:
                 request['volume'] = self.amount_to_precision(symbol, amount)
@@ -1748,8 +1770,7 @@ class bithumb(Exchange, ImplicitAPI):
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'createMarketBuyOrderWithCost', 'generation', 2)
         if generation != 2:
             raise BadRequest(self.id + ' createMarketBuyOrderWithCost() is only supported for the generation 2 API')
-        paramsGeneration['createMarketBuyOrderRequiresPrice'] = False
-        return self.create_order(symbol, 'market', 'buy', cost, None, paramsGeneration)
+        return self.create_order(symbol, 'market', 'buy', cost, None, self.extend(paramsGeneration, {'createMarketBuyOrderRequiresPrice': False}))
 
     def create_twap_order(self, symbol: str, side: OrderSide, amount: float, duration: float, params: dict = {}) -> Order:
         """
@@ -1889,9 +1910,8 @@ class bithumb(Exchange, ImplicitAPI):
         else:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument')
-            marketDefined = market
-            base = self.safe_string(marketDefined, 'base')
-            quote = self.safe_string(marketDefined, 'quote')
+            base = self.safe_string(market, 'base')
+            quote = self.safe_string(market, 'quote')
             if (base is None) or (quote is None):
                 raise ArgumentsRequired(self.id + ' fetchOrder() requires a market with defined base and quote')
             request['order_id'] = id
@@ -1932,7 +1952,7 @@ class bithumb(Exchange, ImplicitAPI):
         parsedOrder = self.extend(data, orderData)
         return self.parse_order(parsedOrder, market)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'Pending': 'open',
             'Completed': 'closed',
@@ -2178,11 +2198,7 @@ class bithumb(Exchange, ImplicitAPI):
         response = None
         if generation == 2:
             twap = self.safe_bool(paramsGeneration, 'twap', False)
-            if twap:
-                paramsGeneration['state'] = 'progress'
-            else:
-                paramsGeneration['state'] = 'wait'
-            orders = self.fetch_orders(symbol, since, limit, paramsGeneration)
+            orders = self.fetch_orders(symbol, since, limit, self.extend(paramsGeneration, {'state': 'progress' if twap else 'wait'}))
             return self.filter_by_since_limit(orders, since, limit)
         else:
             if symbol is None:
@@ -2255,7 +2271,6 @@ class bithumb(Exchange, ImplicitAPI):
             request['market'] = self.get_gen2_market_id(market)
         if limit is not None:
             request['limit'] = limit
-        response = None
         data = None
         if twap:
             response = self.privateGetV1Twap(self.extend(request, paramsRequest))
@@ -2409,9 +2424,8 @@ class bithumb(Exchange, ImplicitAPI):
         else:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
-            marketDefined = market
-            base = self.safe_string(marketDefined, 'base')
-            quote = self.safe_string(marketDefined, 'quote')
+            base = self.safe_string(market, 'base')
+            quote = self.safe_string(market, 'quote')
             if (base is None) or (quote is None):
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a market with defined base and quote')
             side_in_params = ('side' in paramsRequest)
@@ -2482,11 +2496,11 @@ class bithumb(Exchange, ImplicitAPI):
 
     def cancel_unified_order(self, order: Order, params: dict = {}) -> Order:
         request = {
-            'side': order['side'],
+            'side': self.safe_string(order, 'side'),
         }
-        return self.cancel_order((order['id']), order['symbol'], self.extend(request, params))
+        return self.cancel_order(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), self.extend(request, params))
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -2497,8 +2511,8 @@ class bithumb(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag: the secondary withdrawal destination address
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param int [params.generation]: if you want to use the API generation 1 or 2, default is 2
         :param str [params.network]: the blockchain network to withdraw on, for example BTC or DASH
         :param str [params.destination]: secondary address destination for specific currencies, can alternatively use the tag argument
@@ -2516,8 +2530,9 @@ class bithumb(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'withdraw', 'generation', 2)
-        tagWithdrawTag, paramsWithdrawTag = self.handle_withdraw_tag_and_params(tag, paramsGeneration)
-        self.check_address(address)
+        tagWithdrawTag = self.safe_string(paramsGeneration, 'tag')
+        paramsWithdrawTag = self.omit(paramsGeneration, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         network = self.safe_string_2(paramsWithdrawTag, 'network', 'net_type')
         paramsNetwork = self.omit(paramsWithdrawTag, 'network')
         currency = self.currency(code)
@@ -2531,7 +2546,7 @@ class bithumb(Exchange, ImplicitAPI):
         if requiresDestination:
             destination = self.safe_string_2(paramsNetwork, 'destination', 'secondary_address')
             if (tagWithdrawTag is None) and (destination is None):
-                raise ArgumentsRequired(self.id + ' ' + code + ' withdraw() requires a tag argument or an extra destination param')
+                raise ArgumentsRequired(self.id + ' ' + code + ' withdraw() requires a tag or an extra destination param')
             elif tagWithdrawTag is not None:
                 destinationRequest = tagWithdrawTag
             else:
@@ -2550,7 +2565,7 @@ class bithumb(Exchange, ImplicitAPI):
                     raise ArgumentsRequired(self.id + ' ' + code + ' withdraw() requires a network parameter')
                 request['address'] = address
                 request['currency'] = currency['id']
-                request['net_type'] = network
+                request['net_type'] = self.network_code_to_id(network, code)
                 request['amount'] = self.number_to_string(amount)
                 if destinationRequest is not None:
                     request['secondary_address'] = destinationRequest
@@ -2578,7 +2593,7 @@ class bithumb(Exchange, ImplicitAPI):
             request['currency'] = currency['id']
             request['units'] = amount
             if network is not None:
-                request['net_type'] = network
+                request['net_type'] = self.network_code_to_id(network, code)
             if destinationRequest is not None:
                 request['destination'] = destinationRequest
             if receiverType is not None:
@@ -2634,7 +2649,7 @@ class bithumb(Exchange, ImplicitAPI):
             'txid': self.safe_string(transaction, 'txid'),
             'timestamp': timestamp,
             'datetime': datetime,
-            'network': self.safe_string(transaction, 'net_type'),
+            'network': self.network_id_to_code(self.safe_string(transaction, 'net_type'), currencyResolved['code']),
             'addressFrom': None,
             'address': None,
             'addressTo': None,
@@ -2680,7 +2695,7 @@ class bithumb(Exchange, ImplicitAPI):
         statuses = self.safe_dict(statusesByType, type, {})
         return self.safe_string(statuses, status, status)
 
-    def fetch_withdrawal_whitelist(self, params: dict = {}) -> object:
+    def fetch_withdrawal_whitelist(self, params: dict = {}) -> list[object]:
         """
         fetch a list of allowed withdrawal addresses
 
@@ -2937,7 +2952,7 @@ class bithumb(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(paramsGeneration, 'network')
         if network is None:
             raise ArgumentsRequired(self.id + ' ' + code + ' createDepositAddress() requires a network parameter')
-        request['net_type'] = network
+        request['net_type'] = self.network_code_to_id(network, code)
         response = self.privatePostV1DepositsGenerateCoinAddress(self.extend(request, paramsOmitted))
         #
         #     {
@@ -2974,7 +2989,7 @@ class bithumb(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(paramsGeneration, 'network')
         if network is None:
             raise ArgumentsRequired(self.id + ' ' + code + ' fetchDepositAddress() requires a network parameter')
-        request['net_type'] = network
+        request['net_type'] = self.network_code_to_id(network, code)
         response = self.privateGetV1DepositsCoinAddress(self.extend(request, paramsOmitted))
         #
         #     {
@@ -3035,12 +3050,12 @@ class bithumb(Exchange, ImplicitAPI):
         return {
             'info': response,
             'currency': code,
-            'network': self.safe_string(response, 'net_type'),
+            'network': self.network_id_to_code(self.safe_string(response, 'net_type'), code),
             'address': address,
             'tag': self.safe_string(response, 'secondary_address'),
         }
 
-    def fix_comma_number(self, numberStr: Str):
+    def fix_comma_number(self, numberStr: Str) -> Str:
         # some endpoints need this https://github.com/ccxt/ccxt/issues/11031
         if numberStr is None:
             return None
@@ -3049,15 +3064,16 @@ class bithumb(Exchange, ImplicitAPI):
             finalNumberStr = finalNumberStr.replace(',', '')
         return finalNumberStr
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def urlencode_with_array_brackets(self, query: dict):
-        keys = list(query.keys())
+    def urlencode_with_array_brackets(self, query: dict) -> str:
+        queryCopy = self.extend({}, query)
+        keys = list(queryCopy.keys())
         result = ''
         for i in range(0, len(keys)):
             key = keys[i]
-            value = query[key]
+            value = self.safe_value(query, key)
             if isinstance(value, list):
                 encodedKey = self.encode_uri_component(key) + '[]'
                 for j in range(0, len(value)):
@@ -3077,24 +3093,25 @@ class bithumb(Exchange, ImplicitAPI):
                 result += encodedKey + '=' + encodedValue
         return result
 
-    def sign(self, path: str, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        requestHeaders = None
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        requestHeaders = {}
         requestBody = None
         endpoint = '/' + self.implode_params(path, params)
-        apiUrl = self.safe_string(self.urls['api'], api)
+        apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
         url = self.implode_hostname(apiUrl) + endpoint
-        query = self.omit(params, self.extract_params(path))
+        query = self.extend({}, self.omit(params, self.extract_params(path)))
         queryKeys = list(query.keys())
         queryKeysLength = len(queryKeys)
         hasQuery = (queryKeysLength > 0)
-        if api == 'public':
+        if apiName == 'public':
             requestHeaders = {
                 'OPEN-API-PARTNER': 'CCXT',
             }
             if hasQuery:
-                url += '?' + self.urlencode(query)
+                url = self.implode_hostname(apiUrl) + endpoint + '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
             isVersionedApi = (endpoint.startswith('/v1/') or endpoint.startswith('/v2/'))
@@ -3108,7 +3125,7 @@ class bithumb(Exchange, ImplicitAPI):
                     'nonce': self.uuid(),
                     'timestamp': self.milliseconds(),
                 }
-                auth = None
+                auth = ''
                 if (method != 'GET') and (method != 'DELETE'):
                     requestHeaders['Content-Type'] = 'application/json'
                     if hasQuery:
@@ -3116,23 +3133,22 @@ class bithumb(Exchange, ImplicitAPI):
                         auth = self.urlencode_with_array_brackets(query)
                 elif hasQuery:
                     auth = self.urlencode_with_array_brackets(query)
-                    url += '?' + auth
+                    url = self.implode_hostname(apiUrl) + endpoint + '?' + auth
                 if hasQuery:
-                    authString = '' if (auth is None) else auth
-                    request['query_hash'] = self.hash(self.encode(authString), 'sha512')
+                    request['query_hash'] = self.hash(self.encode(auth), 'sha512')
                     request['query_hash_alg'] = 'SHA512'
                 token = self.jwt(request, self.encode(self.secret), 'sha256')
                 requestHeaders['Authorization'] = 'Bearer ' + token
             else:
-                requestBody = self.urlencode(self.extend({
+                encodedBody = self.urlencode(self.extend({
                     'endpoint': endpoint,
                 }, query))
                 # bithumb verifies signatures with PHP http_build_query conventions, spaces must be '+'
-                bodyParts = requestBody.split('%20')
+                bodyParts = encodedBody.split('%20')
                 requestBody = '+'.join(bodyParts)
-                nonce = str(self.nonce())
-                auth = endpoint + "\0" + requestBody + "\0" + nonce  # eslint-disable-line quotes
-                signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha512)
+                nonce = self.number_to_string(self.nonce())
+                authPayload = endpoint + "\0" + requestBody + "\0" + nonce  # eslint-disable-line quotes
+                signature = self.hmac(self.encode(authPayload), self.encode(self.secret), hashlib.sha512)
                 signature64 = self.string_to_base64(signature)
                 requestHeaders = {
                     'Accept': 'application/json',
@@ -3142,11 +3158,9 @@ class bithumb(Exchange, ImplicitAPI):
                     'Api-Nonce': nonce,
                     'OPEN-API-PARTNER': 'CCXT',
                 }
-        headersResult = requestHeaders if (requestHeaders is not None) else headers
-        bodyResult = requestBody if (requestBody is not None) else body
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         # generation 2:
@@ -3163,21 +3177,20 @@ class bithumb(Exchange, ImplicitAPI):
             if message is not None:
                 self.throw_exactly_matched_exception(self.exceptions, message, feedback)
             raise ExchangeError(feedback)
-        if 'status' in response:
-            # generation 1:
-            #
-            #     {"status":"5100","message":"After May 23th, recent_transactions is no longer, hence users will not be able to connect to recent_transactions"}
-            #
-            status = self.safe_string(response, 'status')
+        # generation 1:
+        #
+        #     {"status":"5100","message":"After May 23th, recent_transactions is no longer, hence users will not be able to connect to recent_transactions"}
+        #
+        status = self.safe_string(response, 'status')
+        if status is not None:
             message = self.safe_string(response, 'message')
-            if status is not None:
-                if status == '0000':
-                    return None  # no error
-                elif message == '거래 진행중인 내역이 존재하지 않습니다.':
-                    # https://github.com/ccxt/ccxt/issues/9017
-                    return None  # no error
-                feedback = self.id + ' ' + message
-                self.throw_exactly_matched_exception(self.exceptions, status, feedback)
-                self.throw_exactly_matched_exception(self.exceptions, message, feedback)
-                raise ExchangeError(feedback)
+            if status == '0000':
+                return None  # no error
+            elif message == '거래 진행중인 내역이 존재하지 않습니다.':
+                # https://github.com/ccxt/ccxt/issues/9017
+                return None  # no error
+            feedback = self.id + ' ' + message
+            self.throw_exactly_matched_exception(self.exceptions, status, feedback)
+            self.throw_exactly_matched_exception(self.exceptions, message, feedback)
+            raise ExchangeError(feedback)
         return None

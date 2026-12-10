@@ -64,7 +64,7 @@ func InvalidNonce(v ...any) error {
 }
 
 func Error(v ...any) error {
-	return ccxt.NewError(v)
+	return ccxt.NewError("Exception", v...)
 }
 
 func NetworkError(v ...any) error {
@@ -107,22 +107,27 @@ func InjectWsMessage(exchange ccxt.ICoreExchange, url any, message any) {
 	// feed one already-json-parsed frame into the exchange's ws message
 	// handler - the same entry point the real transport invokes
 	client := exchange.(wsClientProvider).Client(url)
-	client.OnMessageCallback(client, message)
+	// a panicking handler must fail the pending watch instead of hanging it
+	defer func() {
+		if r := recover(); r != nil {
+			client.Reject(ccxt.RecoveredError(r))
+			panic(r)
+		}
+	}()
+	client.DispatchMessage(client, message)
 }
 
 func GetWsSentMessages(exchange ccxt.ICoreExchange, url any) []any {
 	// the frames the exchange sent over the mocked transport, already parsed
 	client := exchange.(wsClientProvider).Client(url)
-	return client.MockSentMessages
+	return client.MockSent()
 }
 
 func WsClientHasPendingFutures(exchange ccxt.ICoreExchange, url any) bool {
 	// whether the watch flow is currently awaiting a message - the frame
 	// injector polls this instead of relying on a fixed head-start sleep
 	client := exchange.(wsClientProvider).Client(url)
-	client.FuturesMu.Lock()
-	defer client.FuturesMu.Unlock()
-	return len(client.Futures) > 0
+	return client.PendingFutureCount() > 0
 }
 
 var wsCompletedClientsMu sync.Mutex
@@ -162,7 +167,7 @@ func GetCliArgValue(arg any) bool {
 	return false
 }
 
-func GetCliPositionalArg(index int) any {
+func GetCliPositionalArg(index int) *string {
 	index++
 	var filteredArgs []string
 	for _, arg := range os.Args {
@@ -171,66 +176,34 @@ func GetCliPositionalArg(index int) any {
 		}
 	}
 	if len(filteredArgs) > index {
-		return filteredArgs[index]
+		return &filteredArgs[index]
 	}
 	return nil
 }
 
-// func JsonParse(elem string) any {
-// 	var result any
-// 	err := json.Unmarshal([]byte(elem), &result)
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	}
-// 	return result
-// }
+func GetCliPositionalArgString(index int) *string {
+	index++
+	var filteredArgs []string
+	for _, arg := range os.Args {
+		if !strings.HasPrefix(arg, "--") {
+			filteredArgs = append(filteredArgs, arg)
+		}
+	}
+	if len(filteredArgs) > index {
+		val := filteredArgs[index]
+		return &val
+	}
+	return nil
+}
 
 func ConvertAscii(input any) any {
 	return input
-}
-
-func GetTestName(str string) string {
-	return str
 }
 
 // dump function to print passed arguments
 func Dump(args ...any) {
 	fmt.Println(args...)
 }
-
-// jsonParse function to parse a JSON string
-// func JsonParse(elem any) any {
-// 	var result any
-// 	switch e := elem.(type) {
-// 	case string:
-// 		err := json.Unmarshal([]byte(e), &result)
-// 		if err != nil {
-// 			log.Fatal(err)
-// 		}
-// 	default:
-// 		log.Fatal("jsonParse expects a string")
-// 	}
-// 	return result
-// }
-
-// // jsonStringify function to convert an object to JSON string
-// func JsonStringify(elem any) string {
-// 	bytes, err := json.Marshal(elem)
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	}
-// 	return string(bytes)
-// }
-
-// convertAscii function (stub)
-// func ConvertAscii(input any) any {
-// 	return input
-// }
-
-// // getTestName function to return the input as is
-// func GetTestName(str any) any {
-// 	return str
-// }
 
 // ioFileExists function to check if a file exists
 func IoFileExists(path any) bool {
@@ -266,9 +239,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		log.Fatal("ioFileRead expects a string for the path")
 		return nil
@@ -276,7 +249,7 @@ func IoFileRead(path any, decode ...any) any {
 }
 
 // ioDirRead function to read directory contents
-func IoDirRead(path any) any {
+func IoDirRead(path any) []string {
 	switch p := path.(type) {
 	case string:
 		files, err := ioutil.ReadDir(p)
@@ -333,8 +306,12 @@ func CallMethod(testFiles2 any, methodName2 any, exchange any, skippedProperties
 			args = []any{}
 		}
 
-		// Retrieve the function from testFiles
+		// Retrieve the function from testFiles; prediction venues use the outcome-keyed
+		// shims (test.prediction.go) since their typed methods don't satisfy ccxt.IFetch*
 		method, exists := testFiles[methodName]
+		if predictionMethod, isPredictionMethod := PredictionFunctionsMap[methodName]; isPredictionMethod && exists && isPredictionExchange(exchange) {
+			method = predictionMethod
+		}
 		if !exists {
 			ch <- ccxt.AsyncResult[any]{Err: fmt.Errorf("panic:method %s not found in testFiles", methodName)}
 			return
@@ -349,8 +326,15 @@ func CallMethod(testFiles2 any, methodName2 any, exchange any, skippedProperties
 		}
 
 		// Prepare the input arguments, starting with exchange and skippedProperties
+		if skippedProperties == nil && methodVal.Type().NumIn() > 1 && methodVal.Type().In(1).Kind() == reflect.Map {
+			skippedProperties = map[string]any{}
+		}
 		in := []reflect.Value{reflect.ValueOf(exchange), reflect.ValueOf(skippedProperties)}
 		for _, arg := range args {
+			// a symbol or outcome read with a Safe* reader is a *string; a test taking `string` gets its value
+			if s, isPtr := arg.(*string); isPtr && s != nil && len(in) < methodVal.Type().NumIn() && methodVal.Type().In(len(in)).Kind() == reflect.String {
+				arg = *s
+			}
 			in = append(in, reflect.ValueOf(arg))
 		}
 
@@ -370,8 +354,8 @@ func CallMethod(testFiles2 any, methodName2 any, exchange any, skippedProperties
 				if !ok {
 					break // result channel is closed
 				}
-				if outcome, isOutcome := val.Interface().(ccxt.AsyncOutcome); isOutcome {
-					ch <- ccxt.AsyncResult[any]{Value: outcome.Boxed(), Err: outcome.Failure()}
+				if outcome, isOutcome := val.Interface().(ccxt.UntypedOutcome); isOutcome {
+					ch <- ccxt.AsyncResult[any]{Value: VacantAsNil(outcome.Untyped()), Err: outcome.Failure()}
 				} else {
 					ch <- ccxt.AsyncResult[any]{Value: val.Interface()}
 				}
@@ -455,7 +439,7 @@ func CallExchangeMethodDynamically(exchange any, methodName2 any, args2 any) <-c
 		exchangeType := exchange.(ccxt.ICoreExchange)
 		exchangeType.WarmUpCache()
 		arg = coerceArgs(exchange, methodName2.(string), arg)
-		res := <-CallInternalMethod(exchangeType.GetCache(), exchange, methodName2.(string), arg...)
+		res := <-exchangeType.CallInternal(methodName2.(string), arg...)
 		res.Value = DetypeForComparison(res.Value)
 		ch <- res
 	}()
@@ -465,6 +449,62 @@ func CallExchangeMethodDynamically(exchange any, methodName2 any, args2 any) <-c
 // unified structs a core may return instead of a map (grows with each struct-typed family)
 var detypedStructs = map[reflect.Type]bool{
 	reflect.TypeOf(ccxt.Ticker{}): true,
+	reflect.TypeOf(ccxt.Order{}):  true,
+	reflect.TypeOf(ccxt.Trade{}):  true,
+	reflect.TypeOf(ccxt.Fee{}):    true,
+}
+
+// VacantAsNil reads an absent typed result (zero struct, nil or empty typed map/slice) as nil,
+// matching the undefined the static fixtures store.
+func VacantAsNil(value any) any {
+	rv := reflect.ValueOf(value)
+	switch rv.Kind() {
+	case reflect.Invalid:
+		return nil
+	case reflect.Struct:
+		if rv.IsZero() {
+			return nil
+		}
+	case reflect.Ptr, reflect.Map, reflect.Slice:
+		if rv.IsNil() {
+			return nil
+		}
+		if _, isOhlcvs := value.(map[string]map[string][]ccxt.OHLCV); isOhlcvs && rv.Len() == 0 {
+			return nil
+		}
+	}
+	return value
+}
+
+// detypedLists: list-of-struct results onto the []any of maps the fixtures store.
+var detypedLists = map[reflect.Type]func(any) any{
+	reflect.TypeOf([]ccxt.Trade(nil)):                func(v any) any { return ccxt.TradesToList(v.([]ccxt.Trade)) },
+	reflect.TypeOf([]ccxt.Order(nil)):                func(v any) any { return ccxt.OrdersToList(v.([]ccxt.Order)) },
+	reflect.TypeOf([]ccxt.OHLCV(nil)):                func(v any) any { return ccxt.OHLCVsToList(v.([]ccxt.OHLCV)) },
+	reflect.TypeOf([]ccxt.Position(nil)):             func(v any) any { return ccxt.PositionsToList(v.([]ccxt.Position)) },
+	reflect.TypeOf([]ccxt.Transaction(nil)):          func(v any) any { return ccxt.TransactionsToList(v.([]ccxt.Transaction)) },
+	reflect.TypeOf([]ccxt.LedgerEntry(nil)):          func(v any) any { return ccxt.LedgerEntriesToList(v.([]ccxt.LedgerEntry)) },
+	reflect.TypeOf([]ccxt.DepositAddress(nil)):       func(v any) any { return ccxt.DepositAddressesToList(v.([]ccxt.DepositAddress)) },
+	reflect.TypeOf([]ccxt.TransferEntry(nil)):        func(v any) any { return ccxt.TransferEntriesToList(v.([]ccxt.TransferEntry)) },
+	reflect.TypeOf([]ccxt.OpenInterest(nil)):         func(v any) any { return ccxt.OpenInterestsToList(v.([]ccxt.OpenInterest)) },
+	reflect.TypeOf([]ccxt.Conversion(nil)):           func(v any) any { return ccxt.ConversionsToList(v.([]ccxt.Conversion)) },
+	reflect.TypeOf([]ccxt.Liquidation(nil)):          func(v any) any { return ccxt.LiquidationsToList(v.([]ccxt.Liquidation)) },
+	reflect.TypeOf([]ccxt.BorrowInterest(nil)):       func(v any) any { return ccxt.BorrowInterestsToList(v.([]ccxt.BorrowInterest)) },
+	reflect.TypeOf([]ccxt.FundingHistory(nil)):       func(v any) any { return ccxt.FundingHistoriesToList(v.([]ccxt.FundingHistory)) },
+	reflect.TypeOf([]ccxt.FundingRateHistory(nil)):   func(v any) any { return ccxt.FundingRateHistoriesToList(v.([]ccxt.FundingRateHistory)) },
+	reflect.TypeOf([]ccxt.LeverageTier(nil)):         func(v any) any { return ccxt.LeverageTiersToList(v.([]ccxt.LeverageTier)) },
+	reflect.TypeOf([]ccxt.MarginModification(nil)):   func(v any) any { return ccxt.MarginModificationsToList(v.([]ccxt.MarginModification)) },
+	reflect.TypeOf([]ccxt.LongShortRatio(nil)):       func(v any) any { return ccxt.LongShortRatiosToList(v.([]ccxt.LongShortRatio)) },
+	reflect.TypeOf([]ccxt.ADL(nil)):                  func(v any) any { return ccxt.ADLsToList(v.([]ccxt.ADL)) },
+	reflect.TypeOf([]ccxt.Account(nil)):              func(v any) any { return ccxt.AccountsToList(v.([]ccxt.Account)) },
+	reflect.TypeOf([]ccxt.PredictionOrder(nil)):      func(v any) any { return ccxt.PredictionOrdersToList(v.([]ccxt.PredictionOrder)) },
+	reflect.TypeOf([]ccxt.PredictionTrade(nil)):      func(v any) any { return ccxt.PredictionTradesToList(v.([]ccxt.PredictionTrade)) },
+	reflect.TypeOf([]ccxt.PredictionPosition(nil)):   func(v any) any { return ccxt.PredictionPositionsToList(v.([]ccxt.PredictionPosition)) },
+	reflect.TypeOf([]ccxt.PredictionEvent(nil)):      func(v any) any { return ccxt.PredictionEventsToList(v.([]ccxt.PredictionEvent)) },
+	reflect.TypeOf([]ccxt.PredictionSettlement(nil)): func(v any) any { return ccxt.PredictionSettlementsToList(v.([]ccxt.PredictionSettlement)) },
+	reflect.TypeOf([]ccxt.MarketInterface(nil)):      func(v any) any { return ccxt.MarketInterfacesToList(v.([]ccxt.MarketInterface)) },
+	reflect.TypeOf([]map[string]any(nil)):            func(v any) any { return ccxt.MapSliceToList(v.([]map[string]any)) },
+	reflect.TypeOf([]string(nil)):                    func(v any) any { return ccxt.StringSliceToList(v.([]string)) },
 }
 
 // DetypeForComparison projects unified Go structs (Ticker, ...) and containers of them onto
@@ -473,8 +513,49 @@ func DetypeForComparison(value any) any {
 	if value == nil {
 		return nil
 	}
+	if ob, isOb := value.(ccxt.OrderBook); isOb {
+		return ccxt.OrderBookToMap(ob)
+	}
+	if ob3, isOb3 := value.(ccxt.OrderBookL3); isOb3 {
+		return ccxt.OrderBookL3ToMap(ob3)
+	}
+	if dwf, isDwf := value.(ccxt.DepositWithdrawFee); isDwf {
+		return ccxt.DepositWithdrawFeeToMap(dwf)
+	}
+	if bals, isBals := value.(ccxt.Balances); isBals {
+		return ccxt.BalancesToMap(bals)
+	}
+	if lt, isLt := value.(ccxt.LeverageTiers); isLt {
+		return ccxt.LeverageTiersToMap(lt)
+	}
+	if pob, isPob := value.(ccxt.PredictionOrderBook); isPob {
+		return ccxt.PredictionOrderBookToMap(pob)
+	}
+	if mi, isMi := value.(ccxt.MarketInterface); isMi {
+		return ccxt.MarketInterfaceToMap(mi)
+	}
+	if cur, isCur := value.(ccxt.Currency); isCur {
+		return ccxt.CurrencyToMap(cur)
+	}
+	if curs, isCurs := value.(ccxt.Currencies); isCurs {
+		return ccxt.CurrenciesToMap(curs)
+	}
+	if ohlcvs, isOhlcvs := value.(map[string]map[string][]ccxt.OHLCV); isOhlcvs {
+		return DetypeForComparison(ccxt.OHLCVForSymbolsMapToMap(ohlcvs))
+	}
 	rv := reflect.ValueOf(value)
+	if toList, isList := detypedLists[rv.Type()]; isList && !rv.IsNil() {
+		return DetypeForComparison(toList(value))
+	}
 	switch rv.Kind() {
+	case reflect.Ptr:
+		if rv.IsNil() {
+			return nil
+		}
+		if rv.Elem().Kind() == reflect.Struct && !detypedStructs[rv.Elem().Type()] {
+			return value
+		}
+		return DetypeForComparison(rv.Elem().Interface())
 	case reflect.Struct:
 		if !detypedStructs[rv.Type()] {
 			return value
@@ -495,7 +576,36 @@ func DetypeForComparison(value any) any {
 			if fv.Kind() == reflect.Ptr {
 				fv = fv.Elem()
 			}
-			out[strings.ToLower(field.Name[:1])+field.Name[1:]] = DetypeForComparison(fv.Interface())
+			detyped := DetypeForComparison(fv.Interface())
+			if fv.Kind() == reflect.Struct && fv.Type() == reflect.TypeOf(ccxt.Fee{}) {
+				if m, isMap := detyped.(map[string]any); isMap {
+					vacant := true
+					for _, mv := range m {
+						if mv != nil {
+							vacant = false
+							break
+						}
+					}
+					if vacant {
+						detyped = nil
+					}
+				}
+			}
+			out[strings.ToLower(field.Name[:1])+field.Name[1:]] = detyped
+		}
+		if _, isTx := value.(ccxt.Transaction); isTx {
+			out["txid"] = out["txId"]
+			delete(out, "txId")
+		}
+		if l, isLimits := value.(ccxt.Limits); isLimits && l.Market == nil {
+			delete(out, "market")
+		}
+		if _, isPos := value.(ccxt.Position); isPos {
+			for _, k := range []string{"timestamp", "lastUpdateTimestamp"} {
+				if f, isFloat := out[k].(float64); isFloat && f == float64(int64(f)) {
+					out[k] = int64(f)
+				}
+			}
 		}
 		return out
 	case reflect.Map:
@@ -508,7 +618,7 @@ func DetypeForComparison(value any) any {
 		}
 		return out
 	case reflect.Slice:
-		if k := rv.Type().Elem().Kind(); rv.IsNil() || (k != reflect.Struct && k != reflect.Interface && k != reflect.Map) {
+		if k := rv.Type().Elem().Kind(); rv.IsNil() || (k != reflect.Struct && k != reflect.Interface && k != reflect.Map && k != reflect.String && k != reflect.Ptr) {
 			return value
 		}
 		out := make([]any, rv.Len())
@@ -521,9 +631,12 @@ func DetypeForComparison(value any) any {
 }
 
 // coerceArgs converts fixture string args to int64 where the method's parameter is int64
-// and the string is exactly an integer; the library itself rejects strings.
+// and the string is exactly an integer, and numeric args to text where it is a string.
 func coerceArgs(exchange any, methodName string, args []any) []any {
-	name := ccxt.Capitalize(methodName)
+	name := methodName
+	if len(name) > 0 {
+		name = strings.ToUpper(name[:1]) + name[1:]
+	}
 	method := reflect.ValueOf(exchange).MethodByName(name + "Async")
 	if !method.IsValid() {
 		method = reflect.ValueOf(exchange).MethodByName(name)
@@ -538,6 +651,17 @@ func coerceArgs(exchange any, methodName string, args []any) []any {
 	}
 	result := append([]any{}, args...)
 	for k := 0; k < fixed && k < len(result); k++ {
+		if methodType.In(k).Kind() == reflect.String {
+			switch num := result[k].(type) {
+			case float64:
+				result[k] = strconv.FormatFloat(num, 'f', -1, 64)
+			case int:
+				result[k] = strconv.Itoa(num)
+			case int64:
+				result[k] = strconv.FormatInt(num, 10)
+			}
+			continue
+		}
 		str, isString := result[k].(string)
 		if !isString || methodType.In(k).Kind() != reflect.Int64 {
 			continue
@@ -552,12 +676,6 @@ func coerceArgs(exchange any, methodName string, args []any) []any {
 // callExchangeMethodDynamicallySync function that throws an error
 func CallExchangeMethodDynamicallySync(exchange any, methodName2 any, args any) error {
 	return fmt.Errorf("this function shouldn't be called, only async functions apply here")
-}
-
-// callOverridenMethod function to call an overridden method dynamically
-func CallOverridenMethod(exchange any, methodName string, args []any) any {
-	// return callExchangeMethodDynamically(exchange, methodName, args)
-	return nil
 }
 
 // exceptionMessage function to generate a formatted error message
@@ -593,6 +711,21 @@ func GetExchangeProp(exchange2 any, prop2 any, defaultValue ...any) any {
 	if res != nil {
 		return res
 	}
+	// Go struct fields are exported PascalCase (WalletAddress, RequiredCredentials, ...) while the
+	// harness reads camelCase names — retry capitalized, like SetExchangeProp does. An empty string
+	// is the zero value of an unset string field, which the harness treats as "not set" (undefined in ts)
+	if propName, ok := prop2.(string); ok && propName != "" {
+		capitalized := strings.ToUpper(propName[:1]) + propName[1:]
+		if capitalized != propName {
+			res = exchange.GetProperty(exchange, capitalized)
+			if str, isStr := res.(string); isStr && str == "" {
+				res = nil
+			}
+			if res != nil {
+				return res
+			}
+		}
+	}
 	if len(defaultValue) > 0 {
 		return defaultValue[0]
 	}
@@ -612,18 +745,17 @@ func SetExchangeProp(exchange2 any, prop2 any, value any) {
 	exchange.SetProperty(exchange, capitalized, value)
 }
 
-// unCamelCase function (basic stub)
-func UnCamelCase(str string) string {
-	return str // Implement actual unCamelCase logic here
-}
-
 // initExchange function to initialize an exchange (stub)
 func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	var exchangeOptions any = nil
 	var ws bool = false
 	if len(options) > 0 {
 		exchangeOptions = options[0]
-		ws = SafeValue(options, 1, false).(bool)
+		if len(options) > 1 {
+			if b, ok := options[1].(bool); ok {
+				ws = b
+			}
+		}
 	}
 	if exchangeOptions == nil {
 		exchangeOptions = make(map[string]any)
@@ -660,20 +792,17 @@ func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	if !success {
 		return nil
 	}
-	globalSettings := SafeValue(options, 0, map[string]any{}).(map[string]any)
-	globalOptions := SafeValue(globalSettings, "options", map[string]any{}).(map[string]any)
+	globalSettings, _ := exchangeOptions.(map[string]any)
+	globalOptions, _ := globalSettings["options"].(map[string]any)
+	if globalOptions == nil {
+		globalOptions = map[string]any{}
+	}
 	instance.ExtendExchangeOptions(globalOptions)
 	return instance
 }
 
-// importTestFile function (stub for importing test files)
-func ImportTestFile(filePath any) any {
-	// In Go, dynamic import is not straightforward
-	return nil
-}
-
 // getTestFilesSync function (empty in JS)
-func GetTestFilesSync(properties any, ws any) any {
+func GetTestFilesSync(properties any, ws any) map[string]any {
 	// Empty in Go, just returning
 	return nil
 }
@@ -755,29 +884,17 @@ func GetRootDir() string {
 	}
 
 	res := dir + ROOT_DIR
-	// baseDir, _ := filepath.Abs(filepath.Dir(os.Args[0]))
-	// res := baseDir + ROOT_DIR
-	// Print("Base dir: " + res)
 	return res
 }
 
-func splitEnv(env string) [2]string {
-	var pair [2]string
-	for i := range env {
-		if env[i] == '=' {
-			pair[0] = env[:i]
-			pair[1] = env[i+1:]
-			break
-		}
-	}
-	return pair
-}
-
-func GetEnvVars() map[string]string {
-	envMap := make(map[string]string)
+// GetEnvVars returns the environment as map[string]any, the shape map-key lookups and GetValue understand
+// (a map[string]string is invisible to map[string]any assertions, which silently disabled --loadKeys)
+func GetEnvVars() map[string]any {
+	envMap := make(map[string]any)
 	for _, env := range os.Environ() {
-		pair := splitEnv(env)
-		envMap[pair[0]] = pair[1]
+		if k, v, ok := strings.Cut(env, "="); ok {
+			envMap[k] = v
+		}
 	}
 	return envMap
 }

@@ -70,7 +70,7 @@ public partial class bitvavo : ccxt.bitvavo
         });
     }
 
-    public async virtual Task<object> watchPublic(object name, object symbol, object parameters = null)
+    public async virtual Task<T> watchPublic<T>(string name, object symbol, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -78,8 +78,8 @@ public partial class bitvavo : ccxt.bitvavo
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        object messageHash = add(add(name, "@"), (market.ContainsKey("id") ? market["id"] : null));
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string messageHash = ((name + "@") + this.safeString(market, "id", ""));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", new List<object>() {new Dictionary<string, object>() {
@@ -88,10 +88,10 @@ public partial class bitvavo : ccxt.bitvavo
 }} },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return await this.watch(url, messageHash, message, messageHash);
+        return await this.watch<T>(url, messageHash, message, messageHash);
     }
 
-    public async virtual Task<object> watchPublicMultiple(object methodName, object channelName, object symbols, object parameters = null)
+    public async virtual Task<object> watchPublicMultiple(string methodName, string channelName, IList<object> symbols, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -106,7 +106,7 @@ public partial class bitvavo : ccxt.bitvavo
             Dictionary<string, object> market = this.market(symbolsNormalized[i]);
             args.Add(((string)(market.ContainsKey("id") ? market["id"] : null)));
         }
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", new List<object>() {new Dictionary<string, object>() {
@@ -118,6 +118,11 @@ public partial class bitvavo : ccxt.bitvavo
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
     }
 
+    private async Task<T> watchPublicMultipleTyped<T>(string methodName, string channelName, IList<object> symbols, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchPublicMultiple(methodName, channelName, symbols, parameters));
+    }
+
     /**
      * @method
      * @name bitvavo#watchTicker
@@ -127,10 +132,10 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return ccxt.BaseExchange.ToTicker(await this.watchPublic("ticker24h", symbol, parameters));
+        return ccxt.BaseExchange.ToTicker(await this.watchPublic<object>("ticker24h", symbol, parameters));
     }
 
     /**
@@ -142,7 +147,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -151,7 +156,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         string channel = "ticker24h";
-        object tickers = await this.watchPublicMultiple(channel, channel, symbolsNormalized, parameters);
+        List<object> tickers = await this.watchPublicMultipleTyped<List<object>>(channel, channel, symbolsNormalized, parameters);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsNormalized));
     }
 
@@ -184,16 +189,15 @@ public partial class bitvavo : ccxt.bitvavo
         List<object> result = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            object data = tickers[i];
-            string? marketId = this.safeString(data, "market");
+            string? marketId = this.safeString((tickers != null && i < tickers.Count ? tickers[i] : null), "market");
             Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
-            ccxt.Ticker ticker = this.parseTicker(data, market);
+            ccxt.Ticker ticker = this.parseTicker(this.safeDict(tickers, i, new Dictionary<string, object>() {}), market);
             string? symbol = ticker.symbol;
             this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
             result.Add(ccxt.BaseExchange.FromTicker(ticker));
             if ((eventVar != null))
             {
-                string messageHash = ((eventVar + "@") + marketId);
+                string messageHash = ((eventVar + "@") + this.safeString((tickers != null && i < tickers.Count ? tickers[i] : null), "market", ""));
                 client.resolve(ccxt.BaseExchange.FromTicker(ticker), messageHash);
             }
         }
@@ -209,7 +213,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -218,7 +222,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
         string channel = "ticker24h";
-        object tickers = await this.watchPublicMultiple("bidask", channel, symbolsNormalized, parameters);
+        List<object> tickers = await this.watchPublicMultipleTyped<List<object>>("bidask", channel, symbolsNormalized, parameters);
         return ccxt.BaseExchange.ToTickers(this.filterByArray(tickers, "symbol", symbolsNormalized));
     }
 
@@ -229,9 +233,8 @@ public partial class bitvavo : ccxt.bitvavo
         List<object> result = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            object data = tickers[i];
-            Dictionary<string, object> ticker = this.parseWsBidAsk(data);
-            string? symbol = ((string)(ticker != null && ticker.ContainsKey("symbol") ? ticker["symbol"] : null));
+            Dictionary<string, object> ticker = this.parseWsBidAsk(this.safeDict(tickers, i, new Dictionary<string, object>() {}));
+            string? symbol = this.safeString(ticker, "symbol", "");
             this.bidsasks[(string)symbol] = ticker;
             result.Add(ticker);
             string messageHash = ((eventVar + ":") + symbol);
@@ -240,7 +243,7 @@ public partial class bitvavo : ccxt.bitvavo
         client.resolve(result, eventVar);
     }
 
-    public virtual Dictionary<string, object> parseWsBidAsk(object ticker, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object>? market = null)
     {
         string? marketId = this.safeString(ticker, "market");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, null, "-");
@@ -268,7 +271,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -276,11 +279,11 @@ public partial class bitvavo : ccxt.bitvavo
             await this.loadMarkets();
         }
         string? symbolValue = this.symbol(symbol);
-        object trades = await this.watchPublic("trades", symbolValue, parameters);
+        ccxt.pro.ArrayCache trades = await this.watchPublic<ccxt.pro.ArrayCache>("trades", symbolValue, parameters);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbolValue, limit));
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
@@ -300,9 +303,9 @@ public partial class bitvavo : ccxt.bitvavo
         //
         string? marketId = this.safeString(message, "market");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string name = "trades";
-        string messageHash = ((name + "@") + marketId);
+        string messageHash = ((name + "@") + this.safeString(message, "market", ""));
         ccxt.Trade trade = this.parseTrade(message, market);
         ccxt.pro.ArrayCache tradesArray = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((tradesArray == null))
@@ -326,7 +329,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -341,9 +344,9 @@ public partial class bitvavo : ccxt.bitvavo
         {
             Dictionary<string, object> market = this.market(symbolsNormalized[i]);
             marketIds.Add(((string)(market.ContainsKey("id") ? market["id"] : null)));
-            messageHashes.Add(((name + "@") + ((market.ContainsKey("id") ? market["id"] : null))));
+            messageHashes.Add(((name + "@") + this.safeString(market, "id", "")));
         }
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", new List<object>() {new Dictionary<string, object>() {
@@ -358,7 +361,7 @@ public partial class bitvavo : ccxt.bitvavo
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)trades.getLimit(tradeSymbol, limit));
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
@@ -372,7 +375,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTrades(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.unWatchTradesForSymbols(new List<object>() {symbol}, parameters);
@@ -387,7 +390,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -402,7 +405,7 @@ public partial class bitvavo : ccxt.bitvavo
         {
             Dictionary<string, object> market = this.market(symbolsNormalized[i]);
             marketIds.Add(((string)(market.ContainsKey("id") ? market["id"] : null)));
-            subMessageHashes.Add(((name + "@") + ((market.ContainsKey("id") ? market["id"] : null))));
+            subMessageHashes.Add(((name + "@") + this.safeString(market, "id", "")));
         }
         List<object> channels = new List<object>() {new Dictionary<string, object>() {
     { "name", name },
@@ -425,7 +428,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -435,12 +438,12 @@ public partial class bitvavo : ccxt.bitvavo
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         string name = "candles";
-        string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
+        string? marketId = this.safeString(market, "id");
         string? interval = this.safeString(this.timeframes, timeframeVar, timeframeVar);
-        string messageHash = ((((name + "@") + marketId) + "_") + interval);
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string messageHash = ((((name + "@") + this.safeString(market, "id", "")) + "_") + interval);
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", new List<object>() {new Dictionary<string, object>() {
@@ -454,7 +457,7 @@ public partial class bitvavo : ccxt.bitvavo
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ohlcv.getLimit(symbolValue, limit));
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
@@ -498,29 +501,28 @@ public partial class bitvavo : ccxt.bitvavo
         string name = "candles";
         string? marketId = this.safeString(message, "market");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string? interval = this.safeString(message, "interval");
+        string? symbol = this.safeString(market, "symbol", "");
+        string? interval = this.safeString(message, "interval", "");
         // use a reverse lookup in a static map instead
         string? timeframe = this.findTimeframe(interval);
-        string messageHash = ((((name + "@") + marketId) + "_") + interval);
+        string messageHash = ((((name + "@") + this.safeString(message, "market", "")) + "_") + interval);
         List<object> candles = this.safeList(message, "candle", new List<object>() {});
-        this.ohlcvs[(string)symbol] = this.safeValue(this.ohlcvs, symbol, new Dictionary<string, object>() {});
+        this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null), timeframe));
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
         for (int i = 0; i < candles.Count; i++)
         {
-            object candle = candles[i];
-            IList<object> parsed = this.parseOHLCV(candle, market);
+            IList<object> parsed = this.parseOHLCV(candles[i], market);
             stored.append(parsed);
         }
         client.resolve(stored, messageHash);
         // watchOHLCVForSymbols needs the symbol and timeframe to assemble its result
-        client.resolve(new List<object>() {symbol, timeframe, stored}, ("multi:" + messageHash));
+        client.resolve((symbol, timeframe, stored), ("multi:" + messageHash));
     }
 
     /**
@@ -534,7 +536,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [symbol, timeframe] keyed arrays of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, object since = null, object limit = null, object parameters = null)
+    public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -546,17 +548,21 @@ public partial class bitvavo : ccxt.bitvavo
         Dictionary<string, object> marketIdsByInterval = new Dictionary<string, object>() {};
         for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
         {
-            object symbolAndTimeframe = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
-            Dictionary<string, object> market = this.market(getValue(symbolAndTimeframe, 0));
-            object timeframeString = getValue(symbolAndTimeframe, 1);
+            List<object> symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i);
+            Dictionary<string, object> market = this.market(this.safeString(symbolAndTimeframe, 0, ""));
+            string? timeframeString = this.safeString(symbolAndTimeframe, 1, "");
             string? interval = this.safeString(this.timeframes, timeframeString, timeframeString);
+            if ((interval == null))
+            {
+                continue;
+            }
             if (!(((interval != null) && marketIdsByInterval.ContainsKey(interval))))
             {
                 marketIdsByInterval[(string)interval] = new List<object>() {};
             }
-            object intervalIds = (interval != null && marketIdsByInterval.ContainsKey(interval) ? marketIdsByInterval[interval] : null);
-            ((IList<object>)intervalIds).Add((market.ContainsKey("id") ? market["id"] : null));
-            messageHashes.Add(((((("multi:" + name) + "@") + ((market.ContainsKey("id") ? market["id"] : null))) + "_") + interval));
+            IList<object> intervalIds = ((IList<object>)(marketIdsByInterval.ContainsKey(interval) ? marketIdsByInterval[interval] : null));
+            intervalIds.Add((market.ContainsKey("id") ? market["id"] : null));
+            messageHashes.Add(((((("multi:" + name) + "@") + this.safeString(market, "id", "")) + "_") + interval));
         }
         List<object> channels = new List<object>() {};
         List<object> intervals = new List<object>(marketIdsByInterval.Keys);
@@ -569,23 +575,23 @@ public partial class bitvavo : ccxt.bitvavo
                 { "markets", (interval != null && marketIdsByInterval.ContainsKey(interval) ? marketIdsByInterval[interval] : null) },
             });
         }
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", channels },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        var symboltimeframecandlesVariable = await this.watchMultiple(url, messageHashes, message, messageHashes);
-        var symbol = ((IList<object>) symboltimeframecandlesVariable)[0];
-        var timeframe = ((IList<object>) symboltimeframecandlesVariable)[1];
-        var candles = ((IList<object>) symboltimeframecandlesVariable)[2];
-        object limitResolved = limit;
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) symboltimeframecandlesVariable = await this.watchMultiple<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(url, messageHashes, message, messageHashes);
+        string symbol = symboltimeframecandlesVariable.Item1;
+        string timeframe = symboltimeframecandlesVariable.Item2;
+        ccxt.pro.ArrayCacheByTimestamp candles = symboltimeframecandlesVariable.Item3;
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(candles, symbol, limit);
+            limitResolved = candles.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,((string)timeframe), filtered));
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     /**
@@ -598,7 +604,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, object parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -615,7 +621,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, object parameters = null)
+    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -627,19 +633,23 @@ public partial class bitvavo : ccxt.bitvavo
         Dictionary<string, object> marketIdsByInterval = new Dictionary<string, object>() {};
         for (int i = 0; i < (symbolsAndTimeframes?.Count ?? 0); i++)
         {
-            object symbolAndTimeframe = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
-            Dictionary<string, object> market = this.market(getValue(symbolAndTimeframe, 0));
-            object timeframeString = getValue(symbolAndTimeframe, 1);
+            List<object> symbolAndTimeframe = this.safeList(symbolsAndTimeframes, i);
+            Dictionary<string, object> market = this.market(this.safeString(symbolAndTimeframe, 0, ""));
+            string? timeframeString = this.safeString(symbolAndTimeframe, 1, "");
             string? interval = this.safeString(this.timeframes, timeframeString, timeframeString);
+            if ((interval == null))
+            {
+                continue;
+            }
             if (!(((interval != null) && marketIdsByInterval.ContainsKey(interval))))
             {
                 marketIdsByInterval[(string)interval] = new List<object>() {};
             }
-            object intervalIds = (interval != null && marketIdsByInterval.ContainsKey(interval) ? marketIdsByInterval[interval] : null);
-            ((IList<object>)intervalIds).Add((market.ContainsKey("id") ? market["id"] : null));
+            IList<object> intervalIds = ((IList<object>)(marketIdsByInterval.ContainsKey(interval) ? marketIdsByInterval[interval] : null));
+            intervalIds.Add((market.ContainsKey("id") ? market["id"] : null));
             // both the single-symbol and the multi-symbol watch hashes must be released
-            subMessageHashes.Add(((((name + "@") + ((market.ContainsKey("id") ? market["id"] : null))) + "_") + interval));
-            subMessageHashes.Add(((((("multi:" + name) + "@") + ((market.ContainsKey("id") ? market["id"] : null))) + "_") + interval));
+            subMessageHashes.Add(((((name + "@") + this.safeString(market, "id", "")) + "_") + interval));
+            subMessageHashes.Add(((((("multi:" + name) + "@") + this.safeString(market, "id", "")) + "_") + interval));
         }
         List<object> channels = new List<object>() {};
         List<object> intervals = new List<object>(marketIdsByInterval.Keys);
@@ -667,7 +677,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -675,10 +685,10 @@ public partial class bitvavo : ccxt.bitvavo
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         string name = "book";
-        string messageHash = ((name + "@") + ((market.ContainsKey("id") ? market["id"] : null)));
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string messageHash = ((name + "@") + this.safeString(market, "id", ""));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", new List<object>() {new Dictionary<string, object>() {
@@ -697,7 +707,7 @@ public partial class bitvavo : ccxt.bitvavo
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, message, messageHash, subscription));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     /**
@@ -710,7 +720,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -725,9 +735,9 @@ public partial class bitvavo : ccxt.bitvavo
         {
             Dictionary<string, object> market = this.market(symbolsNormalized[i]);
             marketIds.Add(((string)(market.ContainsKey("id") ? market["id"] : null)));
-            messageHashes.Add(((name + "@") + ((market.ContainsKey("id") ? market["id"] : null))));
+            messageHashes.Add(((name + "@") + this.safeString(market, "id", "")));
         }
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "channels", new List<object>() {new Dictionary<string, object>() {
@@ -745,7 +755,7 @@ public partial class bitvavo : ccxt.bitvavo
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultiple(url, messageHashes, message, messageHashes, subscription));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     /**
@@ -757,7 +767,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOrderBook(object symbol, object parameters = null)
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.unWatchOrderBookForSymbols(new List<object>() {symbol}, parameters);
@@ -772,7 +782,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -787,7 +797,7 @@ public partial class bitvavo : ccxt.bitvavo
         {
             Dictionary<string, object> market = this.market(symbolsNormalized[i]);
             marketIds.Add(((string)(market.ContainsKey("id") ? market["id"] : null)));
-            subMessageHashes.Add(((name + "@") + ((market.ContainsKey("id") ? market["id"] : null))));
+            subMessageHashes.Add(((name + "@") + this.safeString(market, "id", "")));
         }
         List<object> channels = new List<object>() {new Dictionary<string, object>() {
     { "name", name },
@@ -799,14 +809,14 @@ public partial class bitvavo : ccxt.bitvavo
         return await this.unWatchChannels("orderbook", channels, subMessageHashes, subscriptionArgs, parameters);
     }
 
-    public override void handleDelta(object bookside, object delta)
+    public override void handleDelta(ccxt.pro.IOrderBookSide bookside, object delta)
     {
         double? price = this.safeFloat(delta, 0);
         double? amount = this.safeFloat(delta, 1);
         (bookside as IOrderBookSide).store(price, amount);
     }
 
-    public override void handleDeltas(object bookside, IList<object> deltas)
+    public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
         for (int i = 0; i < (deltas?.Count ?? 0); i++)
         {
@@ -814,7 +824,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
     }
 
-    public virtual object handleOrderBookMessage(WebSocketClient client, object message, object orderbook)
+    public virtual object handleOrderBookMessage(WebSocketClient client, IDictionary<string, object> message, ccxt.pro.IOrderBook orderbook)
     {
         //
         //     {
@@ -830,11 +840,12 @@ public partial class bitvavo : ccxt.bitvavo
         //     }
         //
         Int64? nonce = this.safeInteger(message, "nonce");
-        if (isGreaterThan(nonce, getValue(orderbook, "nonce")))
+        Int64? currentNonce = this.safeInteger(orderbook, "nonce");
+        if (((nonce != null)) && ((currentNonce != null)) && (nonce.Value > currentNonce.Value))
         {
-            this.handleDeltas(getValue(orderbook, "asks"), this.safeList(message, "asks", new List<object>() {}));
-            this.handleDeltas(getValue(orderbook, "bids"), this.safeList(message, "bids", new List<object>() {}));
-            ((IDictionary<string,object>)orderbook)["nonce"] = nonce;
+            this.handleDeltas(orderbook?.asks, this.safeList(message, "asks", new List<object>() {}));
+            this.handleDeltas(orderbook?.bids, this.safeList(message, "bids", new List<object>() {}));
+            orderbook["nonce"] = nonce;
         }
         return orderbook;
     }
@@ -854,27 +865,29 @@ public partial class bitvavo : ccxt.bitvavo
         //         "asks": []
         //     }
         //
-        object eventVar = this.safeString(message, "event");
+        string eventVar = this.safeString(message, "event", "");
         string? marketId = this.safeString(message, "market");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string? messageHash = ((string)add(add(eventVar, "@"), (market.ContainsKey("id") ? market["id"] : null)));
+        string? symbol = this.safeString(market, "symbol");
+        string messageHash = ((eventVar + "@") + this.safeString(message, "market", ""));
         ccxt.pro.IOrderBook orderbook = this.safeOrderBook(this.orderbooks, symbol);
         if ((orderbook == null))
         {
             return;
         }
-        if (isEqual(getValue(orderbook, "nonce"), null))
+        if ((this.safeInteger(orderbook, "nonce") == null))
         {
-            object subscription = this.safeValue(client.subscriptions, messageHash, new Dictionary<string, object>() {});
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
             // multi-symbol watches share one subscription object, so the
             // snapshot-in-flight flag must be tracked per market
-            string flagKey = ("watchingOrderBookSnapshot@" + marketId);
+            string flagKey = ("watchingOrderBookSnapshot@" + this.safeString(message, "market", ""));
             bool? watchingOrderBookSnapshot = this.safeBool(subscription, flagKey);
             if ((watchingOrderBookSnapshot == null))
             {
-                ((IDictionary<string,object>)subscription)[flagKey] = true;
-                ((IDictionary<string,object>)client.subscriptions)[(string)messageHash] = subscription;
+                Dictionary<string, object> flagged = new Dictionary<string, object>() {};
+                flagged[(string)flagKey] = true;
+                subscription = this.extend(subscription, flagged);
+                ((IDictionary<string,object>)client.subscriptions)[messageHash] = subscription;
                 IDictionary<string, object> options = this.safeDict(this.options, "watchOrderBookSnapshot", new Dictionary<string, object>() {});
                 Int64? delay = this.safeInteger(options, "delay", this.rateLimit);
                 // fetch the snapshot in a separate async call after a warmup delay
@@ -903,7 +916,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         string name = "getBook";
         string messageHash = ((name + "@") + marketId);
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", name },
             { "market", marketId },
@@ -941,7 +954,7 @@ public partial class bitvavo : ccxt.bitvavo
         string? marketId = this.safeString(response, "market");
         string? symbol = this.safeSymbol(marketId, null, "-");
         string name = "book";
-        string messageHash = ((name + "@") + marketId);
+        string messageHash = ((name + "@") + this.safeString(response, "market", ""));
         ccxt.pro.IOrderBook orderbook = this.safeOrderBook(this.orderbooks, symbol);
         if ((orderbook == null))
         {
@@ -955,7 +968,7 @@ public partial class bitvavo : ccxt.bitvavo
         IList<object> messages = (orderbook as ccxt.pro.OrderBook).cache;
         for (int i = 0; i < (messages?.Count ?? 0); i++)
         {
-            object messageItem = (messages != null && i < messages.Count ? messages[i] : null);
+            IDictionary<string, object> messageItem = this.safeDict(messages, i, new Dictionary<string, object>() {});
             this.handleOrderBookMessage(client, messageItem, orderbook);
         }
         ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
@@ -963,22 +976,28 @@ public partial class bitvavo : ccxt.bitvavo
         // getBook is a one-shot request but this.watch tracks it as a persistent
         // subscription - drop it so a later unsubscribe/subscribe re-fetches the snapshot
         // instead of suppressing the request as an already-active subscription
-        string snapshotHash = ("getBook@" + marketId);
+        string snapshotHash = ("getBook@" + this.safeString(response, "market", ""));
         if ((client.subscriptions != null && client.subscriptions.ContainsKey(snapshotHash)))
         {
             ((IDictionary<string,object>)client.subscriptions).Remove(snapshotHash);
         }
     }
 
-    public virtual void handleOrderBookSubscription(WebSocketClient client, Dictionary<string, object> message, object subscription)
+    public virtual void handleOrderBookSubscription(WebSocketClient client, Dictionary<string, object> message, IDictionary<string, object> subscription)
     {
         string? symbol = this.safeString(subscription, "symbol");
         Int64? limit = this.safeInteger(subscription, "limit");
-        if (((symbol != null) && ((IDictionary<string, object>)this.orderbooks).ContainsKey(symbol)))
+        IDictionary<string, object> limits = this.safeDict(this.options, "orderBookLimits", new Dictionary<string, object>() {});
+        Int64? storedLimit = this.safeInteger(limits, symbol);
+        if (!((this.orderbooks != null && this.orderbooks.ContainsKey(symbol))) || ((storedLimit != limit)))
         {
-            ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
+            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
+            limits[(string)symbol] = limit;
+            this.options["orderBookLimits"] = limits;
         }
-        ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
+        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+        orderbook["nonce"] = null;
+        (orderbook as ccxt.pro.OrderBook).cache = new List<object>() {};
     }
 
     public virtual void handleOrderBookSubscriptions(WebSocketClient client, Dictionary<string, object> message, IList<object> marketIds)
@@ -988,15 +1007,15 @@ public partial class bitvavo : ccxt.bitvavo
         {
             string? marketId = this.safeString(marketIds, i);
             string? symbol = this.safeSymbol(marketId, null, "-");
-            string messageHash = ((name + "@") + marketId);
+            string messageHash = ((name + "@") + this.safeString(marketIds, i, ""));
             if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
-                object subscription = this.safeValue(client.subscriptions, messageHash);
-                object method = this.safeValue(subscription, "method");
+                IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
+                Delegate method = this.safeValue<Delegate>(subscription, "method");
                 if ((method != null))
                 {
                     DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
-                } else if ((subscription != null))
+                } else if (!(((object)(client.getSubscription(messageHash))) == null))
                 {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
@@ -1007,10 +1026,10 @@ public partial class bitvavo : ccxt.bitvavo
         }
     }
 
-    public async virtual Task<object> unWatchChannels(object topic, IList<object> channels, IList<object> subMessageHashes, IDictionary<string, object> subscriptionArgs, object parameters = null)
+    public async virtual Task<object> unWatchChannels(string topic, IList<object> channels, IList<object> subMessageHashes, IDictionary<string, object> subscriptionArgs, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "unsubscribe" },
             { "channels", channels },
@@ -1018,7 +1037,7 @@ public partial class bitvavo : ccxt.bitvavo
         List<object> unsubHashes = new List<object>() {};
         for (int i = 0; i < (subMessageHashes?.Count ?? 0); i++)
         {
-            unsubHashes.Add(("unsubscribe:" + ((subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null))));
+            unsubHashes.Add(("unsubscribe:" + this.safeString(subMessageHashes, i, "")));
         }
         Dictionary<string, object> subscription = this.extend(new Dictionary<string, object>() {
             { "topic", topic },
@@ -1029,7 +1048,7 @@ public partial class bitvavo : ccxt.bitvavo
         return await this.watchMultiple(url, unsubHashes, message, unsubHashes, subscription);
     }
 
-    public virtual object handleUnsubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleUnsubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -1051,15 +1070,15 @@ public partial class bitvavo : ccxt.bitvavo
             {
                 continue;
             }
-            object subscription = getValue(client.subscriptions, key);
+            object subscription = client.getSubscription(key);
             string subHash = key.Replace("unsubscribe:", (string)"");
             this.cleanCache(subscription);
             this.cleanUnsubscription(client, subHash, key);
             // bitvavo resolves-and-deletes the data futures on every message, so at
             // unsubscribe time the sub future is usually already gone and cleanUnsubscription
-            // stashes the error in ((WebSocketClient)client).rejections instead - that stale entry
+            // stashes the error in client.rejections instead - that stale entry
             // would immediately reject the next subscribe's fresh future, so clear it here
-            if (inOp(client.rejections, subHash))
+            if ((client.rejections != null && client.rejections.ContainsKey(subHash)))
             {
                 ((IDictionary<string,object>)client.rejections).Remove(subHash);
             }
@@ -1077,7 +1096,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -1090,9 +1109,9 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id");
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         string name = "account";
         string messageHash = ("order:" + symbolValue);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1106,7 +1125,7 @@ public partial class bitvavo : ccxt.bitvavo
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)orders.getLimit(symbolValue, limit));
+            limitResolved = orders.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolValue, since, limitResolved, true));
     }
@@ -1121,7 +1140,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -1134,9 +1153,9 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string? marketId = ((string)(market.ContainsKey("id") ? market["id"] : null));
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id");
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         string name = "account";
         string messageHash = ("myTrades:" + symbolValue);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1150,7 +1169,7 @@ public partial class bitvavo : ccxt.bitvavo
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)trades.getLimit(symbolValue, limit));
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true));
     }
@@ -1179,7 +1198,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {bool} [params.responseRequired] Set this to 'false' when only an acknowledgement of success or failure is required, this is faster.
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1205,7 +1224,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1227,7 +1246,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1248,7 +1267,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1308,7 +1327,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> FetchOrderWs(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrderWs(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -1339,7 +1358,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOrdersWs(string symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOrdersWs(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -1352,26 +1371,31 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchOrdersRequest(symbol, since, limit, parameters);
-        object orders = await this.watchRequest("privateGetOrders", request);
+        IList<object> orders = await this.watchRequestTyped<IList<object>>("privateGetOrders", request);
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
 
-    public virtual object requestId()
+    public virtual Int64? requestId()
     {
         string ts = this.milliseconds().ToString();
         int randomNumber = this.randNumber(4);
         string randomPart = randomNumber.ToString();
-        return parseInt((ts + randomPart));
+        return this.parseToInt((ts + randomPart));
     }
 
-    public async virtual Task<object> watchRequest(string? action, object request)
+    public async virtual Task<object> watchRequest(string? action, IDictionary<string, object> request)
     {
-        object messageHash = this.requestId();
-        string messageHashStr = messageHash.ToString();
-        ((IDictionary<string,object>)request)["action"] = action;
-        ((IDictionary<string,object>)request)["requestId"] = messageHash;
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        Int64? messageHash = this.requestId();
+        string messageHashStr = ((object)messageHash).ToString();
+        request["action"] = action;
+        request["requestId"] = messageHash;
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         return await this.watch(url, messageHashStr, request, messageHashStr);
+    }
+
+    private async Task<T> watchRequestTyped<T>(string? action, IDictionary<string, object> request)
+    {
+        return (T)(await this.watchRequest(action, request));
     }
 
     /**
@@ -1384,7 +1408,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrdersWs(string symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrdersWs(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1399,7 +1423,7 @@ public partial class bitvavo : ccxt.bitvavo
             market = this.market(symbol);
             request["market"] = (market.ContainsKey("id") ? market["id"] : null);
         }
-        object orders = await this.watchRequest("privateGetOrdersOpen", this.extend(request, parameters));
+        IList<object> orders = await this.watchRequestTyped<IList<object>>("privateGetOrdersOpen", this.extend(request, parameters));
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
 
@@ -1414,7 +1438,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTradesWs(string symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTradesWs(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -1427,7 +1451,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchMyTradesRequest(symbol, since, limit, parameters);
-        object myTrades = await this.watchRequest("privateGetTrades", request);
+        IList<object> myTrades = await this.watchRequestTyped<IList<object>>("privateGetTrades", request);
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(myTrades, symbol, since, limit));
     }
 
@@ -1470,23 +1494,23 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<ccxt.Transaction> WithdrawWs(string code, object amount, string address, string tag = null, object parameters = null)
+    public async override Task<ccxt.Transaction> WithdrawWs(string code, object amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> tagWithdrawTagparamsWithdrawTagVariable = (IList<object>)this.handleWithdrawTagAndParams(tag, parameters);
-        var tagWithdrawTag = tagWithdrawTagparamsWithdrawTagVariable[0];
+        IList<object> tagWithdrawTagparamsWithdrawTagVariable = (IList<object>)this.handleParamString(parameters, "tag");
+        string? tagWithdrawTag = (string)tagWithdrawTagparamsWithdrawTagVariable[0];
         IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagWithdrawTagparamsWithdrawTagVariable[1]);
-        this.checkAddress(address);
+        this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         await this.authenticate();
-        Dictionary<string, object> request = this.withdrawRequest(code, amount, address,((string)tagWithdrawTag), paramsWithdrawTag);
+        Dictionary<string, object> request = this.withdrawRequest(code, amount, address,tagWithdrawTag, paramsWithdrawTag);
         return ccxt.BaseExchange.ToTransaction(await this.watchRequest("privateWithdrawAssets", request));
     }
 
@@ -1521,7 +1545,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<List<ccxt.Transaction>> FetchWithdrawalsWs(string code = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Transaction>> FetchWithdrawalsWs(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1530,7 +1554,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchWithdrawalsRequest(code, since, limit, parameters);
-        object withdraws = await this.watchRequest("privateGetWithdrawalHistory", request);
+        IList<object> withdraws = await this.watchRequestTyped<IList<object>>("privateGetWithdrawalHistory", request);
         return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(withdraws,code, since, limit));
     }
 
@@ -1573,7 +1597,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCVWs(string symbol, string timeframe = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCVWs(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1584,7 +1608,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         Dictionary<string, object> request = this.fetchOHLCVRequest(symbol,timeframeVar, since, limit, parameters);
         string action = "getCandles";
-        object ohlcv = await this.watchRequest(action, request);
+        IList<object> ohlcv = await this.watchRequestTyped<IList<object>>(action, request);
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limit, 0, true));
     }
 
@@ -1599,7 +1623,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<List<ccxt.Transaction>> FetchDepositsWs(string code = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Transaction>> FetchDepositsWs(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1608,7 +1632,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
         await this.authenticate();
         Dictionary<string, object> request = this.fetchDepositsRequest(code, since, limit, parameters);
-        object deposits = await this.watchRequest("privateGetDepositHistory", request);
+        IList<object> deposits = await this.watchRequestTyped<IList<object>>("privateGetDepositHistory", request);
         return ccxt.BaseExchange.ToTransactionList(this.filterByCurrencySinceLimit(deposits,code, since, limit));
     }
 
@@ -1645,7 +1669,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public async override Task<ccxt.TradingFees> FetchTradingFeesWs(object parameters = null)
+    public async override Task<ccxt.TradingFees> FetchTradingFeesWs(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1653,7 +1677,7 @@ public partial class bitvavo : ccxt.bitvavo
             await this.loadMarkets();
         }
         await this.authenticate();
-        return ccxt.BaseExchange.ToTradingFees(await this.watchRequest("privateGetAccount", parameters));
+        return await this.watchRequestTyped<ccxt.TradingFees>("privateGetAccount", parameters);
     }
 
     /**
@@ -1664,7 +1688,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarketsWs(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarketsWs(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return ccxt.BaseExchange.ToMarketInterfaceList(await this.watchRequest("getMarkets", parameters));
@@ -1678,7 +1702,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public async override Task<IDictionary<string, object>> fetchCurrenciesWs(object parameters = null)
+    public async override Task<IDictionary<string, object>> fetchCurrenciesWs(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1711,7 +1735,7 @@ public partial class bitvavo : ccxt.bitvavo
         //    }
         //
         string? messageHash = this.safeString(message, "requestId");
-        List<object> response = this.safeList(message, "response");
+        List<object> response = this.safeList(message, "response", new List<object>() {});
         Dictionary<string, object> currencies = this.parseCurrencies(response);
         client.resolve(currencies, messageHash);
     }
@@ -1733,7 +1757,7 @@ public partial class bitvavo : ccxt.bitvavo
         string? messageHash = this.safeString(message, "requestId");
         IDictionary<string, object> response = this.safeDict(message, "response");
         Dictionary<string, object> fees = this.parseTradingFees(response);
-        client.resolve(fees, messageHash);
+        client.resolve(new ccxt.TradingFees(fees), messageHash);
     }
 
     /**
@@ -1744,7 +1768,7 @@ public partial class bitvavo : ccxt.bitvavo
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalanceWs(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalanceWs(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1771,7 +1795,7 @@ public partial class bitvavo : ccxt.bitvavo
         //
         string? messageHash = this.safeString(message, "requestId");
         List<object> response = this.safeList(message, "response", new List<object>() {});
-        Dictionary<string, object> balance = this.parseBalance(response);
+        Dictionary<string, object> balance = this.parseBalanceList(response);
         client.resolve(balance, messageHash);
     }
 
@@ -1838,33 +1862,28 @@ public partial class bitvavo : ccxt.bitvavo
         client.resolve(markets, messageHash);
     }
 
-    public virtual object buildMessageHash(string? action, object parameters = null)
+    public virtual string? buildMessageHash(string? action, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> methods = new Dictionary<string, object>() {
-            { "privateCreateOrder", this.actionAndMarketMessageHash },
-            { "privateUpdateOrder", this.actionAndOrderIdMessageHash },
-            { "privateCancelOrder", this.actionAndOrderIdMessageHash },
-            { "privateGetOrder", this.actionAndOrderIdMessageHash },
-            { "privateGetTrades", this.actionAndMarketMessageHash },
-        };
-        Delegate method = ((Delegate)this.safeValue(methods, action));
-        object messageHash = action;
-        if ((method != null))
+        string? messageHash = action;
+        if (((action == "privateCreateOrder")) || ((action == "privateGetTrades")))
         {
-            messageHash = DynamicInvoker.InvokeMethod(method, new object[] { action, parameters});
+            messageHash = this.actionAndMarketMessageHash(action, parameters);
+        } else if (((action == "privateUpdateOrder")) || ((action == "privateCancelOrder")) || ((action == "privateGetOrder")))
+        {
+            messageHash = this.actionAndOrderIdMessageHash(action, parameters);
         }
         return messageHash;
     }
 
-    public virtual string? actionAndMarketMessageHash(object action, IDictionary<string, object>? parameters = null)
+    public virtual string? actionAndMarketMessageHash(string action, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? symbol = this.safeString(parameters, "market", "");
-        return ((string?)((object)(add(action, symbol))));
+        return ((string?)((object)((action + symbol))));
     }
 
-    public virtual string? actionAndOrderIdMessageHash(object action, IDictionary<string, object>? parameters = null)
+    public virtual string? actionAndOrderIdMessageHash(string action, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? orderId = this.safeString(parameters, "orderId");
@@ -1872,7 +1891,7 @@ public partial class bitvavo : ccxt.bitvavo
         {
             throw new ExchangeError ((this.id + " privateUpdateOrderMessageHash requires a orderId parameter")) ;
         }
-        return ((string?)((object)(add(action, orderId))));
+        return ((string?)((object)((action + orderId))));
     }
 
     public virtual void handleOrder(WebSocketClient client, Dictionary<string, object> message)
@@ -1900,9 +1919,9 @@ public partial class bitvavo : ccxt.bitvavo
         //
         string? marketId = this.safeString(message, "market");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ("order:" + symbol);
-        ccxt.Order order = this.parseOrder(message, market);
+        ccxt.Order order = this.parseOrder(this.extend(new Dictionary<string, object>() {}, message), market);
         if ((this.orders == null))
         {
             Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
@@ -1932,7 +1951,7 @@ public partial class bitvavo : ccxt.bitvavo
         //
         string? marketId = this.safeString(message, "market");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ("myTrades:" + symbol);
         ccxt.Trade trade = this.parseTrade(message, market);
         if ((this.myTrades == null))
@@ -1945,7 +1964,7 @@ public partial class bitvavo : ccxt.bitvavo
         client.resolve(tradesArray, messageHash);
     }
 
-    public virtual object handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -1966,7 +1985,7 @@ public partial class bitvavo : ccxt.bitvavo
             Delegate method = ((Delegate)this.safeValue(methods, name));
             if ((method != null))
             {
-                object subscription = this.safeValue(subscriptions, name);
+                List<object> subscription = this.safeList(subscriptions, name);
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
             }
         }
@@ -1976,7 +1995,7 @@ public partial class bitvavo : ccxt.bitvavo
     public async virtual Task<object> authenticate(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
         var client = this.client(url);
         string messageHash = "authenticated";
         var future = this.safeValue(client.subscriptions, messageHash);
@@ -1985,7 +2004,7 @@ public partial class bitvavo : ccxt.bitvavo
             Int64 timestamp = this.milliseconds();
             string stringTimestamp = timestamp.ToString();
             string auth = (((stringTimestamp + "GET/") + this.version) + "/websocket");
-            string signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
+            string signature = this.hmac(auth, this.secret, sha256);
             string action = "authenticate";
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "action", action },
@@ -2026,7 +2045,7 @@ public partial class bitvavo : ccxt.bitvavo
         }
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, Dictionary<string, object> message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //    {
@@ -2046,16 +2065,16 @@ public partial class bitvavo : ccxt.bitvavo
         string? error = this.safeString(message, "error");
         if ((error == null))
         {
-            return ((bool?)((object)(null)));
+            return false;
         }
         Int64? code = this.safeInteger(error, "errorCode");
         string? action = this.safeString(message, "action");
-        object buildMessage = this.buildMessageHash(action, message);
+        string? buildMessage = this.buildMessageHash(action, message);
         string? messageHash = this.safeString(message, "requestId", buildMessage);
         bool rejected = false;
         try
         {
-            this.handleErrors(code,error,((string)client.url), "", new Dictionary<string, object>() {}, error, message, new Dictionary<string, object>() {}, new Dictionary<string, object>() {});
+            this.handleErrors(code,error,((string)client.url), "", new Dictionary<string, object>() {},error, message, new Dictionary<string, object>() {},((string)null));
         } catch(Exception e)
         {
             rejected = true;
@@ -2065,12 +2084,12 @@ public partial class bitvavo : ccxt.bitvavo
         {
             var feedback = new ExchangeError(((this.id + " ") + this.json(message)));
             client.reject(feedback, messageHash);
-            return ((bool?)((object)(true)));
+            return true;
         }
-        return ((bool?)((object)(null)));
+        return false;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -2118,19 +2137,28 @@ public partial class bitvavo : ccxt.bitvavo
         string? error = this.safeString(message, "error");
         if ((error != null))
         {
-            this.handleErrorMessage(client, (Dictionary<string, object>)message);
+            this.handleErrorMessage(client, message);
         }
-        Dictionary<string, object> methods = new Dictionary<string, object>() {
+        Dictionary<string, object> eventMethods = new Dictionary<string, object>() {
             { "subscribed", this.handleSubscriptionStatus },
             { "unsubscribed", this.handleUnsubscriptionStatus },
             { "book", this.handleOrderBook },
-            { "getBook", this.handleOrderBookSnapshot },
             { "trade", this.handleTrade },
             { "candle", this.handleOHLCV },
             { "ticker24h", this.handleTicker },
             { "authenticate", this.handleAuthenticationMessage },
             { "order", this.handleOrder },
             { "fill", this.handleMyTrade },
+        };
+        string? eventVar = this.safeString(message, "event");
+        Delegate method = this.safeValue<Delegate>(eventMethods, eventVar);
+        if ((method != null))
+        {
+            DynamicInvoker.InvokeMethod(method, new object[] { client, message});
+            return;
+        }
+        Dictionary<string, object> actionMethods = new Dictionary<string, object>() {
+            { "getBook", this.handleOrderBookSnapshot },
             { "privateCreateOrder", this.handleSingleOrder },
             { "privateUpdateOrder", this.handleSingleOrder },
             { "privateGetBalance", this.handleFetchBalance },
@@ -2148,17 +2176,9 @@ public partial class bitvavo : ccxt.bitvavo
             { "getCandles", this.handleFetchOHLCV },
             { "getMarkets", this.handleMarkets },
         };
-        string? eventVar = this.safeString(message, "event");
-        object method = this.safeValue(methods, eventVar);
-        if ((method == null))
-        {
-            string? action = this.safeString(message, "action");
-            method = this.safeValue(methods, action);
-            if ((method != null))
-            {
-                DynamicInvoker.InvokeMethod(method, new object[] { client, message});
-            }
-        } else
+        string? action = this.safeString(message, "action");
+        method = this.safeValue<Delegate>(actionMethods, action);
+        if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
         }

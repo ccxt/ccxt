@@ -6,34 +6,12 @@ public class Strings {
 
     private Strings() {}
 
-    // uuid without dashes
-    public static String BaseUID() {
-        return UUID.randomUUID().toString().replace("-", "");
-    }
-
-    // uuid with dashes
-    public static String uuid2() {
+    public static String uuid() {
         return UUID.randomUUID().toString();
     }
 
-    public static String uuid() {
-        return uuid2();
-    }
-
-    public static String uuid16() {
-        String base = BaseUID(); // 32 hex chars, so substring(0,16) is safe
-        return base.substring(0, 16);
-    }
-
     public static String uuid22() {
-        String base = BaseUID(); // 32 hex chars
-        return base.substring(0, 22);
-    }
-
-    // accept Object, convert to string, then trim
-    public static Object strip(Object str) {
-        if (str == null) return null;
-        return String.valueOf(str).trim();
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 22);
     }
 
     // accept Object, convert to string, capitalize first char

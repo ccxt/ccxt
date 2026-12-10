@@ -2,8 +2,8 @@
 
 import { BaseExchange } from './Exchange.js';
 import { Precise } from './Precise.js';
-import { ExchangeError, BadSymbol, NotSupported, ArgumentsRequired } from './errors.js';
-import type { Str, Strings, Num, Int, Dictionary, OHLCV, OrderType, OrderSide, PredictionOrderRequest, Dict, Market, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionOrderBook, PredictionTradingFee, PredictionOpenInterest, PredictionEvent, PredictionSettlement, PredictionOutcomeMarket, fetchEventsParams } from './types.js';
+import { ExchangeError, BadSymbol, NotSupported, ArgumentsRequired, BadRequest } from './errors.js';
+import type { Str, Strings, Num, Int, Bool, Dictionary, OHLCV, OrderType, OrderSide, PredictionOrderRequest, Dict, Market, PredictionTicker, PredictionTickers, PredictionOrder, PredictionTrade, PredictionPosition, PredictionOrderBook, PredictionTradingFee, PredictionOpenInterest, PredictionEvent, PredictionSettlement, PredictionOutcomeMarket, PredictionOutcomeHandle, fetchEventsParams } from './types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -22,7 +22,7 @@ export default class PredictionExchange extends BaseExchange {
 
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'prediction': true,
@@ -91,7 +91,18 @@ export default class PredictionExchange extends BaseExchange {
         if (singleQuery !== undefined) {
             return [ singleQuery ];
         }
-        return this.safeList (params, 'queries', []);
+        // every element must be a string (a number is stringified like safeString does), so all ports see string[]
+        const rawQueries: any[] = this.toArray (this.safeList (params, 'queries', []));
+        const rawQueriesLength = rawQueries.length;
+        const queries: string[] = [];
+        for (let i = 0; i < rawQueriesLength; i++) {
+            const query = this.safeString (rawQueries, i);
+            if (query === undefined) {
+                throw new BadRequest (this.id + ' params.queries must be a list of strings');
+            }
+            queries.push (query);
+        }
+        return queries;
     }
 
     requireEventQuery (params: Dict = {}) {
@@ -113,7 +124,7 @@ export default class PredictionExchange extends BaseExchange {
         const extraScopeParamsLength = extraScopeParams.length;
         let extraNames = '';
         for (let i = 0; i < extraScopeParamsLength; i++) {
-            const scopeKey = extraScopeParams[i];
+            const scopeKey: string = this.safeString (extraScopeParams, i, '');
             if (scopeKey in params) {
                 return undefined;
             }
@@ -134,11 +145,11 @@ export default class PredictionExchange extends BaseExchange {
         if ((eventId !== undefined) || (slug !== undefined)) {
             const filtered: Dict[] = [];
             for (let i = 0; i < result.length; i++) {
-                const event = result[i];
+                const event = this.safeDict (result, i);
                 const idMatch = (eventId !== undefined) && (this.safeString (event, 'id') === eventId);
                 const slugMatch = (slug !== undefined) && (this.safeString (event, 'slug') === slug);
                 if (idMatch || slugMatch) {
-                    filtered.push (event);
+                    filtered.push (this.safeValue (result, i));
                 }
             }
             result = filtered;
@@ -156,7 +167,7 @@ export default class PredictionExchange extends BaseExchange {
         }
         const sort = this.safeString (params, 'sort');
         if (sort !== undefined) {
-            let sortKey: Str = undefined;
+            let sortKey = '';
             if (sort === 'volume') {
                 sortKey = 'volume';
             } else if (sort === 'liquidity') {
@@ -164,14 +175,17 @@ export default class PredictionExchange extends BaseExchange {
             } else if (sort === 'newest') {
                 sortKey = 'created';
             }
-            if (sortKey !== undefined) {
+            if (sortKey !== '') {
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
+                const sortable: Dict[] = [];
                 for (let i = 0; i < result.length; i++) {
-                    result[i][sortKey] = this.safeNumber (result[i], sortKey, 0);
+                    const sortPatch: Dict = {};
+                    sortPatch[sortKey] = this.safeNumber (result[i], sortKey, 0);
+                    sortable.push (this.extend (this.safeDict (result, i, {}), sortPatch));
                 }
-                result = this.sortBy (result, sortKey, true, 0);
+                result = this.sortBy (sortable, sortKey, true, 0);
             }
         }
         const limit = this.safeInteger (params, 'limit');
@@ -179,9 +193,10 @@ export default class PredictionExchange extends BaseExchange {
             // clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             const resultLength = result.length;
-            let sliceEnd = limit;
-            if (sliceEnd > resultLength) {
-                sliceEnd = resultLength;
+            const limitValue = this.safeInteger (params, 'limit', 0);
+            let sliceEnd = resultLength;
+            if (limitValue < resultLength) {
+                sliceEnd = limitValue;
             }
             result = this.arraySlice (result, 0, sliceEnd);
         }
@@ -196,45 +211,39 @@ export default class PredictionExchange extends BaseExchange {
         const wantActive = (status === 'active');
         const result: Dict[] = [];
         for (let i = 0; i < events.length; i++) {
-            const event = events[i];
+            const event = this.safeDict (events, i);
             const isActive = this.safeBool (event, 'active');
             // keep events whose status is unknown (already filtered server-side, no `active` field)
             if ((isActive === undefined) || (isActive === wantActive)) {
-                result.push (event);
+                result.push (this.safeValue (events, i));
             }
         }
         return result;
     }
 
-    filterEventsBySearchIn (events: any[], queries: Strings, searchIn: Str = undefined): any[] {
+    filterEventsBySearchIn (events: any[], queries: Strings = undefined, searchIn: Str = undefined): any[] {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         let queriesLength = 0;
         if (queries !== undefined) {
             queriesLength = queries.length;
         }
-        if ((searchIn === undefined) || (queries === undefined) || (queriesLength === 0)) {
+        if ((searchIn === undefined) || (queriesLength === 0)) {
             return events;
         }
         const checkTitle = (searchIn === 'title') || (searchIn === 'both');
         const checkDescription = (searchIn === 'description') || (searchIn === 'both');
         const result: Dict[] = [];
         for (let i = 0; i < events.length; i++) {
-            const event = events[i];
+            const event = this.safeDict (events, i);
             const title = this.safeStringLower (event, 'title', '');
             const description = this.safeStringLower (event, 'description', '');
             let matched = false;
-            for (let qi = 0; qi < queries.length; qi++) {
-                const q = queries[qi].toLowerCase ();
-                if (title === undefined) {
-                    throw new ExchangeError (this.id + ' filterEventsBySearchIn() missing title');
-                }
+            for (let qi = 0; qi < queriesLength; qi++) {
+                const q = this.safeString (queries, qi, '').toLowerCase ();
                 if (checkTitle && (title.indexOf (q) >= 0)) {
                     matched = true;
                     break;
-                }
-                if (description === undefined) {
-                    throw new ExchangeError (this.id + ' filterEventsBySearchIn() missing description');
                 }
                 if (checkDescription && (description.indexOf (q) >= 0)) {
                     matched = true;
@@ -242,7 +251,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             if (matched) {
-                result.push (event);
+                result.push (this.safeValue (events, i));
             }
         }
         return result;
@@ -277,12 +286,16 @@ export default class PredictionExchange extends BaseExchange {
     filterEventsByTags (events: any[], tags: Strings = undefined): any[] {
         // keep events carrying one of the requested tags; tolerant to string tags and to
         // object tags ({ slug, title, ... }) since venues differ. no-op when no tags requested
-        if ((tags === undefined) || (tags.length === 0)) {
+        let tagsLength = 0;
+        if (tags !== undefined) {
+            tagsLength = tags.length;
+        }
+        if (tagsLength === 0) {
             return events;
         }
         const wanted: string[] = [];
-        for (let i = 0; i < tags.length; i++) {
-            const wantedKey = this.normalizeTagKey (tags[i]);
+        for (let i = 0; i < tagsLength; i++) {
+            const wantedKey = this.normalizeTagKey (this.safeString (tags, i, ''));
             if (wantedKey !== '') {
                 // an empty normalized key would substring-match every tag
                 wanted.push (wantedKey);
@@ -290,19 +303,20 @@ export default class PredictionExchange extends BaseExchange {
         }
         const result: Dict[] = [];
         for (let i = 0; i < events.length; i++) {
-            const event = events[i];
+            const event = this.safeDict (events, i);
             const eventTags = this.safeList (event, 'tags', []);
             let matched = false;
             for (let ti = 0; ti < eventTags.length; ti++) {
                 const tag = eventTags[ti];
-                let tagLabel: Str = undefined;
+                // a tag without a label reads as '' and normalizes to an empty key, which matches nothing
+                let tagLabel = '';
                 if (typeof tag === 'string') {
-                    tagLabel = tag;
+                    tagLabel = this.safeString (eventTags, ti, '');
                 } else {
-                    tagLabel = this.safeString2 (tag, 'slug', 'title');
+                    tagLabel = this.safeString2 (tag, 'slug', 'title', '');
                 }
-                if (tagLabel !== undefined) {
-                    const tagKey = this.normalizeTagKey (tagLabel);
+                const tagKey = this.normalizeTagKey (tagLabel);
+                if (tagKey !== '') {
                     for (let wi = 0; wi < wanted.length; wi++) {
                         if (tagKey.indexOf (wanted[wi]) >= 0) {
                             matched = true;
@@ -315,7 +329,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             if (matched) {
-                result.push (event);
+                result.push (this.safeValue (events, i));
             }
         }
         return result;
@@ -340,7 +354,7 @@ export default class PredictionExchange extends BaseExchange {
             this.events_by_slug = {};
         }
         for (let i = 0; i < events.length; i++) {
-            const event = events[i];
+            const event = this.safeDict (events, i);
             const id = this.safeString (event, 'id');
             const slug = this.safeString (event, 'slug');
             const handle = this.safeString (event, 'event');
@@ -399,10 +413,10 @@ export default class PredictionExchange extends BaseExchange {
         // cache-only event resolver (the event analogue of this.outcome) - the cache fills
         // through fetchEvents; this never fetches
         if ((this.events !== undefined) && (eventIdOrSlug in this.events)) {
-            return this.events[eventIdOrSlug];
+            return this.safeDict (this.events, eventIdOrSlug);
         }
         if ((this.events_by_slug !== undefined) && (eventIdOrSlug in this.events_by_slug)) {
-            return this.events_by_slug[eventIdOrSlug];
+            return this.safeDict (this.events_by_slug, eventIdOrSlug);
         }
         throw new BadSymbol (this.id + ' has no cached event ' + eventIdOrSlug + " - call fetchEvents ({ 'query': ... }) first");
     }
@@ -415,10 +429,10 @@ export default class PredictionExchange extends BaseExchange {
             throw new ExchangeError (this.id + ' outcomes not loaded - call loadOutcomes () or an outcome-addressed method first');
         }
         if (outcomeSymbol in this.outcomes) {
-            return this.outcomes[outcomeSymbol];
+            return this.safeValue (this.outcomes, outcomeSymbol);
         }
         if ((this.outcomes_by_id !== undefined) && (outcomeSymbol in this.outcomes_by_id)) {
-            return this.outcomes_by_id[outcomeSymbol];
+            return this.safeValue (this.outcomes_by_id, outcomeSymbol);
         }
         throw new BadSymbol (this.id + ' does not have outcome ' + outcomeSymbol + ' - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first');
     }
@@ -439,17 +453,17 @@ export default class PredictionExchange extends BaseExchange {
         return false;
     }
 
-    safeOutcome (outcomeIdOrSymbol: Str, outcomeObj: any = undefined): PredictionOutcomeMarket {
+    safeOutcome (outcomeIdOrSymbol: Str, market: Market = undefined): PredictionOutcomeHandle {
         if (outcomeIdOrSymbol !== undefined) {
             if ((this.outcomes !== undefined) && (outcomeIdOrSymbol in this.outcomes)) {
-                return this.outcomes[outcomeIdOrSymbol];
+                return this.safeValue (this.outcomes, outcomeIdOrSymbol);
             }
             if ((this.outcomes_by_id !== undefined) && (outcomeIdOrSymbol in this.outcomes_by_id)) {
-                return this.outcomes_by_id[outcomeIdOrSymbol];
+                return this.safeValue (this.outcomes_by_id, outcomeIdOrSymbol);
             }
         }
-        if (outcomeObj !== undefined) {
-            return outcomeObj;
+        if (market !== undefined) {
+            return market;
         }
         // stub for an unknown handle; it only carries the identity keys, not the market fields
         const outcomeObjValue: any = { 'outcome': outcomeIdOrSymbol, 'outcomeId': outcomeIdOrSymbol, 'market': undefined, 'label': undefined, 'event': undefined, 'info': {}};
@@ -457,8 +471,13 @@ export default class PredictionExchange extends BaseExchange {
     }
 
     safeOutcomeSymbol (outcomeIdOrSymbol: Str, outcomeObj: any = undefined): Str {
-        const outcomeObjValue: any = this.safeOutcome (outcomeIdOrSymbol, outcomeObj);
-        return outcomeObjValue['outcome'];
+        // outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
+        // handing it to safeOutcome (whose fallback slot is a Market)
+        if (!this.hasOutcome (outcomeIdOrSymbol) && (outcomeObj !== undefined)) {
+            return this.safeString (outcomeObj, 'outcome');
+        }
+        const outcomeObjValue: any = this.safeOutcome (outcomeIdOrSymbol);
+        return this.safeString (outcomeObjValue, 'outcome');
     }
 
     shortenSlug (slug: Str): string {
@@ -520,7 +539,7 @@ export default class PredictionExchange extends BaseExchange {
         const rawParts = s.split ('-');
         const parts: string[] = [];
         for (let i = 0; i < rawParts.length; i++) {
-            const w = rawParts[i];
+            const w: string = rawParts[i];
             if (w.length > 0 && !this.inArray (w, stopWords)) {
                 parts.push (w);
             }
@@ -554,8 +573,7 @@ export default class PredictionExchange extends BaseExchange {
         // removal so labels like "UP OR DOWN" survive intact) — venue labels with spaces or
         // currency symbols ("JD Vance", a dollar-sign price) yield clean handles (JD_VANCE, 120)
         // instead of leaking raw text into the outcome handle
-        const outcomeValue: string = (outcome === undefined) ? '' : outcome;
-        const upper = outcomeValue.toUpperCase ();
+        const upper = (outcome === undefined) ? '' : outcome.toUpperCase ();
         const allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         const chars = this.stringToCharsArray (upper);
         let label = '';
@@ -591,14 +609,15 @@ export default class PredictionExchange extends BaseExchange {
             copy['symbol'] = this.safeString2 (row, 'market', 'symbol');
             aliased.push (copy);
         }
-        const stored = super.setMarkets (aliased, currencies);
+        const stored: Dict = super.setMarkets (aliased, currencies);
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        const marketKeys = Object.keys (stored);
+        const storedCopy: Dict = this.extend ({}, stored);
+        const marketKeys = Object.keys (storedCopy);
         for (let i = 0; i < marketKeys.length; i++) {
             const key = marketKeys[i];
-            stored[key] = this.omit (stored[key], 'symbol');
+            stored[key] = this.omit (this.safeDict (stored, key, {}), 'symbol');
         }
         this.populateOutcomes ();
         return stored;
@@ -617,10 +636,13 @@ export default class PredictionExchange extends BaseExchange {
         if (this.outcomes_by_id === undefined) {
             this.outcomes_by_id = {};
         }
-        const outcomesList = this.safeList (market, 'outcomes', []);
+        const outcomesList: Dict[] = this.safeList (market, 'outcomes', []);
         for (let j = 0; j < outcomesList.length; j++) {
-            const oc = outcomesList[j];
-            let ocSymbol = this.safeString2 (oc, 'outcome', 'symbol');
+            const oc = this.safeDict (outcomesList, j);
+            if (oc === undefined) {
+                continue;
+            }
+            let ocSymbol: Str = this.safeString2 (oc, 'outcome', 'symbol');
             const ocId = this.safeString2 (oc, 'outcomeId', 'id');
             // assign unconditionally — safeString2 keeps the canonical key when present
             // and falls back to the legacy one, so this never clobbers and avoids a
@@ -632,7 +654,7 @@ export default class PredictionExchange extends BaseExchange {
                 // on a real collision of same handle but different outcomeId, disambiguate the
                 // second one deterministically instead of silently overwriting the first —
                 // trading the wrong market would otherwise be indistinguishable
-                const existing = this.safeValue (this.outcomes, ocSymbol);
+                const existing = this.safeDict (this.outcomes, ocSymbol);
                 if (existing !== undefined) {
                     const existingId = this.safeString (existing, 'outcomeId');
                     if ((existingId !== undefined) && (ocId !== undefined) && (existingId !== ocId)) {
@@ -703,28 +725,28 @@ export default class PredictionExchange extends BaseExchange {
         // loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
         // override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
         if (outcomes !== undefined) {
-            let missing: string[] = [];
+            const wasWarm = (this.outcomes !== undefined) && !this.isEmpty (this.outcomes);
+            const loadAll = this.safeBool (this.options, 'loadAllOutcomes', false);
+            if (loadAll && !wasWarm && !reload) {
+                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
+                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
+                let coldMiss = false;
+                for (let i = 0; i < outcomes.length; i++) {
+                    if (!this.hasOutcome (outcomes[i])) {
+                        coldMiss = true;
+                    }
+                }
+                if (coldMiss) {
+                    await this.loadOutcomes ();
+                }
+            }
+            const missing: string[] = [];
             for (let i = 0; i < outcomes.length; i++) {
                 if (reload || !this.hasOutcome (outcomes[i])) {
                     missing.push (outcomes[i]);
                 }
             }
-            let missingLength = missing.length;
-            const wasWarm = (this.outcomes !== undefined) && !this.isEmpty (this.outcomes);
-            const loadAll = this.safeBool (this.options, 'loadAllOutcomes', false);
-            if ((missingLength > 0) && (loadAll === true) && !wasWarm && !reload) {
-                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
-                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-                await this.loadOutcomes ();
-                const stillMissing: string[] = [];
-                for (let i = 0; i < missingLength; i++) {
-                    if (!this.hasOutcome (missing[i])) {
-                        stillMissing.push (missing[i]);
-                    }
-                }
-                missing = stillMissing;
-                missingLength = missing.length;
-            }
+            const missingLength = missing.length;
             if (missingLength > 0) {
                 await this.fetchOutcomes (missing);
             }
@@ -748,12 +770,12 @@ export default class PredictionExchange extends BaseExchange {
      */
     async fetchOutcomes (outcomeSymbols: string[]): Promise<any> {
         for (let i = 0; i < outcomeSymbols.length; i++) {
-            await this.fetchOutcome (outcomeSymbols[i]);
+            await this.fetchOutcome (this.safeString (outcomeSymbols, i, ''));
         }
         return this.outcomes;
     }
 
-    async loadOutcome (outcomeSymbol: Str, reload = false): Promise<PredictionOutcomeMarket> {
+    async loadOutcome (outcomeSymbol: Str, reload = false): Promise<PredictionOutcomeHandle> {
         // resolve a single outcome — the per-outcome analogue of loadMarkets()+market(). a cache hit
         // returns at once (pass reload=true to skip the cache and refetch the outcome's metadata).
         // on a miss, fetchOutcome resolves just the requested outcome on demand — a by-id fetch on
@@ -779,7 +801,7 @@ export default class PredictionExchange extends BaseExchange {
                 }
             }
             const loadAll = this.safeBool (this.options, 'loadAllOutcomes', false);
-            if ((loadAll === true) && !wasWarm) {
+            if ((loadAll) && !wasWarm) {
                 // a miss on a cold cache: bulk-load once so later lookups are 0-network hits.
                 // a miss on an already-warm cache is authoritative — the outcome genuinely isn't
                 // listed, so fall through to fetchOutcome (a real BadSymbol) rather than refetching
@@ -813,9 +835,7 @@ export default class PredictionExchange extends BaseExchange {
         let hasLetters = false;
         const letters = 'abcdefghijklmnopqrstuvwxyz';
         for (let i = 0; i < rawWords.length; i++) {
-            const word = rawWords[i];
-            // inline .length so the php transpiler emits strlen() — the standalone
-            // `const n = str.length;` statement form wrongly becomes count() (array)
+            const word: string = rawWords[i];
             if (word.length === 0) {
                 continue;
             }
@@ -1251,16 +1271,16 @@ export default class PredictionExchange extends BaseExchange {
         throw new NotSupported (this.id + ' fetchSettlements() is not supported yet');
     }
 
-    safePredictionOrder (outcomeOrder: Dict, outcomeObj: Dict | undefined = undefined): PredictionOrder {
+    safePredictionOrder (outcomeOrder: Dict, outcomeObj: Market = undefined): PredictionOrder {
         // build the prediction order directly (do NOT delegate to the crypto safeOrder, which injects
         // ~a dozen derivatives fields — stopPrice/triggerPrice/reduceOnly noise — the prediction type
         // never declares, and whose parseTrades post-filters embedded fills by `symbol`, dropping every
         // outcome-addressed row). prediction is always linear with a contract size of 1.
-        let amount = this.omitZero (this.safeString (outcomeOrder, 'amount'));
+        let amount: Str = this.omitZero (this.safeString (outcomeOrder, 'amount'));
         let filled = this.safeString (outcomeOrder, 'filled');
         let remaining = this.safeString (outcomeOrder, 'remaining');
         let cost = this.safeString (outcomeOrder, 'cost');
-        let average = this.omitZero (this.safeString (outcomeOrder, 'average'));
+        let average: Str = this.omitZero (this.safeString (outcomeOrder, 'average'));
         const price = this.omitZero (this.safeString (outcomeOrder, 'price'));
         let side = this.safeString (outcomeOrder, 'side');
         const status = this.safeString (outcomeOrder, 'status');
@@ -1327,26 +1347,24 @@ export default class PredictionExchange extends BaseExchange {
         // own-line length reads so the regex transpiler emits count() (array), not strlen()
         const feeListLength = feeList.length;
         if ((fee === undefined) && (feeListLength > 0)) {
-            const reduced = this.reduceFeesByCurrency (feeList);
-            const reducedLength = reduced.length;
-            if (reducedLength > 0) {
-                fee = reduced[0];
-            }
+            fee = this.safeDict (this.reduceFeesByCurrency (feeList), 0);
         }
         // derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
         // trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
         const orderType = this.safeString (outcomeOrder, 'type');
         let timeInForce = this.safeString (outcomeOrder, 'timeInForce');
-        let postOnly = this.safeBool (outcomeOrder, 'postOnly');
+        // the venue flag and the derived one are each written once, so neither local widens
+        const postOnlyValue = this.safeBool (outcomeOrder, 'postOnly');
+        let derivedPostOnly: Bool = undefined;
         if (timeInForce === undefined) {
             if (orderType === 'market') {
                 timeInForce = 'IOC';
             }
-            if (postOnly === true) {
+            if (postOnlyValue === true) {
                 timeInForce = 'PO';
             }
-        } else if (postOnly === undefined) {
-            postOnly = (timeInForce === 'PO');
+        } else if (postOnlyValue === undefined) {
+            derivedPostOnly = (timeInForce === 'PO');
         }
         const timestamp = this.safeInteger (outcomeOrder, 'timestamp');
         let datetime = this.safeString (outcomeOrder, 'datetime');
@@ -1372,7 +1390,7 @@ export default class PredictionExchange extends BaseExchange {
             'cost': this.parseNumber (cost),
             'fee': fee,
             'reduceOnly': this.safeBool (outcomeOrder, 'reduceOnly'),
-            'postOnly': postOnly,
+            'postOnly': (postOnlyValue !== undefined) ? postOnlyValue : derivedPostOnly,
             'trades': trades,
             'outcome': this.safeString (outcomeOrder, 'outcome'),
             'outcomeId': this.safeString (outcomeOrder, 'outcomeId'),
@@ -1426,9 +1444,9 @@ export default class PredictionExchange extends BaseExchange {
         const open = this.omitZero (this.safeString (ticker, 'open'));
         const close = this.omitZero (this.safeString2 (ticker, 'close', 'last'));
         const last = this.omitZero (this.safeString2 (ticker, 'last', 'close'));
-        let change = this.safeString (ticker, 'change');
-        let percentage = this.omitZero (this.safeString (ticker, 'percentage'));
-        let average = this.omitZero (this.safeString (ticker, 'average'));
+        let change: Str = this.safeString (ticker, 'change');
+        let percentage: Str = this.omitZero (this.safeString (ticker, 'percentage'));
+        let average: Str = this.omitZero (this.safeString (ticker, 'average'));
         if ((change === undefined) && (open !== undefined) && (close !== undefined)) {
             change = Precise.stringSub (close, open);
         }
@@ -1554,7 +1572,7 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed trade
      * @returns {object[]} a list of prediction [trade structures](https://docs.ccxt.com/#/?id=public-trades)
      */
-    parsePredictionTrades (trades: any[], outcomeObj: any = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionTrade[] {
+    parsePredictionTrades (trades: any[], outcomeObj: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionTrade[] {
         // prediction-market analogue of the base parseTrades: the base aggregator post-filters
         // by the market's `symbol` key, but prediction structures carry an `outcome` handle
         // instead — and an outcome object rebuilt from cached markets may still hold a legacy
@@ -1562,13 +1580,13 @@ export default class PredictionExchange extends BaseExchange {
         const rows = this.toArray (trades);
         let results: PredictionTrade[] = [];
         for (let i = 0; i < rows.length; i++) {
-            const parsed = this.parsePredictionTrade (rows[i], outcomeObj);
+            const parsed = this.parsePredictionTrade (this.safeDict (rows, i, {}), outcomeObj);
             const trade = this.extend (parsed, params);
             results.push (trade);
         }
         results = this.sortBy2 (results, 'timestamp', 'id');
         const outcomeHandle = this.safeString (outcomeObj, 'outcome');
-        return this.filterByOutcomeSinceLimit (results, outcomeHandle, since, limit) as PredictionTrade[];
+        return this.filterByValueSinceLimit (results, 'outcome', outcomeHandle, since, limit, 'timestamp', false);
     }
 
     /**
@@ -1583,12 +1601,12 @@ export default class PredictionExchange extends BaseExchange {
      * @param {object} [params] extra fields to merge into every parsed order
      * @returns {object[]} a list of prediction [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    parsePredictionOrders (orders: any[], outcomeObj: any = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionOrder[] {
+    parsePredictionOrders (orders: any[], outcomeObj: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): PredictionOrder[] {
         // prediction-market analogue of the base parseOrders — see parsePredictionTrades
         const rows = this.toArray (orders);
         let results: PredictionOrder[] = [];
         for (let i = 0; i < rows.length; i++) {
-            const parsed = this.parsePredictionOrder (rows[i], outcomeObj);
+            const parsed = this.parsePredictionOrder (this.safeDict (rows, i, {}), outcomeObj);
             const order = this.extend (parsed, params);
             results.push (order);
         }
@@ -1614,18 +1632,18 @@ export default class PredictionExchange extends BaseExchange {
         const rows = this.toArray (positions);
         const results: PredictionPosition[] = [];
         for (let i = 0; i < rows.length; i++) {
-            const parsed = this.parsePredictionPosition (rows[i]);
+            const parsed = this.parsePredictionPosition (this.safeDict (rows, i, {}));
             const position = this.extend (parsed, params);
             results.push (position);
         }
         return results as PredictionPosition[];
     }
 
-    filterByOutcomeSinceLimit (array: any, outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterByOutcomeSinceLimit (array: object[] | undefined, outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
         return this.filterByValueSinceLimit (array, 'outcome', outcome, since, limit, 'timestamp', tail);
     }
 
-    filterByOutcomesSinceLimit (array: any, outcomes: Strings = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterByOutcomesSinceLimit (array: object[] | undefined, outcomes: Strings = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
         const result = this.filterByArray (array, 'outcome', outcomes, false);
         return this.filterBySinceLimit (result, since, limit, 'timestamp', tail);
     }
@@ -1656,8 +1674,8 @@ export default class PredictionExchange extends BaseExchange {
     // per-language prediction base skeletons don't carry; this base
     // sendEvmTransaction dispatches to the exchange's signEvmTransaction override
 
-    padHexToEven (hex: Str): string {
-        if (hex === undefined) {
+    padHexToEven (hex: string): string {
+        if (hex === '') {
             return '';
         }
         // prepend a nibble so the hex has an even number of characters (whole bytes)
@@ -1677,12 +1695,12 @@ export default class PredictionExchange extends BaseExchange {
         return '000000000000000000000000' + stripped;
     }
 
-    rlpEncodeBytes (hex: Str): string {
-        if (hex === undefined) {
-            return '';
-        }
+    rlpEncodeBytes (hex: string): string {
         // RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
         const byteLength = this.parseToInt (hex.length / 2);
+        if (byteLength === undefined) {
+            return '';
+        }
         if (byteLength === 0) {
             return '80';
         }
@@ -1693,7 +1711,10 @@ export default class PredictionExchange extends BaseExchange {
             return this.intToBase16 (128 + byteLength) + hex;
         }
         let lengthHex = this.intToBase16 (byteLength);
-        lengthHex = this.padHexToEven (lengthHex);
+        const lengthHexLength = lengthHex.length;
+        if ((lengthHexLength % 2) !== 0) {
+            lengthHex = '0' + lengthHex;
+        }
         const lengthOfLength = this.parseToInt (lengthHex.length / 2);
         return this.intToBase16 (183 + lengthOfLength) + lengthHex + hex;
     }
@@ -1701,14 +1722,20 @@ export default class PredictionExchange extends BaseExchange {
     rlpEncodeList (items: string[]): string {
         let concatenated = '';
         for (let i = 0; i < items.length; i++) {
-            concatenated = concatenated + items[i];
+            concatenated = concatenated + this.safeString (items, i, '');
         }
         const byteLength = this.parseToInt (concatenated.length / 2);
+        if (byteLength === undefined) {
+            return '';
+        }
         if (byteLength < 56) {
             return this.intToBase16 (192 + byteLength) + concatenated;
         }
         let lengthHex = this.intToBase16 (byteLength);
-        lengthHex = this.padHexToEven (lengthHex);
+        const lengthHexLength = lengthHex.length;
+        if ((lengthHexLength % 2) !== 0) {
+            lengthHex = '0' + lengthHex;
+        }
         const lengthOfLength = this.parseToInt (lengthHex.length / 2);
         return this.intToBase16 (247 + lengthOfLength) + lengthHex + concatenated;
     }
@@ -1722,7 +1749,10 @@ export default class PredictionExchange extends BaseExchange {
             return '';
         }
         let hex = this.intToBase16 (value);
-        hex = this.padHexToEven (hex);
+        const hexLength = hex.length;
+        if ((hexLength % 2) !== 0) {
+            hex = '0' + hex;
+        }
         return hex;
     }
 
@@ -1732,18 +1762,15 @@ export default class PredictionExchange extends BaseExchange {
         if (hexValue === undefined) {
             return '';
         }
-        let h = this.remove0xPrefix (hexValue);
-        let start = 0;
+        const h = this.remove0xPrefix (hexValue);
         const total = h.length;
-        while ((start < total) && (h.slice (start, start + 1) === '0')) {
-            start = start + 1;
+        for (let i = 0; i < total; i++) {
+            if (h.slice (i, i + 1) === '0') {
+                continue;
+            }
+            return this.padHexToEven (h.slice (i));
         }
-        h = h.slice (start);
-        if (h === '') {
-            return '';
-        }
-        h = this.padHexToEven (h);
-        return h;
+        return '';
     }
 
     // eslint-disable-next-line no-unused-vars
@@ -1783,7 +1810,10 @@ export default class PredictionExchange extends BaseExchange {
         return await this.ethRpc (rpcUrl, 'eth_sendRawTransaction', [ signed ]);
     }
 
-    async waitForTransactionReceipt (rpcUrl: Str, txHash: Str, timeout = 60000): Promise<any> {
+    async waitForTransactionReceipt (rpcUrl: Str, txHash: Str, timeout: Int = 60000): Promise<any> {
+        if (txHash === undefined) {
+            throw new ArgumentsRequired (this.id + ' waitForTransactionReceipt() requires a txHash argument');
+        }
         const start = this.milliseconds ();
         while ((this.milliseconds () - start) < timeout) {
             const receipt = await this.ethRpc (rpcUrl, 'eth_getTransactionReceipt', [ txHash ]);

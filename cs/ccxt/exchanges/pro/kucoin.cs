@@ -88,16 +88,16 @@ public partial class kucoin : ccxt.kucoin
         });
     }
 
-    public async virtual Task<object> negotiate(bool privateChannel, object isFuturesMethod = null, IDictionary<string, object>? parameters = null)
+    public async virtual Task<string?> negotiate(bool privateChannel, bool? isFuturesMethod = null, IDictionary<string, object>? parameters = null)
     {
         isFuturesMethod ??= false;
         parameters ??= new Dictionary<string, object>();
         string connectId = "public";
-        if ((privateChannel == true))
+        if (privateChannel)
         {
             connectId = "private";
         }
-        if (isTrue(isFuturesMethod))
+        if (isFuturesMethod == true)
         {
             connectId = connectId + "Futures";
         }
@@ -105,7 +105,7 @@ public partial class kucoin : ccxt.kucoin
         var future = this.safeValue(urls, connectId);
         if ((future != null))
         {
-            return await (future as Exchange.Future);
+            return ((string?)((object)(await (future as Exchange.Future))));
         }
         // we store an awaitable to the url
         // so that multiple calls don't asynchronously
@@ -113,22 +113,22 @@ public partial class kucoin : ccxt.kucoin
         urls[(string)connectId] = this.spawn(this.negotiateHelper, new object[] { privateChannel, connectId, parameters});
         this.options["urls"] = urls;
         future = (connectId != null && urls.ContainsKey(connectId) ? urls[connectId] : null);
-        return await (future as Exchange.Future);
+        return ((string?)((object)(await (future as Exchange.Future))));
     }
 
-    public async virtual Task<object> negotiateHelper(object privateChannel, object connectId, IDictionary<string, object>? parameters = null)
+    public async virtual Task<string?> negotiateHelper(object privateChannel, string connectId, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = null;
         try
         {
-            if ((connectId is "private"))
+            if ((connectId == "private"))
             {
                 response = await this.privatePostBulletPrivate(parameters);
-            } else if ((connectId is "public"))
+            } else if ((connectId == "public"))
             {
                 response = await this.publicPostBulletPublic(parameters);
-            } else if ((connectId is "privateFutures"))
+            } else if ((connectId == "privateFutures"))
             {
                 response = await this.futuresPrivatePostBulletPrivate(parameters);
             } else
@@ -155,9 +155,10 @@ public partial class kucoin : ccxt.kucoin
             return result;
         } catch(Exception e)
         {
-            var future = this.safeValue((this.options.ContainsKey("urls") ? this.options["urls"] : null), connectId);
+            IDictionary<string, object> urls = this.safeDict(this.options, "urls", new Dictionary<string, object>() {});
+            var future = this.safeValue(urls, connectId);
             ((Future)future).reject(e);
-            ((IDictionary<string,object>)(this.options.ContainsKey("urls") ? this.options["urls"] : null)).Remove((string)connectId);
+            this.options["urls"] = this.omit(urls, connectId);
         }
         return null;
     }
@@ -190,13 +191,18 @@ public partial class kucoin : ccxt.kucoin
         return await this.watch(url, messageHash, message, subscriptionHash, subscription);
     }
 
-    public async virtual Task<object> subscribePublicUta(string? messageHash, string? channel, string? symbol, object parameters = null, object subscription = null)
+    private async Task<T> subscribeTyped<T>(object url, object messageHash, object subscriptionHash, object parameters = null, object subscription = null)
+    {
+        return (T)(await this.subscribe(url, messageHash, subscriptionHash, parameters, subscription));
+    }
+
+    public async virtual Task<T> subscribePublicUta<T>(string? messageHash, string? channel, string? symbol, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         string requestId = this.requestId().ToString();
         Dictionary<string, object> market = this.market(symbol);
         string urlType = "spot";
-        if ((((market.ContainsKey("contract") ? market["contract"] : null) as bool?) == true))
+        if ((this.safeBool(market, "contract", false) == true))
         {
             urlType = "futures";
         }
@@ -205,7 +211,7 @@ public partial class kucoin : ccxt.kucoin
         if ((subscription != null))
         {
             bool? unsubscribe = this.safeBool(subscription, "unsubscribe", false);
-            action = ((unsubscribe == true)) ? "unsubscribe" : action;
+            action = unsubscribe == true ? "unsubscribe" : action;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "id", requestId },
@@ -215,16 +221,16 @@ public partial class kucoin : ccxt.kucoin
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        string? url = this.safeString(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), urlType);
+        string? url = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), urlType);
         var client = this.client(url);
-        if (!((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
+        if (!((client.subscriptions != null && client.subscriptions.ContainsKey(messageHash))))
         {
             ((IDictionary<string,object>)client.subscriptions)[requestId] = messageHash;
         }
-        return await this.watch(url, messageHash, message, messageHash, subscription);
+        return await this.watch<T>(url, messageHash, message, messageHash, subscription);
     }
 
-    public async virtual Task<object> subscribePrivateUta(IList<object> messageHashes, object subscribeHash, object channel, object symbol = null, IDictionary<string, object>? parameters = null, object subscription = null)
+    public async virtual Task<object> subscribePrivateUta(IList<object> messageHashes, object subscribeHash, string channel, object symbol = null, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
@@ -233,7 +239,7 @@ public partial class kucoin : ccxt.kucoin
         if ((subscription != null))
         {
             bool? unsubscribe = this.safeBool(subscription, "unsubscribe", false);
-            action = ((unsubscribe == true)) ? "unsubscribe" : action;
+            action = unsubscribe == true ? "unsubscribe" : action;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "id", requestId },
@@ -255,13 +261,22 @@ public partial class kucoin : ccxt.kucoin
         return await this.watchMultiple(url, messageHashes, message, new List<object>() {subscribeHash}, subscription);
     }
 
+    private async Task<T> subscribePrivateUtaTyped<T>(IList<object> messageHashes, object subscribeHash, string channel, object symbol = null, IDictionary<string, object>? parameters = null, object subscription = null)
+    {
+        return (T)(await this.subscribePrivateUta(messageHashes, subscribeHash, channel, symbol, parameters, subscription));
+    }
+
     public async virtual Task<string?> getUtaUrl()
     {
         string? utaToken = await this.authenticateUta();
-        string? wsUrl = this.safeString(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "private");
+        string? wsUrl = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "private");
         if ((wsUrl == null))
         {
             throw new ExchangeError ((this.id + " getUtaUrl() has no private websocket url")) ;
+        }
+        if ((utaToken == null))
+        {
+            throw new AuthenticationError ((this.id + " getUtaUrl() could not obtain a private websocket token")) ;
         }
         return ((string?)((object)(((wsUrl + "?token=") + utaToken))));
     }
@@ -271,12 +286,11 @@ public partial class kucoin : ccxt.kucoin
         this.checkRequiredCredentials();
         string? utaToken = this.safeString(this.options, "utaToken");
         Int64? lastUpdate = this.safeInteger(this.options, "utaTokenLastUpdate", 0);
-        Int64? refreshInterval = (((1000L * 60L) * 60) * 24); // 24 hours
-        refreshInterval = this.safeInteger(this.options, "utaTokenRefreshInterval", refreshInterval);
+        Int64? refreshInterval = this.safeInteger(this.options, "utaTokenRefreshInterval", 86400000); // 24 hours
         Int64 now = this.milliseconds();
-        bool expired = isGreaterThanOrEqual(((now - lastUpdate)), refreshInterval);
+        bool expired = (now - lastUpdate) >= refreshInterval.GetValueOrDefault();
         string messageHash = "utaToken";
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "private"));
+        string? url = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "private", "");
         var client = this.client(url);
         if (((utaToken == null)) || expired)
         {
@@ -308,13 +322,13 @@ public partial class kucoin : ccxt.kucoin
         return this.safeString(this.options, "utaToken");
     }
 
-    public async virtual Task<object> unSubscribe(object url, object messageHash, object topic, object subscriptionHash, object parameters = null, object subscription = null)
+    public async virtual Task<object> unSubscribe(string url, string messageHash, string topic, string subscriptionHash, IDictionary<string, object>? parameters = null, IDictionary<string, object>? subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.unSubscribeMultiple(url, new List<object>() {messageHash}, topic, new List<object>() {subscriptionHash}, parameters, subscription);
     }
 
-    public async virtual Task<object> subscribeMultiple(object url, object messageHashes, object topic, object subscriptionHashes, object parameters = null, object subscription = null)
+    public async virtual Task<T> subscribeMultiple<T>(object url, IList<object> messageHashes, object topic, IList<object> subscriptionHashes, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         string requestId = this.requestId().ToString();
@@ -326,18 +340,18 @@ public partial class kucoin : ccxt.kucoin
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         var client = this.client(url);
-        for (int i = 0; i < getArrayLength(subscriptionHashes); i++)
+        for (int i = 0; i < (subscriptionHashes?.Count ?? 0); i++)
         {
-            object subscriptionHash = getValue(subscriptionHashes, i);
-            if (!((client.subscriptions != null && subscriptionHash is string inOpKey2 && client.subscriptions.ContainsKey(inOpKey2))))
+            string? subscriptionHash = this.safeString(subscriptionHashes, i, "");
+            if (!(((subscriptionHash != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(subscriptionHash)))))
             {
                 ((IDictionary<string,object>)client.subscriptions)[requestId] = subscriptionHash;
             }
         }
-        return await this.watchMultiple(url, messageHashes, message, subscriptionHashes, subscription);
+        return await this.watchMultiple<T>(url, messageHashes, message, subscriptionHashes, subscription);
     }
 
-    public async virtual Task<object> unSubscribeMultiple(object url, object messageHashes, object topic, IList<object> subscriptionHashes, object parameters = null, object subscription = null)
+    public async virtual Task<object> unSubscribeMultiple(object url, IList<object> messageHashes, string topic, IList<object> subscriptionHashes, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         string requestId = this.requestId().ToString();
@@ -355,8 +369,8 @@ public partial class kucoin : ccxt.kucoin
         var client = this.client(url);
         for (int i = 0; i < (subscriptionHashes?.Count ?? 0); i++)
         {
-            string? subscriptionHash = ((string)(subscriptionHashes != null && i < subscriptionHashes.Count ? subscriptionHashes[i] : null));
-            if (!((client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash))))
+            string? subscriptionHash = this.safeString(subscriptionHashes, i, "");
+            if (!(((subscriptionHash != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(subscriptionHash)))))
             {
                 ((IDictionary<string,object>)client.subscriptions)[requestId] = subscriptionHash;
             }
@@ -376,7 +390,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -384,25 +398,29 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         string messageHash = ("ticker:" + symbolValue);
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTicker", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         if ((uta == true))
         {
             messageHash = ("uta:" + messageHash);
             string channel = "ticker";
-            return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta(messageHash, channel, symbolValue, paramsUta));
+            return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta<object>(messageHash, channel, symbolValue, paramsUta));
         }
         bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
-        object url = await this.negotiate(false, isFuturesMethod);
-        (string?, object) spotMethodparamsSpotMethodVariable = this.handleOptionStringAndParams(paramsUta, "watchTicker", "spotMethod", "/market/snapshot");
-        string? spotMethod = spotMethodparamsSpotMethodVariable.Item1;
-        IDictionary<string, object> paramsSpotMethod = ((IDictionary<string, object>)spotMethodparamsSpotMethodVariable.Item2);
-        object method = ((isFuturesMethod == true)) ? "/contractMarket/ticker" : spotMethod;
-        object query = ((isFuturesMethod == true)) ? paramsUta : paramsSpotMethod;
-        string? topic = ((string)add(add(method, ":"), (market.ContainsKey("id") ? market["id"] : null)));
+        string? url = await this.negotiate(false, isFuturesMethod);
+        (string?, IDictionary<string, object>) spotMethodparamsSpotMethodVariable = this.handleOptionStringAndParams(paramsUta, "watchTicker", "spotMethod", "/market/snapshot");
+        string spotMethod = spotMethodparamsSpotMethodVariable.Item1;
+        IDictionary<string, object> paramsSpotMethod = (spotMethodparamsSpotMethodVariable.Item2);
+        IDictionary<string, object> query = ((isFuturesMethod == true)) ? paramsUta : paramsSpotMethod;
+        string? tickerMarketId = this.safeString(market, "id", "");
+        string topic = ("/contractMarket/ticker:" + tickerMarketId);
+        if ((isFuturesMethod != true))
+        {
+            topic = ((spotMethod + ":") + tickerMarketId);
+        }
         return ccxt.BaseExchange.ToTicker(await this.subscribe(url, messageHash, topic, query));
     }
 
@@ -418,7 +436,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<object> unWatchTicker(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -426,11 +444,11 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "unWatchTicker", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "unWatchTicker", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "symbols", new List<object>() {symbolValue} },
             { "topic", "ticker" },
@@ -443,16 +461,20 @@ public partial class kucoin : ccxt.kucoin
             subscription["subMessageHashes"] = new List<object>() {subMessageHash};
             string utaMessageHash = ("unsubscribe:" + subMessageHash);
             subscription["messageHashes"] = new List<object>() {utaMessageHash};
-            return await this.subscribePublicUta(utaMessageHash, "ticker", symbolValue, paramsUta, subscription);
+            return await this.subscribePublicUta<object>(utaMessageHash, "ticker", symbolValue, paramsUta, subscription);
         } else
         {
-            object url = await this.negotiate(false, isFuturesMethod);
-            (string?, object) spotMethodparamsSpotMethodVariable = this.handleOptionStringAndParams(paramsUta, "watchTicker", "spotMethod", "/market/snapshot");
-            string? spotMethod = spotMethodparamsSpotMethodVariable.Item1;
-            IDictionary<string, object> paramsSpotMethod = ((IDictionary<string, object>)spotMethodparamsSpotMethodVariable.Item2);
-            object method = ((isFuturesMethod == true)) ? "/contractMarket/ticker" : spotMethod;
-            object query = ((isFuturesMethod == true)) ? paramsUta : paramsSpotMethod;
-            string? topic = ((string)add(add(method, ":"), (market.ContainsKey("id") ? market["id"] : null)));
+            string? url = await this.negotiate(false, isFuturesMethod);
+            (string?, IDictionary<string, object>) spotMethodparamsSpotMethodVariable = this.handleOptionStringAndParams(paramsUta, "watchTicker", "spotMethod", "/market/snapshot");
+            string spotMethod = spotMethodparamsSpotMethodVariable.Item1;
+            IDictionary<string, object> paramsSpotMethod = (spotMethodparamsSpotMethodVariable.Item2);
+            IDictionary<string, object> query = ((isFuturesMethod == true)) ? paramsUta : paramsSpotMethod;
+            string? tickerMarketId = this.safeString(market, "id", "");
+            string topic = ("/contractMarket/ticker:" + tickerMarketId);
+            if ((isFuturesMethod != true))
+            {
+                topic = ((spotMethod + ":") + tickerMarketId);
+            }
             string messageHash = ("unsubscribe:" + subMessageHash);
             subscription["messageHashes"] = new List<object>() {messageHash, topic};
             subscription["subMessageHashes"] = new List<object>() {subMessageHash, topic};
@@ -474,7 +496,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -486,24 +508,24 @@ public partial class kucoin : ccxt.kucoin
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchTickers", firstMarket, parameters);
         string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchTickers", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchTickers", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         bool isFuturesMethod = (!(marketType == "spot")) && (!(marketType == "margin"));
         if ((isFuturesMethod || (uta == true)) && (symbolsNormalized == null))
         {
             throw new ArgumentsRequired ((((this.id + " watchTickers() requires a list of symbols for ") + marketType) + " markets and unified trading account (uta)")) ;
         }
         string messageHash = "tickers";
-        (string?, object) spotMethodparamsSpotMethodVariable = this.handleOptionStringAndParams2(paramsUta, "watchTickers", "method", "spotMethod", "/market/ticker");
+        (string?, IDictionary<string, object>) spotMethodparamsSpotMethodVariable = this.handleOptionStringAndParams2(paramsUta, "watchTickers", "method", "spotMethod", "/market/ticker");
         string? spotMethod = spotMethodparamsSpotMethodVariable.Item1;
-        IDictionary<string, object> paramsSpotMethod = ((IDictionary<string, object>)spotMethodparamsSpotMethodVariable.Item2);
-        object method = spotMethod;
+        IDictionary<string, object> paramsSpotMethod = (spotMethodparamsSpotMethodVariable.Item2);
+        string? method = spotMethod;
         if (isFuturesMethod)
         {
             method = "/contractMarket/ticker";
         }
-        object query = paramsSpotMethod;
+        IDictionary<string, object> query = paramsSpotMethod;
         if (isFuturesMethod)
         {
             query = paramsUta;
@@ -517,14 +539,14 @@ public partial class kucoin : ccxt.kucoin
                 string? symbol = ((string)symbolsNormalized[i]);
                 messageHashes.Add(("ticker:" + symbol));
                 Dictionary<string, object> market = this.market(symbol);
-                topics.Add(add(add(method, ":"), (market.ContainsKey("id") ? market["id"] : null)));
+                topics.Add(((method + ":") + this.safeString(market, "id", "")));
             }
         }
-        object url = await this.negotiate(false, isFuturesMethod);
+        string? url = await this.negotiate(false, isFuturesMethod);
         object tickers = null;
         if ((symbolsNormalized == null))
         {
-            string? allTopic = ((string)add(method, ":all"));
+            string? allTopic = ((string)(method + ":all"));
             tickers = await this.subscribe(url, messageHash, allTopic, query);
             if (this.newUpdates)
             {
@@ -533,8 +555,8 @@ public partial class kucoin : ccxt.kucoin
         } else
         {
             IList<object> marketIds = this.marketIds(symbolsNormalized);
-            string? symbolsTopic = ((string)add(add(method, ":"), String.Join(",", marketIds.ToArray())));
-            tickers = await this.subscribeMultiple(url, messageHashes, symbolsTopic, topics, query);
+            string? symbolsTopic = ((string)((method + ":") + String.Join(",", marketIds.ToArray())));
+            tickers = await this.subscribeMultiple<object>(url, messageHashes, symbolsTopic, topics, query);
             if (this.newUpdates)
             {
                 Dictionary<string, object> newDict = new Dictionary<string, object>() {};
@@ -549,7 +571,7 @@ public partial class kucoin : ccxt.kucoin
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
     }
 
-    public async virtual Task<object> subscribePublicMultipleUta(IList<object> messageHashes, object channel, IList<object> symbols, IDictionary<string, object>? parameters = null, object subscription = null)
+    public async virtual Task<object> subscribePublicMultipleUta(IList<object> messageHashes, string channel, IList<object> symbols, IDictionary<string, object>? parameters = null, object subscription = null)
     {
         parameters ??= new Dictionary<string, object>();
         string requestId = this.requestId().ToString();
@@ -565,7 +587,7 @@ public partial class kucoin : ccxt.kucoin
         if ((subscription != null))
         {
             bool? unsubscribe = this.safeBool(subscription, "unsubscribe", false);
-            action = ((unsubscribe == true)) ? "unsubscribe" : action;
+            action = unsubscribe == true ? "unsubscribe" : action;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "id", requestId },
@@ -575,17 +597,22 @@ public partial class kucoin : ccxt.kucoin
             { "symbols", this.marketIds(symbols) },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        string? url = this.safeString(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), urlType);
+        string? url = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), urlType);
         var client = this.client(url);
-        object messageHashWithSymbols = add(add(channel, ":"), String.Join(",", symbols.ToArray()));
-        if (!((client.subscriptions != null && messageHashWithSymbols is string inOpKey3 && client.subscriptions.ContainsKey(inOpKey3))))
+        string messageHashWithSymbols = ((channel + ":") + String.Join(",", symbols.ToArray()));
+        if (!((client.subscriptions != null && client.subscriptions.ContainsKey(messageHashWithSymbols))))
         {
             ((IDictionary<string,object>)client.subscriptions)[requestId] = messageHashWithSymbols;
         }
         return await this.watchMultiple(url, messageHashes, message, messageHashes, subscription);
     }
 
-    public async virtual Task<ccxt.Tickers> WatchUtaTickers(IList<object> symbols = null, IDictionary<string, object>? parameters = null)
+    protected async Task<T> subscribePublicMultipleUtaTyped<T>(IList<object> messageHashes, string channel, IList<object> symbols, IDictionary<string, object>? parameters = null, object subscription = null)
+    {
+        return (T)(await this.subscribePublicMultipleUta(messageHashes, channel, symbols, parameters, subscription));
+    }
+
+    public async virtual Task<ccxt.Tickers> WatchUtaTickers(IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -599,10 +626,10 @@ public partial class kucoin : ccxt.kucoin
         {
             string? symbol = this.safeString(symbolsNormalized, i);
             Dictionary<string, object> market = this.market(symbol);
-            string subMessageHash = ((messageHash + ":") + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+            string subMessageHash = ((messageHash + ":") + this.safeString(market, "symbol", ""));
             messageHashes.Add(subMessageHash);
         }
-        object tickers = await this.subscribePublicMultipleUta(messageHashes, "ticker", symbolsNormalized, parameters);
+        Dictionary<string, object> tickers = await this.subscribePublicMultipleUtaTyped<Dictionary<string, object>>(messageHashes, "ticker", symbolsNormalized, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToTickers(tickers);
@@ -706,10 +733,9 @@ public partial class kucoin : ccxt.kucoin
             IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
             IDictionary<string, object> rawTicker = this.safeDict(data, "data", data);
             IDictionary<string, object> ticker = ((IDictionary<string, object>)this.parseSpotOrUtaTicker(rawTicker, market));
-            string? symbol = ((string)(ticker != null && ticker.ContainsKey("symbol") ? ticker["symbol"] : null));
+            string? symbol = this.safeString(ticker, "symbol", "");
             this.tickers[(string)symbol] = ticker;
-            string messageHash = ("ticker:" + symbol);
-            client.resolve(ticker, messageHash);
+            client.resolve(ticker, ("ticker:" + symbol));
             // watchTickers
             Dictionary<string, object> allTickers = new Dictionary<string, object>() {};
             allTickers[(string)symbol] = ticker;
@@ -748,8 +774,7 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
         ccxt.Ticker ticker = this.parseTicker(data, market);
         this.tickers[(string)(market.ContainsKey("symbol") ? market["symbol"] : null)] = ccxt.BaseExchange.FromTicker(ticker);
-        string messageHash = ("ticker:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        client.resolve(ccxt.BaseExchange.FromTicker(ticker), messageHash);
+        client.resolve(ccxt.BaseExchange.FromTicker(ticker), ("ticker:" + this.safeString(market, "symbol", "")));
     }
 
     public virtual void handleUtaTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -791,11 +816,10 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> market = this.safeMarket(marketId);
         Dictionary<string, object> ticker = this.parseWsUtaTicker(data, market);
         this.tickers[(string)(market.ContainsKey("symbol") ? market["symbol"] : null)] = ticker;
-        string messageHash = ("uta:ticker:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        client.resolve(ticker, messageHash);
+        client.resolve(ticker, ("uta:ticker:" + this.safeString(market, "symbol", "")));
     }
 
-    public virtual Dictionary<string, object> parseWsUtaTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsUtaTicker(IDictionary<string, object> ticker, IDictionary<string, object>? market = null)
     {
         string? symbol = this.safeString(market, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(symbol, market);
@@ -840,7 +864,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -855,7 +879,7 @@ public partial class kucoin : ccxt.kucoin
         {
             channelName = "/contractMarket/tickerV2:";
         }
-        object ticker = await this.watchMultiHelper("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelperTyped<Dictionary<string, object>>("watchBidsAsks", channelName, isFuturesMethod, symbolsNormalized, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -869,7 +893,7 @@ public partial class kucoin : ccxt.kucoin
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized));
     }
 
-    public async virtual Task<object> watchMultiHelper(string methodName, object channelName, object isFuturesChannel, object symbols = null, object parameters = null)
+    public async virtual Task<object> watchMultiHelper(string methodName, string channelName, bool? isFuturesChannel, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -885,22 +909,27 @@ public partial class kucoin : ccxt.kucoin
         List<object> messageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
-            object symbol = (symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null);
+            string? symbol = this.safeString(symbolsNormalized, i);
             Dictionary<string, object> market = this.market(symbol);
             messageHashes.Add(("bidask@" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
-        object url = await this.negotiate(false, isFuturesChannel);
+        string? url = await this.negotiate(false, isFuturesChannel);
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         string joined = String.Join(",", marketIds.ToArray());
         string requestId = this.requestId().ToString();
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "id", requestId },
             { "type", "subscribe" },
-            { "topic", add(channelName, joined) },
+            { "topic", (channelName + joined) },
             { "response", true },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
+    }
+
+    protected async Task<T> watchMultiHelperTyped<T>(string methodName, string channelName, bool? isFuturesChannel, IList<object>? symbols = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchMultiHelper(methodName, channelName, isFuturesChannel, symbols, parameters));
     }
 
     public virtual void handleBidAsk(WebSocketClient client, Dictionary<string, object> message)
@@ -934,19 +963,19 @@ public partial class kucoin : ccxt.kucoin
         // }
         //
         Dictionary<string, object> parsedTicker = this.parseWsBidAsk(message);
-        string? symbol = ((string)(parsedTicker != null && parsedTicker.ContainsKey("symbol") ? parsedTicker["symbol"] : null));
+        string? symbol = this.safeString(parsedTicker, "symbol", "");
         this.bidsasks[(string)symbol] = parsedTicker;
         string messageHash = ("bidask@" + symbol);
         client.resolve(parsedTicker, messageHash);
     }
 
-    public virtual Dictionary<string, object> parseWsBidAsk(object ticker, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object>? market = null)
     {
         string? topic = this.safeString(ticker, "topic");
         if (topic.IndexOf("contractMarket", StringComparison.Ordinal) < 0)
         {
             List<object> parts = topic.Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
-            string? marketId = ((string)(parts != null && 1 < parts.Count ? parts[1] : null));
+            string? marketId = this.safeString(parts, 1);
             Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
             string? symbol = this.safeString(marketResolved, "symbol");
             IDictionary<string, object> data = this.safeDict(ticker, "data", new Dictionary<string, object>() {});
@@ -999,7 +1028,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1009,13 +1038,13 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         string? period = this.safeString(this.timeframes, timeframeVar, timeframeVar);
         string messageHash = ((("candles:" + symbolValue) + ":") + (timeframeVar));
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOHLCV", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        object ohlcv = null;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = null;
         if ((uta == true))
         {
             string channel = "kline";
@@ -1023,23 +1052,23 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> extendedParams = new Dictionary<string, object>() {
                 { "interval", period },
             };
-            ohlcv = await this.subscribePublicUta(messageHash, channel, symbolValue, this.extend(extendedParams, paramsUta));
+            ohlcv = await this.subscribePublicUta<ccxt.pro.ArrayCacheByTimestamp>(messageHash, channel, symbolValue, this.extend(extendedParams, paramsUta));
         } else
         {
             bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
-            object url = await this.negotiate(false, isFuturesMethod);
+            string? url = await this.negotiate(false, isFuturesMethod);
             string channelName = "/market/candles:";
             if ((isFuturesMethod == true))
             {
                 channelName = "/contractMarket/limitCandle:";
             }
-            string topic = (((channelName + ((market.ContainsKey("id") ? market["id"] : null))) + "_") + period);
-            ohlcv = await this.subscribe(url, messageHash, topic, paramsUta);
+            string topic = (((channelName + this.safeString(market, "id", "")) + "_") + period);
+            ohlcv = await this.subscribeTyped<ccxt.pro.ArrayCacheByTimestamp>(url, messageHash, topic, paramsUta);
         }
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(ohlcv, symbolValue, limit));
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
@@ -1057,7 +1086,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, object parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1067,11 +1096,11 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbolValue = this.safeString(market, "symbol", "");
         bool uta = false;
-        (bool?, object) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "unWatchOHLCV", "uta", uta);
+        (bool?, IDictionary<string, object>) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "unWatchOHLCV", "uta", uta);
         bool? utaOption = utaOptionparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaOptionparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaOptionparamsUtaVariable.Item2);
         string? period = this.safeString(this.timeframes, timeframeVar, timeframeVar);
         List<object> symbolAndTimeframe = new List<object>() {symbolValue, timeframeVar};
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
@@ -1090,18 +1119,18 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> extendedParams = new Dictionary<string, object>() {
                 { "interval", period },
             };
-            return await this.subscribePublicUta(utaMessageHash, "kline", symbolValue, this.extend(extendedParams, paramsUta), subscription);
+            return await this.subscribePublicUta<object>(utaMessageHash, "kline", symbolValue, this.extend(extendedParams, paramsUta), subscription);
         } else
         {
             bool? isFuturesMethod = ((bool?)(market.ContainsKey("contract") ? market["contract"] : null));
-            object url = await this.negotiate(false, isFuturesMethod);
+            string? url = await this.negotiate(false, isFuturesMethod);
             string channelName = "/market/candles:";
             if ((isFuturesMethod == true))
             {
                 channelName = "/contractMarket/limitCandle:";
             }
             string messageHash = ("unsubscribe:" + subMessageHash);
-            string topic = (((channelName + ((market.ContainsKey("id") ? market["id"] : null))) + "_") + period);
+            string topic = (((channelName + this.safeString(market, "id", "")) + "_") + period);
             // we have to add the topic to the messageHashes and subMessageHashes
             // because handleSubscriptionStatus needs them to remove the subscription from the client
             // without them subscription would never be removed and re-subscribe would fail because of duplicate subscriptionHash
@@ -1162,7 +1191,7 @@ public partial class kucoin : ccxt.kucoin
         // use a reverse lookup in a static map instead
         string? timeframe = this.findTimeframe(interval);
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ((("candles:" + symbol) + ":") + timeframe);
         this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null), timeframe));
@@ -1170,7 +1199,7 @@ public partial class kucoin : ccxt.kucoin
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
         bool isContractMarket = (topic.IndexOf("contractMarket", StringComparison.Ordinal) >= 0);
         int baseVolumeIndex = 5;
@@ -1207,7 +1236,7 @@ public partial class kucoin : ccxt.kucoin
         IDictionary<string, object> data = this.safeDict(message, "d", new Dictionary<string, object>() {});
         string? marketId = this.safeString(data, "s");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string? interval = this.safeString(data, "i");
         string? timeframe = this.findTimeframe(interval);
         string messageHash = ((("uta:candles:" + symbol) + ":") + timeframe);
@@ -1217,7 +1246,7 @@ public partial class kucoin : ccxt.kucoin
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
         List<object> parsed = new List<object> {this.safeIntegerProduct(data, "O", 1000), this.safeNumber(data, "o"), this.safeNumber(data, "h"), this.safeNumber(data, "l"), this.safeNumber(data, "c"), this.safeNumber(data, "v")};
         stored.append(parsed);
@@ -1238,31 +1267,31 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         bool uta = false;
-        (bool?, object) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", uta);
+        (bool?, IDictionary<string, object>) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", uta);
         bool? utaOption = utaOptionparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaOptionparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaOptionparamsUtaVariable.Item2);
         if ((utaOption == true))
         {
             await this.loadMarkets();
             Dictionary<string, object> market = this.market(symbol);
-            string? symbolResolved = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbolResolved = this.safeString(market, "symbol", "");
             string messageHash = ("uta:trades:" + symbolResolved);
             string channel = "trade";
-            object trades = await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta);
+            ccxt.pro.ArrayCache trades = await this.subscribePublicUta<ccxt.pro.ArrayCache>(messageHash, channel, symbolResolved, paramsUta);
             IDictionary<string, object> first = this.safeDict(trades, 0);
             string? tradeSymbol = this.safeString(first, "symbol");
             Int64? limitResolved = limit;
             if (this.newUpdates)
             {
-                limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit));
+                limitResolved = trades.getLimit(tradeSymbol, limit);
             }
             return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
         }
-        return await this.WatchTradesForSymbols(new List<object>() {symbol},ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), paramsUta);
+        return await this.WatchTradesForSymbols(new List<object>() {symbol}, since, limit, paramsUta);
     }
 
     /**
@@ -1277,7 +1306,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbols?.Count ?? 0;
@@ -1293,7 +1322,7 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         bool? isFuturesMethod = this.safeBool(firstMarket, "contract", false);
         IList<object> marketIds = this.marketIds(symbolsNormalized);
-        object url = await this.negotiate(false, isFuturesMethod);
+        string? url = await this.negotiate(false, isFuturesMethod);
         List<object> messageHashes = new List<object>() {};
         List<object> subscriptionHashes = new List<object>() {};
         string channelName = "/market/match:";
@@ -1306,16 +1335,16 @@ public partial class kucoin : ccxt.kucoin
         {
             string? symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("trades:" + symbol));
-            string? marketId = ((string)(marketIds != null && i < marketIds.Count ? marketIds[i] : null));
+            string? marketId = this.safeString(marketIds, i, "");
             subscriptionHashes.Add((channelName + marketId));
         }
-        object trades = await this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, parameters);
+        ccxt.pro.ArrayCache trades = await this.subscribeMultiple<ccxt.pro.ArrayCache>(url, messageHashes, topic, subscriptionHashes, parameters);
         IDictionary<string, object> first = this.safeDict(trades, 0);
         string? tradeSymbol = this.safeString(first, "symbol");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit));
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
@@ -1330,7 +1359,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1341,7 +1370,7 @@ public partial class kucoin : ccxt.kucoin
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         bool? isFuturesMethod = this.safeBool(firstMarket, "contract", false);
-        object url = await this.negotiate(false, isFuturesMethod);
+        string? url = await this.negotiate(false, isFuturesMethod);
         List<object> messageHashes = new List<object>() {};
         List<object> subscriptionHashes = new List<object>() {};
         string channelName = "/market/match:";
@@ -1383,18 +1412,18 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<object> unWatchTrades(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         bool uta = false;
-        (bool?, object) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", uta);
+        (bool?, IDictionary<string, object>) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchTrades", "uta", uta);
         bool? utaOption = utaOptionparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaOptionparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaOptionparamsUtaVariable.Item2);
         if ((utaOption == true))
         {
             await this.loadMarkets();
             Dictionary<string, object> market = this.market(symbol);
-            string? symbolResolved = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbolResolved = this.safeString(market, "symbol", "");
             string subMessageHash = ("uta:trades:" + symbolResolved);
             string messageHash = ("unsubscribe:" + subMessageHash);
             string channel = "trade";
@@ -1405,7 +1434,7 @@ public partial class kucoin : ccxt.kucoin
                 { "unsubscribe", true },
                 { "symbols", new List<object>() {symbolResolved} },
             };
-            return await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsUta, subscription);
+            return await this.subscribePublicUta<object>(messageHash, channel, symbolResolved, paramsUta, subscription);
         }
         return await this.unWatchTradesForSymbols(new List<object>() {symbol}, paramsUta);
     }
@@ -1435,9 +1464,9 @@ public partial class kucoin : ccxt.kucoin
         string? marketId = this.safeString(data, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
         ccxt.Trade trade = this.parseTrade(data, market);
-        string? symbol = trade.symbol;
+        string? symbol = this.safeString(ccxt.BaseExchange.FromTrade(trade), "symbol", "");
         string messageHash = ("trades:" + symbol);
-        if (!(((symbol != null) && ((IDictionary<string, object>)this.trades).ContainsKey(symbol))))
+        if (!((this.trades != null && this.trades.ContainsKey(symbol))))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             var stored = new ArrayCache(limit);
@@ -1469,9 +1498,9 @@ public partial class kucoin : ccxt.kucoin
         string? marketId = this.safeString(data, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
         Dictionary<string, object> trade = this.parseWsUtaTrade(data, market);
-        string? symbol = ((string)(trade != null && trade.ContainsKey("symbol") ? trade["symbol"] : null));
+        string? symbol = this.safeString(trade, "symbol", "");
         string messageHash = ("uta:trades:" + symbol);
-        if (!(((symbol != null) && ((IDictionary<string, object>)this.trades).ContainsKey(symbol))))
+        if (!((this.trades != null && this.trades.ContainsKey(symbol))))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             var stored = new ArrayCache(limit);
@@ -1482,7 +1511,7 @@ public partial class kucoin : ccxt.kucoin
         client.resolve(cache, messageHash);
     }
 
-    public virtual Dictionary<string, object> parseWsUtaTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsUtaTrade(IDictionary<string, object> trade, IDictionary<string, object>? market = null)
     {
         // trades
         //     {
@@ -1557,7 +1586,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         //
         // https://docs.kucoin.com/#level-2-market-data
@@ -1565,18 +1594,18 @@ public partial class kucoin : ccxt.kucoin
         // sequence follows the snapshot; price 0 → skip (bump sequence), size 0 → remove the price level
         //
         parameters ??= new Dictionary<string, object>();
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         if ((uta == true))
         {
             await this.loadMarkets();
             Dictionary<string, object> market = this.market(symbol);
-            string? symbolResolved = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbolResolved = this.safeString(market, "symbol", "");
             // depth: '1', '5', '50' or 'increment'
-            (string?, object) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsUta, "watchOrderBook", "utaDepth", "increment");
+            (string?, IDictionary<string, object>) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsUta, "watchOrderBook", "utaDepth", "increment");
             string? depth = depthparamsDepthVariable.Item1;
-            IDictionary<string, object> paramsDepth = ((IDictionary<string, object>)depthparamsDepthVariable.Item2);
+            IDictionary<string, object> paramsDepth = (depthparamsDepthVariable.Item2);
             string messageHash = ((("uta:orderbook:" + symbolResolved) + ":depth:") + depth);
             string channel = "obu";
             Dictionary<string, object> subscription = new Dictionary<string, object>() {};
@@ -1591,10 +1620,10 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> paramsExtended = this.extend(paramsDepth, new Dictionary<string, object>() {
                 { "depth", depth },
             });
-            ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsExtended, subscription));
-            return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+            ccxt.pro.IOrderBook orderbook = await this.subscribePublicUta<ccxt.pro.IOrderBook>(messageHash, channel, symbolResolved, paramsExtended, subscription);
+            return (orderbook as IOrderBook).limit().Copy();
         }
-        return await this.WatchOrderBookForSymbols(new List<object>() {symbol},ccxt.BaseExchange.ToInt64Arg(limit), paramsUta);
+        return await this.WatchOrderBookForSymbols(new List<object>() {symbol}, limit, paramsUta);
     }
 
     /**
@@ -1614,21 +1643,21 @@ public partial class kucoin : ccxt.kucoin
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<object> unWatchOrderBook(object symbol, object parameters = null)
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "unWatchOrderBook", "uta", false);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "unWatchOrderBook", "uta", false);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         if ((uta == true))
         {
             await this.loadMarkets();
             Dictionary<string, object> market = this.market(symbol);
-            string? symbolResolved = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbolResolved = this.safeString(market, "symbol", "");
             // depth: '1', '5', '50' or 'increment'
-            (string?, object) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsUta, "watchOrderBook", "utaDepth", "increment");
+            (string?, IDictionary<string, object>) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsUta, "watchOrderBook", "utaDepth", "increment");
             string? depth = depthparamsDepthVariable.Item1;
-            IDictionary<string, object> paramsDepth = ((IDictionary<string, object>)depthparamsDepthVariable.Item2);
+            IDictionary<string, object> paramsDepth = (depthparamsDepthVariable.Item2);
             Dictionary<string, object> paramsExtended = this.extend(paramsDepth, new Dictionary<string, object>() {
                 { "depth", depth },
             });
@@ -1642,7 +1671,7 @@ public partial class kucoin : ccxt.kucoin
                 { "unsubscribe", true },
                 { "symbols", new List<object>() {symbolResolved} },
             };
-            return await this.subscribePublicUta(messageHash, channel, symbolResolved, paramsExtended, subscription);
+            return await this.subscribePublicUta<object>(messageHash, channel, symbolResolved, paramsExtended, subscription);
         }
         return await this.unWatchOrderBookForSymbols(new List<object>() {symbol}, paramsUta);
     }
@@ -1663,7 +1692,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbols?.Count ?? 0;
@@ -1686,7 +1715,7 @@ public partial class kucoin : ccxt.kucoin
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         bool? isFuturesMethod = this.safeBool(firstMarket, "contract", false);
-        object url = await this.negotiate(false, isFuturesMethod);
+        string? url = await this.negotiate(false, isFuturesMethod);
         string defaultMethod = "/market/level2";
         if ((isFuturesMethod == true))
         {
@@ -1697,11 +1726,11 @@ public partial class kucoin : ccxt.kucoin
         {
             optionName = "contractMethod";
         }
-        (string?, object) methodOptionparamsMethodVariable = this.handleOptionStringAndParams2(parameters, "watchOrderBook", optionName, "method", defaultMethod);
+        (string?, IDictionary<string, object>) methodOptionparamsMethodVariable = this.handleOptionStringAndParams2(parameters, "watchOrderBook", optionName, "method", defaultMethod);
         string? methodOption = methodOptionparamsMethodVariable.Item1;
-        IDictionary<string, object> paramsMethod = ((IDictionary<string, object>)methodOptionparamsMethodVariable.Item2);
-        object method = methodOption;
-        if (((string)method).IndexOf("Depth", StringComparison.Ordinal) < 0)
+        IDictionary<string, object> paramsMethod = (methodOptionparamsMethodVariable.Item2);
+        string? method = methodOption;
+        if ((method?.IndexOf("Depth", StringComparison.Ordinal) ?? -1) < 0)
         {
             if (((limit == 5)) || ((limit == 50)))
             {
@@ -1709,21 +1738,21 @@ public partial class kucoin : ccxt.kucoin
                 {
                     method = "/spotMarket/level2";
                 }
-                method = add(method, ("Depth" + ((object)limit).ToString()));
+                method = method + ("Depth" + ((object)limit).ToString());
             }
         }
-        string? topic = ((string)add(add(method, ":"), String.Join(",", marketIds.ToArray())));
+        string topic = ((method + ":") + String.Join(",", marketIds.ToArray()));
         List<object> messageHashes = new List<object>() {};
         List<object> subscriptionHashes = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
             string? symbol = ((string)symbolsNormalized[i]);
             messageHashes.Add(("orderbook:" + symbol));
-            string? marketId = ((string)(marketIds != null && i < marketIds.Count ? marketIds[i] : null));
-            subscriptionHashes.Add(add(add(method, ":"), marketId));
+            string? marketId = this.safeString(marketIds, i, "");
+            subscriptionHashes.Add(((method + ":") + marketId));
         }
         Dictionary<string, object> subscription = new Dictionary<string, object>() {};
-        if ((isEqual(method, "/market/level2")) || (isEqual(method, "/contractMarket/level2")))
+        if ((method == "/market/level2") || (method == "/contractMarket/level2"))
         {
             subscription = new Dictionary<string, object>() {
                 { "method", this.handleOrderBookSubscription },
@@ -1731,8 +1760,8 @@ public partial class kucoin : ccxt.kucoin
                 { "limit", limit },
             };
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribeMultiple(url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = await this.subscribeMultiple<ccxt.pro.IOrderBook>(url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription);
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     /**
@@ -1750,11 +1779,11 @@ public partial class kucoin : ccxt.kucoin
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Int64? limit = this.safeInteger(parameters, "limit");
-        object paramsOmitted = this.omit(parameters, "limit");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "limit");
         if ((this.markets == null))
         {
             await this.loadMarkets();
@@ -1763,7 +1792,7 @@ public partial class kucoin : ccxt.kucoin
         IList<object> marketIds = this.marketIds(symbolsNormalized);
         Dictionary<string, object> firstMarket = this.getMarketFromSymbols(symbolsNormalized);
         bool? isFuturesMethod = this.safeBool(firstMarket, "contract", false);
-        object url = await this.negotiate(false, isFuturesMethod);
+        string? url = await this.negotiate(false, isFuturesMethod);
         string defaultMethod = "/market/level2";
         if ((isFuturesMethod == true))
         {
@@ -1774,11 +1803,11 @@ public partial class kucoin : ccxt.kucoin
         {
             optionName = "contractMethod";
         }
-        (string?, object) methodOptionparamsMethodVariable = this.handleOptionStringAndParams2(paramsOmitted, "watchOrderBook", optionName, "method", defaultMethod);
+        (string?, IDictionary<string, object>) methodOptionparamsMethodVariable = this.handleOptionStringAndParams2(paramsOmitted, "watchOrderBook", optionName, "method", defaultMethod);
         string? methodOption = methodOptionparamsMethodVariable.Item1;
-        object paramsMethod = methodOptionparamsMethodVariable.Item2;
-        object method = methodOption;
-        if (((string)method).IndexOf("Depth", StringComparison.Ordinal) < 0)
+        IDictionary<string, object> paramsMethod = (methodOptionparamsMethodVariable.Item2);
+        string? method = methodOption;
+        if ((method?.IndexOf("Depth", StringComparison.Ordinal) ?? -1) < 0)
         {
             if (((limit == 5)) || ((limit == 50)))
             {
@@ -1786,10 +1815,10 @@ public partial class kucoin : ccxt.kucoin
                 {
                     method = "/spotMarket/level2";
                 }
-                method = add(method, ("Depth" + ((object)limit).ToString()));
+                method = method + ("Depth" + ((object)limit).ToString());
             }
         }
-        string? topic = ((string)add(add(method, ":"), String.Join(",", marketIds.ToArray())));
+        string topic = ((method + ":") + String.Join(",", marketIds.ToArray()));
         List<object> messageHashes = new List<object>() {};
         List<object> subscriptionHashes = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
@@ -1869,12 +1898,10 @@ public partial class kucoin : ccxt.kucoin
             if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
             {
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
-            } else
-            {
-                ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
-                (orderbook as IOrderBook).reset();
             }
-            ((IDictionary<string,object>)this.getOrderBook(this.orderbooks, symbol))["symbol"] = symbol;
+            ccxt.pro.IOrderBook storedBook = this.getOrderBook(this.orderbooks, symbol);
+            storedBook.reset();
+            storedBook["symbol"] = this.safeSymbol(marketId, null, "-");
         } else
         {
             if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
@@ -1886,33 +1913,34 @@ public partial class kucoin : ccxt.kucoin
             Int64? deltaEnd = this.safeInteger2(data, "sequenceEnd", "timestamp");
             if ((nonce == null))
             {
-                int cacheLength = ((orderbook as ccxt.pro.OrderBook).cache?.Count ?? 0);
+                Int64? cacheLength = this.parseToInt(((orderbook as ccxt.pro.OrderBook).cache?.Count ?? 0));
                 List<object> subscriptions = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
                 object subscription = null;
                 for (int i = 0; i < subscriptions.Count; i++)
                 {
                     string? key = ((string)subscriptions[i]);
-                    if ((getIndexOf(key, topicSymbol) >= 0) && (getIndexOf(key, topicChannel) >= 0))
+                    if (((topicSymbol != null)) && ((topicChannel != null)) && ((key?.IndexOf(topicSymbol, StringComparison.Ordinal) ?? -1) >= 0) && ((key?.IndexOf(topicChannel, StringComparison.Ordinal) ?? -1) >= 0))
                     {
-                        subscription = getValue(client.subscriptions, key);
+                        subscription = (client.subscriptions != null && key != null && client.subscriptions.ContainsKey(key) ? client.subscriptions[key] : null);
                         break;
                     }
                 }
                 Int64? limit = this.safeInteger(subscription, "limit");
-                object snapshotDelay = this.handleOption("watchOrderBook", "snapshotDelay", 5);
-                if (isEqual(cacheLength, snapshotDelay))
+                Int64? snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 5));
+                if ((cacheLength == snapshotDelay))
                 {
                     this.spawn(this.loadOrderBook, new object[] { client, messageHash, symbol, limit, new Dictionary<string, object>() {}});
                 }
                 (orderbook as ccxt.pro.OrderBook).cache.Add(data);
                 return;
-            } else if (isGreaterThanOrEqual(nonce, deltaEnd))
+            } else if (((deltaEnd != null)) && (nonce.Value >= deltaEnd.Value))
             {
                 return;
             }
         }
-        this.handleBookDelta(this.getOrderBook(this.orderbooks, symbol), data);
-        client.resolve(this.getOrderBook(this.orderbooks, symbol), messageHash);
+        ccxt.pro.IOrderBook book = this.getOrderBook(this.orderbooks, symbol);
+        this.handleBookDelta(book, data);
+        client.resolve(book, messageHash);
     }
 
     public virtual void handleUtaOrderBook(WebSocketClient client, Dictionary<string, object> message)
@@ -1938,14 +1966,14 @@ public partial class kucoin : ccxt.kucoin
         IDictionary<string, object> data = this.safeDict(message, "d", new Dictionary<string, object>() {});
         string? marketId = this.safeString(data, "s");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         Int64? timestamp = this.safeIntegerProduct(data, "M", 0.000001);
-        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
+        if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
-        string? depth = this.safeString(message, "dp");
+        string? depth = this.safeString(message, "dp", "");
         string messageHash = ((("uta:orderbook:" + symbol) + ":depth:") + depth);
         if (type == "snapshot")
         {
@@ -1959,29 +1987,30 @@ public partial class kucoin : ccxt.kucoin
             Int64? deltaEnd = this.safeInteger(data, "C");
             if ((nonce == null))
             {
-                int cacheLength = ((orderbook as ccxt.pro.OrderBook).cache?.Count ?? 0);
+                Int64? cacheLength = this.parseToInt(((orderbook as ccxt.pro.OrderBook).cache?.Count ?? 0));
                 IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
                 Int64? limit = this.safeInteger(subscription, "limit");
-                object snapshotDelay = this.handleOption("watchOrderBook", "snapshotDelay", 5);
+                Int64? snapshotDelay = this.parseToInt(this.handleOption("watchOrderBook", "snapshotDelay", 5));
                 Dictionary<string, object> utaParams = new Dictionary<string, object>() {
                     { "uta", true },
                 };
-                if (isEqual(cacheLength, snapshotDelay))
+                if ((cacheLength == snapshotDelay))
                 {
                     this.spawn(this.loadOrderBook, new object[] { client, messageHash, symbol, limit, utaParams});
                 }
                 (orderbook as ccxt.pro.OrderBook).cache.Add(data);
                 return;
-            } else if (isGreaterThanOrEqual(nonce, deltaEnd))
+            } else if (((deltaEnd != null)) && (nonce.Value >= deltaEnd.Value))
             {
                 return;
             }
         }
-        this.handleBookDelta(this.getOrderBook(this.orderbooks, symbol), data);
-        client.resolve(this.getOrderBook(this.orderbooks, symbol), messageHash);
+        ccxt.pro.IOrderBook book = this.getOrderBook(this.orderbooks, symbol);
+        this.handleBookDelta(book, data);
+        client.resolve(book, messageHash);
     }
 
-    public override object getCacheIndex(object orderbook, IList<object> cache)
+    public override Int64 getCacheIndex(IDictionary<string, object> orderbook, IList<object> cache)
     {
         IDictionary<string, object> firstDelta = this.safeDict(cache, 0);
         Int64? nonce = this.safeInteger(orderbook, "nonce");
@@ -1990,7 +2019,7 @@ public partial class kucoin : ccxt.kucoin
         {
             return -1;
         }
-        if (isLessThan(nonce, subtract(firstDeltaStart, 1)))
+        if ((nonce < (firstDeltaStart - 1)))
         {
             return -1;
         }
@@ -2003,12 +2032,12 @@ public partial class kucoin : ccxt.kucoin
             {
                 continue;
             }
-            if ((isGreaterThanOrEqual(nonce, subtract(deltaStart, 1))) && ((nonce < deltaEnd)))
+            if (((nonce >= (deltaStart - 1))) && (nonce.Value < deltaEnd.Value))
             {
                 return i;
             }
         }
-        return cache?.Count ?? 0;
+        return (cache?.Count ?? 0);
     }
 
     public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object delta)
@@ -2022,7 +2051,6 @@ public partial class kucoin : ccxt.kucoin
         orderbook["timestamp"] = timestamp;
         orderbook["datetime"] = this.iso8601(timestamp);
         string? change = this.safeString(delta, "change");
-        IDictionary<string, object> changes = this.safeDict(delta, "changes", delta);
         ccxt.pro.IBids storedBids = orderbook?.bids;
         ccxt.pro.IAsks storedAsks = orderbook?.asks;
         if ((change != null))
@@ -2045,46 +2073,50 @@ public partial class kucoin : ccxt.kucoin
             {
                 (storedAsks as IOrderBookSide).storeArray(value);
             }
-        } else if ((changes != null))
-        {
-            List<object> bids = this.safeList(changes, "bids", new List<object>() {});
-            List<object> asks = this.safeList(changes, "asks", new List<object>() {});
-            this.handleBidAsks(storedBids, bids);
-            this.handleBidAsks(storedAsks, asks);
         } else
         {
-            List<object> bids = this.safeList2(delta, "bids", "b", new List<object>() {});
-            List<object> asks = this.safeList2(delta, "asks", "a", new List<object>() {});
+            List<object> bids = this.safeList(this.safeDict(delta, "changes", delta), "bids", new List<object>() {});
+            List<object> asks = this.safeList(this.safeDict(delta, "changes", delta), "asks", new List<object>() {});
             this.handleBidAsks(storedBids, bids);
             this.handleBidAsks(storedAsks, asks);
         }
     }
 
-    public virtual void handleBidAsks(object bookSide, IList<object> bidAsks)
+    public virtual void handleBidAsks(ccxt.pro.IOrderBookSide bookSide, IList<object> bidAsks)
     {
         for (int i = 0; i < (bidAsks?.Count ?? 0); i++)
         {
-            List<object> bidAsk = this.parseOrderBookBidAsk((bidAsks != null && i < bidAsks.Count ? bidAsks[i] : null));
+            List<object> bidAsk = this.parseOrderBookBidAsk(bidAsks[i]);
             (bookSide as IOrderBookSide).storeArray(bidAsk);
         }
     }
 
-    public virtual void handleOrderBookSubscription(WebSocketClient client, Dictionary<string, object> message, object subscription)
+    public virtual void handleOrderBookSubscription(WebSocketClient client, IDictionary<string, object> message, IDictionary<string, object> subscription)
     {
         Int64? limit = this.safeInteger(subscription, "limit");
-        List<object> symbols = this.safeList(subscription, "symbols");
+        List<object> symbols = this.safeStringList(subscription, new List<object>() {"symbols", "symbol"});
         if ((symbols == null))
         {
-            string? symbol = this.safeString(subscription, "symbol");
-            ((IDictionary<string,object>)this.orderbooks)[(string)((string)symbol)] = this.orderBook(new Dictionary<string, object>() {}, limit);
-        } else
-        {
-            for (int i = 0; i < symbols.Count; i++)
-            {
-                object symbol = symbols[i];
-                ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
-            }
+            return;
         }
+        IDictionary<string, object> limits = this.safeDict(this.options, "orderBookLimits", new Dictionary<string, object>() {});
+        for (int i = 0; i < (symbols?.Count ?? 0); i++)
+        {
+            string? symbol = this.safeValue<string>(symbols, i);
+            Int64? storedLimit = this.safeInteger(limits, symbol);
+            // reuse the existing book so user-held references keep updating; rebuild only if depth changed
+            if (!((this.orderbooks != null && symbol is string inOpKey2 && this.orderbooks.ContainsKey(inOpKey2))) || ((storedLimit != limit)))
+            {
+                ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
+            } else
+            {
+                ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+                orderbook["nonce"] = null;
+                (orderbook as ccxt.pro.OrderBook).cache = new List<object>() {};
+            }
+            limits[(string)symbol] = limit;
+        }
+        this.options["orderBookLimits"] = limits;
     }
 
     public virtual void handleSubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
@@ -2103,28 +2135,31 @@ public partial class kucoin : ccxt.kucoin
         //     }
         //
         string? id = this.safeString(message, "id");
-        if (!((client.subscriptions != null && id != null && client.subscriptions.ContainsKey(id))))
+        if (!((client.subscriptions != null && client.subscriptions.ContainsKey(id))))
         {
             return;
         }
         string? subscriptionHash = this.safeString(client.subscriptions, id);
         IDictionary<string, object> subscription = this.safeDict(client.subscriptions, subscriptionHash);
         ((IDictionary<string,object>)client.subscriptions).Remove(id);
-        object method = this.safeValue(subscription, "method");
-        if ((method != null))
+        bool method = (this.safeValue(subscription, "method")) != null;
+        if (((subscription != null)) && (method))
         {
-            DynamicInvoker.InvokeMethod(method, new object[] { client, message, subscription});
+            this.handleOrderBookSubscription(client, message, subscription);
         }
         bool? isUnSub = this.safeBool(subscription, "unsubscribe", false);
         if ((isUnSub == true))
         {
-            List<object> messageHashes = this.safeList(subscription, "messageHashes", new List<object>() {});
+            List<object> messageHashes = this.safeStringList(subscription, new List<object>() {"messageHashes"});
             List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
-            for (int i = 0; i < messageHashes.Count; i++)
+            if ((messageHashes != null))
             {
-                object messageHash = messageHashes[i];
-                string? subHash = ((string)(subMessageHashes != null && i < subMessageHashes.Count ? subMessageHashes[i] : null));
-                this.cleanUnsubscription(client, subHash, messageHash);
+                for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
+                {
+                    string? messageHash = this.safeString(messageHashes, i);
+                    string? subHash = this.safeString(subMessageHashes, i);
+                    this.cleanUnsubscription(client, subHash, messageHash);
+                }
             }
             string? topic = this.safeString(subscription, "topic");
             if (topic == "fundingRate")
@@ -2133,10 +2168,10 @@ public partial class kucoin : ccxt.kucoin
                 List<object> symbols = this.safeList(subscription, "symbols", new List<object>() {});
                 for (int i = 0; i < symbols.Count; i++)
                 {
-                    object symbol = symbols[i];
-                    if ((this.fundingRates != null && symbol is string inOpKey4 && this.fundingRates.ContainsKey(inOpKey4)))
+                    string? symbol = this.safeString(symbols, i, "");
+                    if (((symbol != null) && (this.fundingRates != null && this.fundingRates.ContainsKey(symbol))))
                     {
-                        this.fundingRates.Remove((string)symbol);
+                        this.fundingRates.Remove(symbol);
                     }
                 }
             } else
@@ -2146,7 +2181,7 @@ public partial class kucoin : ccxt.kucoin
         }
     }
 
-    public virtual object handleSystemStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSystemStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         // todo: answer the question whether handleSystemStatus should be renamed
@@ -2191,7 +2226,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {string} [params.type] 'spot' or 'swap' (default is 'spot' if symbol is not provided)
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2199,21 +2234,25 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         bool utaEnabled = await this.isUTAEnabled();
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOrders", "uta", utaEnabled);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchOrders", "uta", utaEnabled);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
         }
-        object symbolResolved = ((market != null)) ? this.safeString(market, "symbol") : symbol;
+        string? symbolResolved = symbol;
+        if ((market != null))
+        {
+            symbolResolved = this.safeString(market, "symbol");
+        }
         string messageHash = "orders";
         if ((symbolResolved != null))
         {
-            messageHash = ((messageHash + ":") + (symbolResolved));
+            messageHash = ((messageHash + ":") + symbolResolved);
         }
-        object orders = null;
+        ccxt.pro.ArrayCache orders = null;
         if ((uta == true))
         {
             Dictionary<string, object> paramsExtended = this.extend(paramsUta, new Dictionary<string, object>() {
@@ -2225,7 +2264,7 @@ public partial class kucoin : ccxt.kucoin
             {
                 channel = channel + "All";
             }
-            orders = await this.subscribePrivateUta(new List<object>() {messageHash}, messageHash, channel, symbolResolved, paramsExtended);
+            orders = await this.subscribePrivateUtaTyped<ccxt.pro.ArrayCache>(new List<object>() {messageHash}, messageHash, channel, symbolResolved, paramsExtended);
         } else
         {
             bool? trigger = this.safeBool2(paramsUta, "stop", "trigger");
@@ -2234,7 +2273,7 @@ public partial class kucoin : ccxt.kucoin
             string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
             IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
             bool isFuturesMethod = ((!(marketType == "spot")) && (!(marketType == "margin")));
-            object url = await this.negotiate(true, isFuturesMethod);
+            string? url = await this.negotiate(true, isFuturesMethod);
             string topic = "/spotMarket/tradeOrders";
             if ((trigger == true))
             {
@@ -2252,17 +2291,17 @@ public partial class kucoin : ccxt.kucoin
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "privateChannel", true },
             };
-            orders = await this.subscribe(url, messageHash, topic, this.extend(request, paramsMarketType));
+            orders = await this.subscribeTyped<ccxt.pro.ArrayCache>(url, messageHash, topic, this.extend(request, paramsMarketType));
         }
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit));
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual string getOrdersMessageHashSuffix(string? topic)
+    public virtual string? getOrdersMessageHashSuffix(string? topic)
     {
         string suffix = "-spot";
         if ((topic == "/spotMarket/advancedOrders"))
@@ -2362,7 +2401,7 @@ public partial class kucoin : ccxt.kucoin
         Int64? timestamp = this.safeInteger2(order, "orderTime", "createdAt");
         string? marketId = this.safeString(order, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        if ((((marketResolved != null && marketResolved.ContainsKey("contract") ? marketResolved["contract"] : null) as bool?) == true))
+        if ((this.safeBool(marketResolved, "contract", false) == true))
         {
             timestamp = this.safeIntegerProduct(order, "orderTime", 0.000001);
         }
@@ -2399,7 +2438,7 @@ public partial class kucoin : ccxt.kucoin
         }, marketResolved);
     }
 
-    public virtual Dictionary<string, object> parseWsUtaOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsUtaOrder(IDictionary<string, object> order, IDictionary<string, object>? market = null)
     {
         //
         //     {
@@ -2507,7 +2546,7 @@ public partial class kucoin : ccxt.kucoin
         //        "type": "open"
         //    }
         //
-        IDictionary<string, object> data = this.safeDict(message, "data");
+        IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         string? tradeId = this.safeString(data, "tradeId");
         if ((tradeId != null))
         {
@@ -2524,7 +2563,7 @@ public partial class kucoin : ccxt.kucoin
             this.orders = new ArrayCacheBySymbolById(limit);
             this.triggerOrders = new ArrayCacheBySymbolById(limit);
         }
-        object cachedOrders = isTriggerOrder ? this.triggerOrders : this.orders;
+        ccxt.pro.ArrayCache cachedOrders = ((ccxt.pro.ArrayCache)(isTriggerOrder ? this.triggerOrders : this.orders));
         IDictionary<string, object> orders = this.safeDict((cachedOrders as ArrayCache).hashmap, symbol, new Dictionary<string, object>() {});
         IDictionary<string, object> order = this.safeDict(orders, orderId);
         if ((order != null))
@@ -2538,14 +2577,14 @@ public partial class kucoin : ccxt.kucoin
             // derives cost from the order price otherwise, which is wrong for
             // orders filled at better prices, so the accumulated values win on
             // the non match messages, see https://github.com/ccxt/ccxt/issues/19083
-            if (!isEqual(GetValue(order, "average"), null))
+            if (!(this.safeNumber(order, "average") == null))
             {
-                parsed["average"] = GetValue(order, "average");
-                parsed["cost"] = GetValue(order, "cost");
+                parsed["average"] = this.safeNumber(order, "average");
+                parsed["cost"] = this.safeNumber(order, "cost");
             }
-            if (isEqual((parsed != null && parsed.ContainsKey("filled") ? parsed["filled"] : null), null))
+            if ((this.safeNumber(parsed, "filled") == null))
             {
-                parsed["filled"] = GetValue(order, "filled");
+                parsed["filled"] = this.safeNumber(order, "filled");
             }
         }
         // accumulate the average fill price and cost from the match messages,
@@ -2566,13 +2605,13 @@ public partial class kucoin : ccxt.kucoin
                 parsed["average"] = this.parseNumber(Precise.stringDiv(costString, filledString));
             }
         }
-        ccxt.pro.BaseCache.appendTo(cachedOrders, parsed);
+        cachedOrders.append(parsed);
         string messageHash = "orders";
         string? topic = this.safeString(message, "topic");
         string suffix = this.getOrdersMessageHashSuffix(topic);
         string typeSpecificMessageHash = (messageHash + suffix);
         client.resolve(cachedOrders, typeSpecificMessageHash);
-        string symbolSpecificMessageHash = ((messageHash + ":") + symbol);
+        string symbolSpecificMessageHash = ((messageHash + ":") + this.safeString(parsed, "symbol", ""));
         client.resolve(cachedOrders, symbolSpecificMessageHash);
     }
 
@@ -2626,7 +2665,6 @@ public partial class kucoin : ccxt.kucoin
         //
         IDictionary<string, object> data = this.safeDict(message, "d", new Dictionary<string, object>() {});
         Dictionary<string, object> parsed = this.parseWsUtaOrder(data);
-        string? symbol = this.safeString(parsed, "symbol");
         if ((this.orders == null))
         {
             Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
@@ -2635,8 +2673,7 @@ public partial class kucoin : ccxt.kucoin
         ccxt.pro.ArrayCache cachedOrders = this.orders;
         cachedOrders.append(parsed);
         string messageHash = "uta:orders";
-        string symbolSpecificMessageHash = ((messageHash + ":") + symbol);
-        client.resolve(cachedOrders, symbolSpecificMessageHash);
+        client.resolve(cachedOrders, ((messageHash + ":") + this.safeString(parsed, "symbol", "")));
         client.resolve(cachedOrders, messageHash);
     }
 
@@ -2655,7 +2692,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {string} [params.method] *classic (non-uta) account only* '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2668,20 +2705,24 @@ public partial class kucoin : ccxt.kucoin
         {
             market = this.market(symbol);
         }
-        object symbolResolved = ((market != null)) ? this.safeString(market, "symbol") : symbol;
+        string? symbolResolved = symbol;
         if ((market != null))
         {
-            messageHash = ((messageHash + ":") + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+            symbolResolved = this.safeString(market, "symbol");
+        }
+        if ((symbolResolved != null))
+        {
+            messageHash = ((messageHash + ":") + symbolResolved);
         }
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
         string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
         bool isFuturesMethod = ((!(marketType == "spot")) && (!(marketType == "margin")));
         bool utaEnabled = await this.isUTAEnabled();
-        (bool?, object) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", utaEnabled);
+        (bool?, IDictionary<string, object>) utaparamsUtaVariable = this.handleOptionBoolAndParams(paramsMarketType, "watchMyTrades", "uta", utaEnabled);
         bool? uta = utaparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaparamsUtaVariable.Item2);
-        object trades = null;
+        IDictionary<string, object> paramsUta = (utaparamsUtaVariable.Item2);
+        ccxt.pro.ArrayCache trades = null;
         if ((uta == true))
         {
             Dictionary<string, object> paramsExtended = this.extend(paramsUta, new Dictionary<string, object>() {
@@ -2689,10 +2730,10 @@ public partial class kucoin : ccxt.kucoin
             });
             messageHash = ("uta:" + messageHash);
             string channel = "execution.lite";
-            trades = await this.subscribePrivateUta(new List<object>() {messageHash}, channel, channel, null, paramsExtended);
+            trades = await this.subscribePrivateUtaTyped<ccxt.pro.ArrayCache>(new List<object>() {messageHash}, channel, channel, null, paramsExtended);
         } else
         {
-            object url = await this.negotiate(true, isFuturesMethod);
+            string? url = await this.negotiate(true, isFuturesMethod);
             string defaultTopic = "/spotMarket/tradeOrders";
             if (isFuturesMethod)
             {
@@ -2703,9 +2744,9 @@ public partial class kucoin : ccxt.kucoin
             {
                 optionName = "contractMethod";
             }
-            (string?, object) topicparamsTopicVariable = this.handleOptionStringAndParams2(paramsUta, "watchMyTrades", optionName, "method", defaultTopic);
+            (string?, IDictionary<string, object>) topicparamsTopicVariable = this.handleOptionStringAndParams2(paramsUta, "watchMyTrades", optionName, "method", defaultTopic);
             string? topic = topicparamsTopicVariable.Item1;
-            IDictionary<string, object> paramsTopic = ((IDictionary<string, object>)topicparamsTopicVariable.Item2);
+            IDictionary<string, object> paramsTopic = (topicparamsTopicVariable.Item2);
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "privateChannel", true },
             };
@@ -2714,20 +2755,20 @@ public partial class kucoin : ccxt.kucoin
                 string suffix = this.getMyTradesMessageHashSuffix(topic);
                 messageHash = messageHash + suffix;
             }
-            trades = await this.subscribe(url, messageHash, topic, this.extend(request, paramsTopic));
+            trades = await this.subscribeTyped<ccxt.pro.ArrayCache>(url, messageHash, topic, this.extend(request, paramsTopic));
         }
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbolResolved, limit));
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual string getMyTradesMessageHashSuffix(object topic)
+    public virtual string? getMyTradesMessageHashSuffix(string topic)
     {
         string suffix = "-spot";
-        if (getIndexOf(topic, "contractMarket") >= 0)
+        if (topic.IndexOf("contractMarket", StringComparison.Ordinal) >= 0)
         {
             suffix = "-contract";
         }
@@ -2774,11 +2815,11 @@ public partial class kucoin : ccxt.kucoin
         ccxt.pro.ArrayCache myTrades = this.myTrades;
         myTrades.append(ccxt.BaseExchange.FromTrade(parsed));
         string messageHash = "myTrades";
-        string? topic = this.safeString(message, "topic");
+        string? topic = this.safeString(message, "topic", "");
         string suffix = this.getMyTradesMessageHashSuffix(topic);
         string typeSpecificMessageHash = (messageHash + suffix);
         client.resolve(this.myTrades, typeSpecificMessageHash);
-        string symbolSpecificMessageHash = ((messageHash + ":") + ((((object)parsed.symbol))));
+        string symbolSpecificMessageHash = ((messageHash + ":") + this.safeString(ccxt.BaseExchange.FromTrade(parsed), "symbol", ""));
         client.resolve(this.myTrades, symbolSpecificMessageHash);
     }
 
@@ -2805,7 +2846,6 @@ public partial class kucoin : ccxt.kucoin
         string? marketId = this.safeString(data, "s");
         Dictionary<string, object> market = this.safeMarket(marketId);
         Dictionary<string, object> trade = this.parseWsUtaTrade(data, market);
-        string? symbol = ((string)(trade != null && trade.ContainsKey("symbol") ? trade["symbol"] : null));
         if ((this.myTrades == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
@@ -2814,12 +2854,11 @@ public partial class kucoin : ccxt.kucoin
         ccxt.pro.ArrayCache cache = this.myTrades;
         cache.append(trade);
         string messageHash = "uta:myTrades";
-        string symbolMessageHash = ((messageHash + ":") + symbol);
         client.resolve(this.myTrades, messageHash);
-        client.resolve(cache, symbolMessageHash);
+        client.resolve(cache, ((messageHash + ":") + this.safeString(trade, "symbol", "")));
     }
 
-    public override ccxt.Trade parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // /spotMarket/tradeOrders
@@ -2863,7 +2902,7 @@ public partial class kucoin : ccxt.kucoin
         //
         string? marketId = this.safeString(trade, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol", "");
         string? type = this.safeString(trade, "orderType");
         string? side = this.safeString(trade, "side");
         string? tradeId = this.safeString(trade, "tradeId");
@@ -2877,7 +2916,7 @@ public partial class kucoin : ccxt.kucoin
         }
         string? order = this.safeString(trade, "orderId");
         Int64? timestamp = this.safeIntegerProduct2(trade, "ts", "time", 0.000001);
-        string? feeCurrency = ((string)(marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null));
+        string? feeCurrency = this.safeString(marketResolved, "quote");
         string? feeRate = this.safeString(trade, "feeRate");
         string? feeCost = this.safeString(trade, "fee");
         return this.safeTrade(new Dictionary<string, object>() {
@@ -2913,7 +2952,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {string} [params.type] *classic (non-uta) account only* 'spot' or 'swap' (default is 'spot')
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2921,9 +2960,9 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, object) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBalance", "uta", uta);
+        (bool?, IDictionary<string, object>) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchBalance", "uta", uta);
         bool? utaOption = utaOptionparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaOptionparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaOptionparamsUtaVariable.Item2);
         string? defaultType = "spot";
         if ((utaOption == true))
         {
@@ -2937,14 +2976,14 @@ public partial class kucoin : ccxt.kucoin
         }
         Dictionary<string, object> paramsOmitted = this.omit(paramsUta, "type");
         IDictionary<string, object> accountsByType = this.safeDict(this.options, "accountsByType", new Dictionary<string, object>() {});
-        object uniformType = this.safeString(accountsByType, type, type);
-        bool isClassicFuturesMethod = ((uniformType is "contract"));
-        object subscriptionHash = "/account/balance";
+        string? uniformType = this.safeString(accountsByType, type, type);
+        bool isClassicFuturesMethod = (uniformType == "contract");
+        string? subscriptionHash = "/account/balance";
         if (isClassicFuturesMethod)
         {
             subscriptionHash = "/contractAccount/wallet";
         }
-        object url = null;
+        string? url = null;
         if ((utaOption == true))
         {
             url = await this.getUtaUrl();
@@ -2958,11 +2997,11 @@ public partial class kucoin : ccxt.kucoin
         IDictionary<string, object> options = this.safeDict(this.options, "watchBalance");
         bool? fetchBalanceSnapshot = this.safeBool(options, "fetchBalanceSnapshot", false);
         bool? awaitBalanceSnapshot = this.safeBool(options, "awaitBalanceSnapshot", true);
-        if (((fetchBalanceSnapshot == true)) && ((awaitBalanceSnapshot == true)))
+        if ((fetchBalanceSnapshot == true) && (awaitBalanceSnapshot == true))
         {
-            await client.future(add(uniformType, ":fetchBalanceSnapshot"));
+            await client.future((uniformType == null ? null : uniformType + ":fetchBalanceSnapshot"));
         }
-        string? messageHash = ((string)add(uniformType, ":balance"));
+        string? messageHash = ((string)(uniformType == null ? null : uniformType + ":balance"));
         if ((utaOption == true))
         {
             Dictionary<string, object> extendedParams = new Dictionary<string, object>() {
@@ -2981,17 +3020,17 @@ public partial class kucoin : ccxt.kucoin
                 { "privateChannel", true },
             };
             Dictionary<string, object> message = this.extend(request, paramsOmitted);
-            if (!((client.subscriptions != null && subscriptionHash is string inOpKey5 && client.subscriptions.ContainsKey(inOpKey5))))
+            if (!((client.subscriptions != null && subscriptionHash != null && client.subscriptions.ContainsKey(subscriptionHash))))
             {
                 ((IDictionary<string,object>)client.subscriptions)[requestId] = subscriptionHash;
             }
-            return ccxt.BaseExchange.ToBalances(await this.watch(((string)url), messageHash, message, uniformType));
+            return ccxt.BaseExchange.ToBalances(await this.watch(url, messageHash, message, uniformType));
         }
     }
 
-    public virtual void setBalanceCache(WebSocketClient client, object type)
+    public virtual void setBalanceCache(WebSocketClient client, string type)
     {
-        if (((client.subscriptions != null && type is string inOpKey6 && client.subscriptions.ContainsKey(inOpKey6))) && ((this.balance != null && type is string inOpKey7 && this.balance.ContainsKey(inOpKey7))))
+        if (((client.subscriptions != null && type != null && client.subscriptions.ContainsKey(type))) && ((this.balance != null && this.balance.ContainsKey(type))))
         {
             return;
         }
@@ -2999,8 +3038,8 @@ public partial class kucoin : ccxt.kucoin
         bool? fetchBalanceSnapshot = this.safeBool(options, "fetchBalanceSnapshot", false);
         if ((fetchBalanceSnapshot == true))
         {
-            object messageHash = add(type, ":fetchBalanceSnapshot");
-            if (!(inOp(client.futures, messageHash)))
+            string messageHash = (type + ":fetchBalanceSnapshot");
+            if (!((client.futures != null && client.futures.ContainsKey(messageHash))))
             {
                 client.future(messageHash);
                 this.spawn(this.loadBalanceSnapshot, new object[] { client, messageHash, type});
@@ -3011,9 +3050,9 @@ public partial class kucoin : ccxt.kucoin
         }
     }
 
-    public async virtual Task loadBalanceSnapshot(WebSocketClient client, object messageHash, object type)
+    public async virtual Task loadBalanceSnapshot(WebSocketClient client, string messageHash, string type)
     {
-        bool uta = ((type is "unified"));
+        bool uta = ((type == "unified"));
         Dictionary<string, object> parameters = new Dictionary<string, object>() {
             { "type", type },
             { "uta", uta },
@@ -3021,11 +3060,11 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> response = ccxt.BaseExchange.FromBalances(await this.FetchBalance(parameters));
         this.balance[(string)type] = this.extend(response, this.safeDict(this.balance, type, new Dictionary<string, object>() {}));
         // don't remove the future from the .futures cache
-        if (inOp(client.futures, messageHash))
+        if ((client.futures != null && client.futures.ContainsKey(messageHash)))
         {
-            Future future = ((Future)getValue(client.futures, messageHash));
+            Future future = (client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash) ? client.futures[messageHash] : null);
             (future as Future).resolve();
-            client.resolve(getValue(this.balance, type), add(type, ":balance"));
+            client.resolve((this.balance != null && type != null && this.balance.ContainsKey(type) ? this.balance[type] : null), (type + ":balance"));
         }
     }
 
@@ -3113,33 +3152,36 @@ public partial class kucoin : ccxt.kucoin
             requestAccountType = "contract";
         }
         IDictionary<string, object> accountsByType = this.safeDict(this.options, "accountsByType");
-        string uniformType = this.safeString(accountsByType, requestAccountType, "trade");
-        if (!((this.balance != null && this.balance.ContainsKey(uniformType))))
+        string? uniformType = this.safeString(accountsByType, requestAccountType, "trade");
+        if ((uniformType != null))
         {
-            this.balance[uniformType] = new Dictionary<string, object>() {};
+            if (!(((uniformType != null) && (this.balance != null && this.balance.ContainsKey(uniformType)))))
+            {
+                this.balance[uniformType] = new Dictionary<string, object>() {};
+            }
+            IDictionary<string, object> balance = this.safeDict(this.balance, uniformType, new Dictionary<string, object>() {});
+            balance["info"] = data;
+            Int64? timestamp = this.safeInteger2(data, "time", "timestamp");
+            balance["timestamp"] = timestamp;
+            balance["datetime"] = this.iso8601(timestamp);
+            string? code = this.safeCurrencyCode(currencyId);
+            Dictionary<string, object> account = this.account();
+            string? used = this.safeString2(data, "hold", "holdBalance");
+            string? isolatedPosMargin = ((string)this.omitZero(this.safeString(data, "isolatedPosMargin")));
+            if ((isolatedPosMargin != null))
+            {
+                used = Precise.stringAdd(used, isolatedPosMargin);
+            }
+            account["free"] = this.safeString2(data, "available", "availableBalance");
+            account["used"] = used;
+            account["total"] = this.safeString(data, "total");
+            if ((code != null))
+            {
+                balance[(string)code] = account;
+            }
+            this.balance[uniformType] = this.safeBalance(balance);
+            client.resolve((this.balance != null && uniformType != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null), (uniformType + ":balance"));
         }
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null))["info"] = data;
-        Int64? timestamp = this.safeInteger2(data, "time", "timestamp");
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null))["timestamp"] = timestamp;
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null))["datetime"] = this.iso8601(timestamp);
-        string? code = this.safeCurrencyCode(currencyId);
-        Dictionary<string, object> account = this.account();
-        string? used = this.safeString2(data, "hold", "holdBalance");
-        string? isolatedPosMargin = ((string)this.omitZero(this.safeString(data, "isolatedPosMargin")));
-        if ((isolatedPosMargin != null))
-        {
-            used = Precise.stringAdd(used, isolatedPosMargin);
-        }
-        account["free"] = this.safeString2(data, "available", "availableBalance");
-        account["used"] = used;
-        account["total"] = this.safeString(data, "total");
-        if (((uniformType != null)) && ((code != null)))
-        {
-            ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null))[(string)code] = account;
-        }
-        this.balance[uniformType] = this.safeBalance((this.balance != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null));
-        string messageHash = (uniformType + ":balance");
-        client.resolve((this.balance != null && this.balance.ContainsKey(uniformType) ? this.balance[uniformType] : null), messageHash);
     }
 
     public virtual void handleUtaBalance(WebSocketClient client, Dictionary<string, object> message)
@@ -3167,21 +3209,22 @@ public partial class kucoin : ccxt.kucoin
         {
             this.balance[type] = new Dictionary<string, object>() {};
         }
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null))["info"] = data;
+        IDictionary<string, object> balance = this.safeDict(this.balance, type, new Dictionary<string, object>() {});
+        balance["info"] = data;
         Int64? timestamp = this.safeIntegerProduct(data, "U", 0.000001);
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null))["timestamp"] = timestamp;
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null))["datetime"] = this.iso8601(timestamp);
+        balance["timestamp"] = timestamp;
+        balance["datetime"] = this.iso8601(timestamp);
         Dictionary<string, object> account = this.account();
         account["free"] = this.safeString(data, "a");
         account["used"] = this.safeString(data, "h");
         account["total"] = this.safeString(data, "b");
         if ((code != null))
         {
-            ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null))[(string)code] = account;
+            balance[(string)code] = account;
         }
-        this.balance[type] = this.safeBalance((this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null));
+        this.balance[type] = this.safeBalance(balance);
         string messageHash = (type + ":balance");
-        client.resolve((this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null), messageHash);
+        client.resolve((this.balance != null && type != null && this.balance.ContainsKey(type) ? this.balance[type] : null), messageHash);
     }
 
     /**
@@ -3193,7 +3236,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public async override Task<ccxt.Position> WatchPosition(string symbol = null, Dictionary<string, object> parameters = null)
+    public async override Task<ccxt.Position> WatchPosition(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -3204,24 +3247,24 @@ public partial class kucoin : ccxt.kucoin
         {
             await this.loadMarkets();
         }
-        object url = await this.negotiate(true);
+        string? url = await this.negotiate(true);
         Dictionary<string, object> market = this.market(symbol);
-        string topic = ("/contract/position:" + ((market.ContainsKey("id") ? market["id"] : null)));
+        string topic = ("/contract/position:" + this.safeString(market, "id", ""));
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "privateChannel", true },
         };
-        string messageHash = ("position:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        string messageHash = ("position:" + this.safeString(market, "symbol", ""));
         var client = this.client(url);
         this.setPositionCache(client, symbol);
         bool fetchPositionSnapshot = ((bool)this.handleOption("watchPosition", "fetchPositionSnapshot", true));
         bool awaitPositionSnapshot = ((bool)this.handleOption("watchPosition", "awaitPositionSnapshot", true));
-        object currentPosition = this.getCurrentPosition(symbol);
+        IDictionary<string, object> currentPosition = this.getCurrentPosition(symbol);
         if (((fetchPositionSnapshot == true)) && ((awaitPositionSnapshot == true)) && ((currentPosition == null)))
         {
             ccxt.pro.ArrayCache snapshot = ((ccxt.pro.ArrayCache)await client.future(("fetchPositionSnapshot:" + symbol)));
-            return ccxt.BaseExchange.ToPosition(snapshot);
+            return new ccxt.Position(snapshot);
         }
-        return ccxt.BaseExchange.ToPosition(await this.subscribe(url, messageHash, topic, this.extend(request, parameters)));
+        return new ccxt.Position(await this.subscribeTyped<Dictionary<string, object>>(url, messageHash, topic, this.extend(request, parameters)));
     }
 
     /**
@@ -3236,7 +3279,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {boolean} [params.uta] set to true for the unified trading account (uta)
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3244,9 +3287,9 @@ public partial class kucoin : ccxt.kucoin
             await this.loadMarkets();
         }
         bool uta = await this.isUTAEnabled();
-        (bool?, object) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchPositions", "uta", uta);
+        (bool?, IDictionary<string, object>) utaOptionparamsUtaVariable = this.handleOptionBoolAndParams(parameters, "watchPositions", "uta", uta);
         bool? utaOption = utaOptionparamsUtaVariable.Item1;
-        IDictionary<string, object> paramsUta = ((IDictionary<string, object>)utaOptionparamsUtaVariable.Item2);
+        IDictionary<string, object> paramsUta = (utaOptionparamsUtaVariable.Item2);
         string tradeType = "TRADE";
         if ((utaOption == true))
         {
@@ -3268,7 +3311,7 @@ public partial class kucoin : ccxt.kucoin
         }
         string? url = await this.getUtaUrl();
         var client = this.client(url);
-        this.setPositionsCache(client, utaOption);
+        this.setPositionsCache(client, (utaOption == true));
         bool fetchPositionSnapshot = ((bool)this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
         bool awaitPositionSnapshot = ((bool)this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
         ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.positions);
@@ -3281,7 +3324,7 @@ public partial class kucoin : ccxt.kucoin
         Dictionary<string, object> paramsExtended = this.extend(paramsUta, new Dictionary<string, object>() {
             { "tradeType", tradeType },
         });
-        object newPositions = await this.subscribePrivateUta(messageHashes, channel, channel, null, paramsExtended);
+        IList<object> newPositions = await this.subscribePrivateUtaTyped<IList<object>>(messageHashes, channel, channel, null, paramsExtended);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -3289,19 +3332,18 @@ public partial class kucoin : ccxt.kucoin
         return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true));
     }
 
-    public virtual object getCurrentPosition(string? symbol)
+    public virtual IDictionary<string, object> getCurrentPosition(string? symbol)
     {
         if ((this.positions == null))
         {
-            return null;
+            return ((IDictionary<string, object>)((object)(null)));
         }
-        object cache = (this.positions as ArrayCache).hashmap;
-        IDictionary<string, object> symbolCache = this.safeDict(cache, symbol, new Dictionary<string, object>() {});
+        IDictionary<string, object> symbolCache = this.safeDict((this.positions as ArrayCache).hashmap, symbol, new Dictionary<string, object>() {});
         List<object> values = new List<object>(symbolCache.Values);
         return this.safeDict(values, 0);
     }
 
-    public virtual void setPositionsCache(WebSocketClient client, object uta)
+    public virtual void setPositionsCache(WebSocketClient client, bool? uta)
     {
         if (!(this.isEmpty(this.positions)))
         {
@@ -3322,7 +3364,7 @@ public partial class kucoin : ccxt.kucoin
         }
     }
 
-    public async virtual Task loadPositionsSnapshot(WebSocketClient client, object messageHash, object uta)
+    public async virtual Task loadPositionsSnapshot(WebSocketClient client, string messageHash, bool? uta)
     {
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "uta", uta }, }));
         this.positions = new ArrayCacheBySymbolById();
@@ -3331,15 +3373,15 @@ public partial class kucoin : ccxt.kucoin
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)positions[i]);
             double? contracts = this.safeNumber(position, "contracts", 0);
-            if ((contracts > 0))
+            if (((contracts != null)) && ((contracts > 0)))
             {
                 cache.append(position);
             }
         }
         // don't remove the future from the .futures cache
-        if (inOp(client.futures, messageHash))
+        if ((client.futures != null && client.futures.ContainsKey(messageHash)))
         {
-            Future future = ((Future)getValue(client.futures, messageHash));
+            Future future = (client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash) ? client.futures[messageHash] : null);
             (future as Future).resolve(cache);
             client.resolve(cache, "positions");
         }
@@ -3359,18 +3401,18 @@ public partial class kucoin : ccxt.kucoin
         }
     }
 
-    public async virtual Task loadPositionSnapshot(WebSocketClient client, object messageHash, object symbol)
+    public async virtual Task loadPositionSnapshot(WebSocketClient client, string messageHash, string symbol)
     {
-        Dictionary<string, object> position = ccxt.BaseExchange.FromPosition(await this.FetchPosition(((string)symbol)));
+        Dictionary<string, object> position = ccxt.BaseExchange.FromPosition(await this.FetchPosition(symbol));
         this.positions = new ArrayCacheBySymbolById();
         ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.positions);
         cache.append(position);
         // don't remove the future from the .futures cache
-        if (inOp(client.futures, messageHash))
+        if ((client.futures != null && client.futures.ContainsKey(messageHash)))
         {
-            Future future = ((Future)getValue(client.futures, messageHash));
+            Future future = (client.futures != null && messageHash != null && client.futures.ContainsKey(messageHash) ? client.futures[messageHash] : null);
             (future as Future).resolve(cache);
-            client.resolve(position, ("position:" + (symbol)));
+            client.resolve(position, ("position:" + symbol));
         }
     }
 
@@ -3473,7 +3515,7 @@ public partial class kucoin : ccxt.kucoin
         string? marketId = this.safeString(parts, 1);
         string? symbol = this.safeSymbol(marketId, null, "");
         ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.positions);
-        object currentPosition = this.getCurrentPosition(symbol);
+        IDictionary<string, object> currentPosition = this.getCurrentPosition(symbol);
         string messageHash = ("position:" + symbol);
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> newPosition = this.parsePosition(data);
@@ -3481,13 +3523,17 @@ public partial class kucoin : ccxt.kucoin
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            if (isEqual((newPosition != null && key != null && newPosition.ContainsKey(key) ? newPosition[key] : null), null))
+            if (((newPosition != null && key != null && newPosition.ContainsKey(key) ? newPosition[key] : null) == null))
             {
                 newPosition.Remove(key);
             }
         }
         Dictionary<string, object> position = this.extend(currentPosition, newPosition);
-        cache.append(position);
+        // the cache exists once watchPosition(s) set it up
+        if ((cache != null))
+        {
+            cache.append(position);
+        }
         client.resolve(position, messageHash);
     }
 
@@ -3526,13 +3572,13 @@ public partial class kucoin : ccxt.kucoin
         string? marketId = this.safeString(data, "s");
         string? symbol = this.safeSymbol(marketId);
         ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.positions);
-        object currentPosition = this.getCurrentPosition(symbol);
+        IDictionary<string, object> currentPosition = this.getCurrentPosition(symbol);
         Dictionary<string, object> newPosition = this.parseWsUtaPosition(data);
         List<object> keys = new List<object>(newPosition.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            if (isEqual((newPosition != null && key != null && newPosition.ContainsKey(key) ? newPosition[key] : null), null))
+            if (((newPosition != null && key != null && newPosition.ContainsKey(key) ? newPosition[key] : null) == null))
             {
                 newPosition.Remove(key);
             }
@@ -3545,7 +3591,7 @@ public partial class kucoin : ccxt.kucoin
         client.resolve(this.positions, symbolMessageHash);
     }
 
-    public virtual Dictionary<string, object> parseWsUtaPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsUtaPosition(IDictionary<string, object> position, IDictionary<string, object>? market = null)
     {
         //
         //     {
@@ -3570,7 +3616,7 @@ public partial class kucoin : ccxt.kucoin
         //
         string? marketId = this.safeString(position, "s");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol", "");
         Int64? timestamp = this.safeIntegerProduct(position, "O", 0.000001);
         string? amountString = this.safeString(position, "q");
         string? size = Precise.stringAbs(amountString);
@@ -3619,7 +3665,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, object parameters = null)
+    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3629,7 +3675,7 @@ public partial class kucoin : ccxt.kucoin
         string? symbolValue = this.safeSymbol(symbol);
         string channel = "funding-fee";
         string messageHash = ("fundingRate:" + symbolValue);
-        return ccxt.BaseExchange.ToFundingRate(await this.subscribePublicUta(messageHash, channel, symbolValue, parameters));
+        return await this.subscribePublicUta<ccxt.FundingRate>(messageHash, channel, symbolValue, parameters);
     }
 
     /**
@@ -3641,7 +3687,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<object> unWatchFundingRate(string? symbol, object parameters = null)
+    public async override Task<object> unWatchFundingRate(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3659,7 +3705,7 @@ public partial class kucoin : ccxt.kucoin
             { "subMessageHashes", new List<object>() {subMessageHash} },
             { "messageHashes", new List<object>() {unSubMessageHash} },
         };
-        return await this.subscribePublicUta(unSubMessageHash, channel, symbolValue, parameters, subscription);
+        return await this.subscribePublicUta<object>(unSubMessageHash, channel, symbolValue, parameters, subscription);
     }
 
     public virtual void handleUtaFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -3681,16 +3727,16 @@ public partial class kucoin : ccxt.kucoin
         //
         IDictionary<string, object> data = this.safeDict(message, "d", new Dictionary<string, object>() {});
         Dictionary<string, object> fundingRate = this.parseWsFundingRate(data);
-        string? symbol = ((string)(fundingRate != null && fundingRate.ContainsKey("symbol") ? fundingRate["symbol"] : null));
+        string? symbol = this.safeString(fundingRate, "symbol");
         if ((symbol != null))
         {
             this.fundingRates[(string)symbol] = fundingRate;
         }
-        string messageHash = ("fundingRate:" + symbol);
-        client.resolve(fundingRate, messageHash);
+        string messageHash = ("fundingRate:" + this.safeString(fundingRate, "symbol", ""));
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
-    public virtual Dictionary<string, object> parseWsFundingRate(IDictionary<string, object> data, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseWsFundingRate(IDictionary<string, object> data, IDictionary<string, object>? market = null)
     {
         //
         //     {
@@ -3707,7 +3753,7 @@ public partial class kucoin : ccxt.kucoin
         Int64? nextFundingTimestamp = this.safeInteger(data, "nt");
         string? marketId = this.safeString(data, "s");
         string? granularity = this.safeString(data, "gl");
-        return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
+        return new Dictionary<string, object>() {
             { "info", data },
             { "symbol", this.safeSymbol(marketId, market, null, "contract") },
             { "markPrice", null },
@@ -3726,7 +3772,7 @@ public partial class kucoin : ccxt.kucoin
             { "previousFundingTimestamp", null },
             { "previousFundingDatetime", null },
             { "interval", this.parseFundingInterval(granularity) },
-        })));
+        };
     }
 
     /**
@@ -3738,7 +3784,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchMarkPrice(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchMarkPrice(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3748,7 +3794,7 @@ public partial class kucoin : ccxt.kucoin
         string? symbolValue = this.safeSymbol(symbol);
         string channel = "mark-price";
         string messageHash = ("uta:ticker:" + symbolValue);
-        return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta(messageHash, channel, symbolValue, parameters));
+        return ccxt.BaseExchange.ToTicker(await this.subscribePublicUta<object>(messageHash, channel, symbolValue, parameters));
     }
 
     /**
@@ -3760,7 +3806,7 @@ public partial class kucoin : ccxt.kucoin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<object> unWatchMarkPrice(string? symbol, object parameters = null)
+    public async override Task<object> unWatchMarkPrice(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3778,7 +3824,7 @@ public partial class kucoin : ccxt.kucoin
             { "subMessageHashes", new List<object>() {subMessageHash} },
             { "messageHashes", new List<object>() {unSubMessageHash} },
         };
-        return await this.subscribePublicUta(unSubMessageHash, channel, symbolValue, parameters, subscription);
+        return await this.subscribePublicUta<object>(unSubMessageHash, channel, symbolValue, parameters, subscription);
     }
 
     public virtual void handleSubject(WebSocketClient client, Dictionary<string, object> message)
@@ -3889,7 +3935,7 @@ public partial class kucoin : ccxt.kucoin
         client.lastPong = this.milliseconds();
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, Dictionary<string, object> message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //    {
@@ -3915,17 +3961,18 @@ public partial class kucoin : ccxt.kucoin
                 type = "private";
             }
             // Match the negotiation cache key; spot tokens can also contain "Futures".
-            if (((string)client.url).IndexOf(((string)(("connectId=" + type) + "Futures")), StringComparison.Ordinal) >= 0)
+            if (((string)client.url).IndexOf((("connectId=" + type) + "Futures"), StringComparison.Ordinal) >= 0)
             {
                 type = type + "Futures";
             }
-            ((IDictionary<string,object>)(this.options.ContainsKey("urls") ? this.options["urls"] : null))[type] = null;
+            IDictionary<string, object> urls = this.safeDict(this.options, "urls", new Dictionary<string, object>() {});
+            this.options["urls"] = this.omit(urls, type);
         }
-        this.handleErrors(1, "",((string)client.url), "", new Dictionary<string, object>() {}, data, message, new Dictionary<string, object>() {}, new Dictionary<string, object>() {});
-        return ((bool?)((object)(false)));
+        this.handleErrors(1L, "",((string)client.url), "", new Dictionary<string, object>() {},data, message, new Dictionary<string, object>() {},((string)null));
+        return false;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         string? type = this.safeString2(message, "type", "message");
         Dictionary<string, object> methods = new Dictionary<string, object>() {
@@ -3939,30 +3986,30 @@ public partial class kucoin : ccxt.kucoin
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
-        } else if ((message != null && ((IDictionary<string, object>)message).ContainsKey("T")))
+        } else if ((message != null && message.ContainsKey("T")))
         {
             this.handleSubject(client, (Dictionary<string, object>)message);
-        } else if ((message != null && ((IDictionary<string, object>)message).ContainsKey("result")))
+        } else if ((message != null && message.ContainsKey("result")))
         {
             bool? result = this.safeBool(message, "result", true);
-            if ((result != true))
+            if (result != true)
             {
-                this.handleErrorMessage(client, (Dictionary<string, object>)message);
+                this.handleErrorMessage(client, message);
             }
             this.handleSubscriptionStatus(client, (Dictionary<string, object>)message);
         }
     }
 
-    public virtual string? getMessageHash(object elementName, string? symbol = null)
+    public virtual string? getMessageHash(string elementName, string? symbol = null)
     {
         // method from kucoinfutures
         // elementName can be 'ticker', 'bidask', ...
         if ((symbol != null))
         {
-            return ((string?)((object)(add(add(elementName, ":"), symbol))));
+            return ((string?)((object)(((elementName + ":") + symbol))));
         } else
         {
-            return ((string?)((object)(add(elementName, "s@all"))));
+            return ((string?)((object)((elementName + "s@all"))));
         }
     }
 }

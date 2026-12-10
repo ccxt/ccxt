@@ -27,7 +27,7 @@ async function testFetchCurrencies (exchange: Exchange, skippedProperties: objec
         const skipMajorCurrencyCheck = ('activeMajorCurrencies' in skippedProperties);
         // loop
         for (let i = 0; i < currenciesLength; i++) {
-            const currency = values[i];
+            const currency: any = exchange.safeDict (values, i, {});
             testCurrency (exchange, skippedProperties, method, currency);
             // detailed check for deposit/withdraw
             const active = exchange.safeBool (currency, 'active');
@@ -39,8 +39,8 @@ async function testFetchCurrencies (exchange: Exchange, skippedProperties: objec
             const withdraw = exchange.safeBool (currency, 'withdraw');
             const deposit = exchange.safeBool (currency, 'deposit');
             const isMicaCompliant = exchange.safeBool (exchange.options, 'mica', false);
-            const skipUsdtForMica = (isMicaCompliant === true) && (code === 'USDT');
-            if (exchange.inArray (code, requiredActiveCurrencies) && !skipMajorCurrencyCheck && (skipUsdtForMica !== true)) {
+            const skipUsdtForMica = (isMicaCompliant) && (code === 'USDT');
+            if (exchange.inArray (code, requiredActiveCurrencies) && !skipMajorCurrencyCheck && (!skipUsdtForMica)) {
                 assert ((withdraw === true) && (deposit === true), 'Major currency ' + code + ' should have withdraw and deposit flags enabled ::: ' + exchange.json (currency));
             }
         }
@@ -58,7 +58,7 @@ function detectCurrencyConflicts (exchange: Exchange, currencyValues: any) {
     const keys = Object.keys (currencyValues);
     for (let i = 0; i < keys.length; i++) {
         const key = keys[i];
-        const currency = currencyValues[key];
+        const currency = exchange.safeDict (currencyValues, key, {});
         const code = currency['code'];
         if (!(code in ids)) {
             ids[code] = currency['id'];

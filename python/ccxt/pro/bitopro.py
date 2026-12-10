@@ -13,7 +13,7 @@ from ccxt.base.errors import ExchangeError
 
 class bitopro(ccxt.async_support.bitopro):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitopro, self).describe(), {
             'has': {
                 'ws': True,
@@ -50,7 +50,7 @@ class bitopro(ccxt.async_support.bitopro):
             },
         })
 
-    async def watch_public(self, path: str, messageHash: str, marketId: Str):
+    async def watch_public(self, path: str, messageHash: str, marketId: str):
         wsUrl = self.safe_string(self.urls['ws'], 'public')
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchPublic() has no public websocket url')
@@ -74,13 +74,15 @@ class bitopro(ccxt.async_support.bitopro):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'ORDER_BOOK' + ':' + symbolValue
-        endPart = None
-        if limit is None:
-            endPart = market['id']
-        else:
-            endPart = market['id'] + ':' + self.number_to_string(limit)
+        marketIdValue = self.safe_string(market, 'id', '')
+        limitSuffix = ''
+        if limit is not None:
+            limitString = self.number_to_string(limit)
+            if limitString is not None:
+                limitSuffix = ':' + limitString
+        endPart = marketIdValue + limitSuffix
         orderbook = await self.watch_public('order-books', messageHash, endPart)
         return orderbook.limit()
 
@@ -108,7 +110,7 @@ class bitopro(ccxt.async_support.bitopro):
         #
         marketId = self.safe_string(message, 'pair')
         market = self.safe_market(marketId, None, '_')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         event = self.safe_string(message, 'event')
         orderbook = self.safe_value(self.orderbooks, symbol)
         if orderbook is None:
@@ -135,9 +137,10 @@ class bitopro(ccxt.async_support.bitopro):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'TRADE' + ':' + symbolValue
-        trades = await self.watch_public('trades', messageHash, market['id'])
+        marketIdValue = self.safe_string(market, 'id', '')
+        trades = await self.watch_public('trades', messageHash, marketIdValue)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = trades.getLimit(symbolValue, limit)
@@ -165,7 +168,7 @@ class bitopro(ccxt.async_support.bitopro):
         #
         marketId = self.safe_string(message, 'pair')
         market = self.safe_market(marketId, None, '_')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         event = self.safe_string(message, 'event')
         rawData = self.safe_list(message, 'data', [])
         trades = self.parse_trades(rawData, market)
@@ -174,7 +177,8 @@ class bitopro(ccxt.async_support.bitopro):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             tradesCache = ArrayCache(limit)
         for i in range(0, len(trades)):
-            tradesCache.append(trades[i])
+            trade = trades[i]
+            tradesCache.append(trade)
         self.trades[symbol] = tradesCache
         if event is not None:
             messageHash = event + ':' + symbol
@@ -198,7 +202,8 @@ class bitopro(ccxt.async_support.bitopro):
         messageHash = 'USER_TRADE'
         if symbol is not None:
             market = self.market(symbol)
-            messageHash = messageHash + ':' + market['symbol']
+            symbolValue = self.safe_string(market, 'symbol', '')
+            messageHash = messageHash + ':' + symbolValue
         wsUrl = self.safe_string(self.urls['ws'], 'private')
         if wsUrl is None:
             raise ExchangeError(self.id + ' watchMyTrades() has no private websocket url')
@@ -241,7 +246,8 @@ class bitopro(ccxt.async_support.bitopro):
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
             return
-        symbol = self.symbol(base + '/' + quote)
+        marketSymbol = base + '/' + quote
+        symbol = self.symbol(marketSymbol)
         messageHash = self.safe_string(message, 'event')
         if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -281,7 +287,8 @@ class bitopro(ccxt.async_support.bitopro):
         quote = self.safe_currency_code(quoteId)
         symbol = None
         if (base is not None) and (quote is not None):
-            symbol = self.symbol(base + '/' + quote)
+            marketSymbol = base + '/' + quote
+            symbol = self.symbol(marketSymbol)
         marketResolved = self.safe_market(symbol, market)
         price = self.safe_string(trade, 'price')
         type = self.safe_string_lower(trade, 'orderType')
@@ -304,7 +311,7 @@ class bitopro(ccxt.async_support.bitopro):
         isMaker = self.safe_bool(trade, 'isMaker')
         takerOrMaker = None
         if isMaker is not None:
-            if isMaker is True:
+            if isMaker:
                 takerOrMaker = 'maker'
             else:
                 takerOrMaker = 'taker'
@@ -337,9 +344,10 @@ class bitopro(ccxt.async_support.bitopro):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'TICKER' + ':' + symbolValue
-        return await self.watch_public('tickers', messageHash, market['id'])
+        marketIdValue = self.safe_string(market, 'id', '')
+        return await self.watch_public('tickers', messageHash, marketIdValue)
 
     def handle_ticker(self, client: Client, message: dict):
         #
@@ -365,7 +373,7 @@ class bitopro(ccxt.async_support.bitopro):
             return  # some TICKER frames arrive without a pair - nothing to resolve them against
         # market-ids are lowercase in REST API and uppercase in WS API
         market = self.safe_market(marketId, None, '_')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         event = self.safe_string(message, 'event')
         result = self.parse_ticker(message, market)
         result['symbol'] = self.safe_string(market, 'symbol')  # symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
@@ -397,17 +405,19 @@ class bitopro(ccxt.async_support.bitopro):
         }
         # this.options = this.extend (defaultOptions, this.options);
         self.extend_exchange_options(defaultOptions)
-        originalHeaders = self.options['ws']['options']['headers']
+        wsOptions = self.safe_dict(self.options, 'ws', {})
+        wsInnerOptions = self.safe_dict(wsOptions, 'options', {})
+        originalHeaders = self.safe_dict(wsInnerOptions, 'headers')
         headers = {
             'X-BITOPRO-API': 'ccxt',
             'X-BITOPRO-APIKEY': self.apiKey,
             'X-BITOPRO-PAYLOAD': payload,
             'X-BITOPRO-SIGNATURE': signature,
         }
-        self.options['ws']['options']['headers'] = headers
+        wsInnerOptions['headers'] = headers
         # instantiate client
         self.client(url)
-        self.options['ws']['options']['headers'] = originalHeaders
+        wsInnerOptions['headers'] = originalHeaders
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -451,11 +461,17 @@ class bitopro(ccxt.async_support.bitopro):
         timestamp = self.safe_integer(message, 'timestamp')
         datetime = self.safe_string(message, 'datetime')
         currencies = list(data.keys())
-        result = {
-            'info': data,
-            'timestamp': timestamp,
-            'datetime': datetime,
-        }
+        # merge updates into the existing balance object instead of building a
+        # fresh one: a consumer awakened by an earlier message holds a
+        # reference to this.balance, and Client.resolve is a no-op while
+        # nobody is awaiting, so a replaced object would make updates landing
+        # in that window invisible to the consumer forever (same class as
+        # issue #26773)
+        if self.balance is None:
+            self.balance = {}
+        self.balance['info'] = data
+        self.balance['timestamp'] = timestamp
+        self.balance['datetime'] = datetime
         for i in range(0, len(currencies)):
             currency = self.safe_string(currencies, i)
             balance = self.safe_dict(data, currency, {})
@@ -465,8 +481,8 @@ class bitopro(ccxt.async_support.bitopro):
             account['free'] = self.safe_string(balance, 'available')
             account['total'] = self.safe_string(balance, 'amount')
             if code is not None:
-                result[code] = account
-        self.balance = self.safe_balance(result)
+                self.balance[code] = account
+        self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, event)
 
     def handle_message(self, client: Client, message: dict):
