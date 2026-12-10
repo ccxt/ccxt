@@ -1324,13 +1324,19 @@ export default class hyperliquid extends Exchange {
         const [ hip3Option, paramsHip3 ] = this.handleOptionBoolAndParams (paramsOmitted, 'fetchTickers', 'hip3', false);
         let hip3 = hip3Option;
         if (symbolsNormalized !== undefined) {
-            // infer from first symbol
-            const firstSymbol = this.safeString (symbolsNormalized, 0);
-            if (firstSymbol !== undefined) {
-                const market = this.market (firstSymbol);
-                if (this.safeBool (this.safeDict (market, 'info'), 'hip3', false)) {
-                    hip3 = true;
+            // the hip3 endpoint only returns hip3 markets, so use it only when every symbol is hip3
+            // otherwise a mixed list would silently lose its non-hip3 symbols
+            const symbolsLength = symbolsNormalized.length;
+            let allHip3 = symbolsLength > 0;
+            for (let i = 0; i < symbolsLength; i++) {
+                const market = this.market (symbolsNormalized[i]);
+                if (!this.safeBool (this.safeDict (market, 'info'), 'hip3', false)) {
+                    allHip3 = false;
+                    break;
                 }
+            }
+            if (allHip3) {
+                hip3 = true;
             }
         }
         if (hip3) {
