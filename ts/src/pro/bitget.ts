@@ -1470,11 +1470,20 @@ export default class bitget extends bitgetRest {
         if (!uta) {
             args['instId'] = 'default';
         }
-        const newPositions = await this.watchPrivate (uta, messageHash, subscriptionHash, args, paramsRequest);
+        await this.watchPrivate (uta, messageHash, subscriptionHash, args, paramsRequest);
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone;
+        // the cache is read after the wake because a snapshot push replaces it
+        const positionsCache: ArrayCacheBySymbolBySide = this.safeValue (this.positionsByType, instType);
         if (this.newUpdates) {
-            return newPositions;
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (newPositions, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     handlePositions (client: Client, message: Dict) {
