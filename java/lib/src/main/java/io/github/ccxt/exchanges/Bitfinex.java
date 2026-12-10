@@ -19,6 +19,7 @@ import io.github.ccxt.types.OpenInterest;
 import io.github.ccxt.types.OpenInterests;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.OrderBookL3;
 import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Position;
 import io.github.ccxt.types.Status;
@@ -126,6 +127,7 @@ public class Bitfinex extends BitfinexApi
                 put( "fetchOptionChain", false );
                 put( "fetchOrder", true );
                 put( "fetchOrderBook", true );
+                put( "fetchL3OrderBook", true );
                 put( "fetchOrderBooks", false );
                 put( "fetchOrderTrades", true );
                 put( "fetchPosition", false );
@@ -639,7 +641,7 @@ public class Bitfinex extends BitfinexApi
             put( "precisionMode", SIGNIFICANT_DIGITS );
             put( "options", new HashMap<String, Object>() {{
                 put( "fetchOrderBook", new HashMap<String, Object>() {{
-                    put( "precision", "R0" );
+                    put( "precision", "P0" );
                 }} );
                 put( "fetchCurrencies", new HashMap<String, Object>() {{
                     put( "defaultPrecision", 8 );
@@ -1511,6 +1513,29 @@ public class Bitfinex extends BitfinexApi
 
     /**
      * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    public CompletableFuture<OrderBookL3> fetchL3OrderBook(Object symbol, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchL3OrderBookCore(symbol, limit, parameters)).thenApply(OrderBookL3::new);
+    }
+
+    private Object fetchL3OrderBookCore(Object symbol, Long limit, Map<String, Object> parameters)
+    {
+
+        Object orderbook = (this.fetchOrderBookHelper("R0", (String) (symbol), limit, this.omit(parameters, "precision"))).join();
+        return orderbook;
+
+    }
+
+    /**
+     * @method
      * @name bitfinex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -1527,32 +1552,47 @@ public class Bitfinex extends BitfinexApi
     private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
     {
 
+        List<Object> precisionparamsWithoutPrecisionVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchOrderBook", "precision", "P0");
+        var precision = ((List<Object>) precisionparamsWithoutPrecisionVariable).get(0);
+        Map<String, Object> paramsWithoutPrecision = (Map<String, Object>) ((List<Object>) precisionparamsWithoutPrecisionVariable).get(1);
+        Object orderbook = (this.fetchOrderBookHelper((String) (precision), symbol, limit, paramsWithoutPrecision)).join();
+        return orderbook;
+
+    }
+
+    public CompletableFuture<Map<String, Object>> fetchOrderBookHelper(String precision, String symbol, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookHelperCore(precision, symbol, limit, parameters));
+    }
+
+    private Map<String, Object> fetchOrderBookHelperCore(String precision, String symbol, Long limit, Map<String, Object> parameters)
+    {
+
         if (java.util.Objects.equals(this.markets, null))
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        String precision = this.handleOptionString("fetchOrderBook", "precision", "R0");
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "symbol", market.get("id") );
             put( "precision", precision );
         }};
+        Boolean isL3 = (java.util.Objects.equals(this.safeString(request, "precision"), "R0")); // go transpiler fix
         if (!java.util.Objects.equals(limit, null))
         {
             request.put("len", limit);
         }
         Map<String, Object> fullRequest = this.extend(request, parameters);
         List<Object> orderbook = (this.publicGetBookSymbolPrecision(fullRequest)).join();
-        Long timestamp = this.milliseconds();
         List<Object> bids = new ArrayList<Object>(Arrays.asList());
         List<Object> asks = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> result = new HashMap<String, Object>() {{
             put( "symbol", market.get("symbol") );
-            put( "timestamp", timestamp );
-            put( "datetime", Bitfinex.this.iso8601(timestamp) );
+            put( "timestamp", null );
+            put( "datetime", null );
             put( "nonce", null );
         }};
-        Integer priceIndex = (((java.util.Objects.equals(this.safeString(fullRequest, "precision"), "R0")))) ? 1 : 0;
+        Integer priceIndex = ((Boolean.TRUE.equals(isL3))) ? 1 : 0;
         List<List<Object>> orders = this.toArray(orderbook);
         for (var i = 0; i < orders.size(); i++)
         {
@@ -1560,12 +1600,13 @@ public class Bitfinex extends BitfinexApi
             Double price = this.safeNumber(order, priceIndex, null);
             String signedAmount = this.safeString(order, 2);
             String amount = Precise.stringAbs(signedAmount);
+            List<Object> line = ((Boolean.TRUE.equals(isL3))) ? new ArrayList<Object>(Arrays.asList(price, this.parseNumber(amount), this.safeString(order, 0))) : new ArrayList<Object>(Arrays.asList(price, this.parseNumber(amount)));
             if (Precise.stringGt(signedAmount, "0"))
             {
-                bids.add(new ArrayList<Object>(Arrays.asList(price, this.parseNumber(amount))));
+                bids.add(line);
             } else
             {
-                asks.add(new ArrayList<Object>(Arrays.asList(price, this.parseNumber(amount))));
+                asks.add(line);
             }
         }
         result.put("bids", this.sortBy(bids, 0, true));
