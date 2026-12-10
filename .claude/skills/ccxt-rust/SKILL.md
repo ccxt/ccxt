@@ -7,6 +7,8 @@ description: CCXT cryptocurrency exchange library for Rust developers. Covers bo
 
 A comprehensive guide to using CCXT in Rust projects for cryptocurrency exchange integration.
 
+Use symbols from loaded markets: some expiry futures and options include a period, such as `BTC/USD:BTC-250328-Q` or `BTC/USD:BTC-250328-39000-C-M`. `BW` means biweekly and `BQ` biquarterly. Unsuffixed legacy symbols resolve only when unambiguous; relative HTX/OKX labels can change a canonical symbol.
+
 Every exchange is a single struct (`ccxt::Binance`, `ccxt::Kraken`, …) exposing the unified
 CCXT API with native Rust return types — `Ticker`, `Order`, `OrderBook`, `Market` — instead of a
 dynamic value. All methods are `async` and return `Result<T, ExchangeError>`.

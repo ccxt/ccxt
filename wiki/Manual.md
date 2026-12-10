@@ -1109,6 +1109,7 @@ Each network is an associative array (aka dictionary) with the following keys:
     'contract': false,        // whether the market is a future, a perpetual swap, or an option
     'settle':   'USDT',       // the unified currency code that the contract will settle in, only set if `contract` is true
     'settleId': 'usdt',       // the currencyId of that the contract will settle in, only set if `contract` is true
+    'period':  'Q',           // expiry period where available: D, W, BW, M, Q, BQ, S or Y
     'contractSize': 1,        // the size of one contract, only used if `contract` is true
     'linear':   true,         // the contract is a linear contract (settled in quote currency)
     'inverse':  false,        // the contract is an inverse contract (settled in base currency)
@@ -1904,6 +1905,8 @@ CCXT supports the following types of derivative contracts:
 ##### Future
 
 A future market symbol consists of the underlying currency, the quoting currency, the settlement currency and an arbitrary identifier. Most often the identifier is the settlement date of the future contract in `YYMMDD` format:
+
+Some exchanges append a period after the date, for example `BTC/USD:BTC-250328-Q` or `BTC/USDT:USDT-250328-BW`. Options append the period after the call/put marker, for example `BTC/USD:BTC-250328-39000-C-M`. The market's `period` describes the exchange's contract period where available: `D` daily, `W` weekly, `BW` biweekly, `M` monthly, `Q` quarterly, and `BQ` biquarterly. Binance uses `Q` for both current-quarter and next-quarter contracts. HTX and OKX derive futures periods from relative exchange labels; if an exchange reclassifies a contract between period categories, its canonical symbol can change even when its expiry does not. OKX options retain their existing symbols. An old period-suffixed symbol is not automatically redirected to a different period. Unrecognized or missing period labels leave the symbol unsuffixed. Legacy symbols without the period resolve through `market()` when exactly one loaded market matches; ambiguous aliases raise `BadSymbol`. Use the canonical symbol from `loadMarkets()` in preference to a legacy alias.
 
 ```javascript
 //

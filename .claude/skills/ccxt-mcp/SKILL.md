@@ -12,6 +12,8 @@ description: Official CCXT MCP (Model Context Protocol) server — connect an AI
 
 Key property: **your API keys stay on your machine and the model never sees them.** Tools reference accounts by a name you choose; credentials are never tool parameters and never appear in results.
 
+Use symbols from loaded markets: some expiry futures and options include a period, such as `BTC/USD:BTC-250328-Q` or `BTC/USD:BTC-250328-39000-C-M`. `BW` means biweekly and `BQ` biquarterly. Unsuffixed legacy symbols resolve only when unambiguous; relative HTX/OKX labels can change a canonical symbol.
+
 ## Install
 
 Requires Node.js ≥ 18. Pick the host:

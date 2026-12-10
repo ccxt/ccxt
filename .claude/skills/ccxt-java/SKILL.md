@@ -7,6 +7,8 @@ description: CCXT cryptocurrency exchange library for Java developers. Covers bo
 
 A comprehensive guide to using CCXT in Java projects for cryptocurrency exchange integration.
 
+Use symbols from loaded markets: some expiry futures and options include a period, such as `BTC/USD:BTC-250328-Q` or `BTC/USD:BTC-250328-39000-C-M`. `BW` means biweekly and `BQ` biquarterly. Unsuffixed legacy symbols resolve only when unambiguous; relative HTX/OKX labels can change a canonical symbol.
+
 ## Installation
 
 ### Via Gradle
