@@ -6,7 +6,7 @@ import Exchange from './abstract/coinone.js';
 import { BadSymbol, BadRequest, ExchangeError, ArgumentsRequired, OrderNotFound, OnMaintenance } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currencies, CurrencyInterface, DepositAddress, Dict, Int, List, Market, NullableDict, FeeString, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint } from './base/types.js';
+import type { Balances, Currencies, CurrencyInterface, DepositAddress, Dict, Int, List, Market, NullableDict, FeeString, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -417,7 +417,7 @@ export default class coinone extends Exchange {
         const tickers = this.safeList (response, 'tickers', []);
         const result: List = [];
         for (let i = 0; i < tickers.length; i++) {
-            const entry = this.safeDict (tickers, i);
+            const entry = this.safeDict (tickers, i, {});
             const id = this.safeString (entry, 'id');
             const baseId = this.safeStringUpper (entry, 'target_currency');
             const quoteId = this.safeStringUpper (entry, 'quote_currency');
@@ -1335,8 +1335,7 @@ export default class coinone extends Exchange {
             }, params));
             const payload = this.stringToBase64 (json);
             requestBody = payload;
-            const secret = this.secret.toUpperCase ();
-            const signature = this.hmac (this.encode (payload), this.encode (secret), sha512);
+            const signature = this.hmac (this.encode (payload), this.encode (this.secret.toUpperCase ()), sha512);
             requestHeaders = {
                 'Content-Type': 'application/json',
                 'X-COINONE-PAYLOAD': payload,
@@ -1348,7 +1347,7 @@ export default class coinone extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

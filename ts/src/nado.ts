@@ -90,11 +90,29 @@ export default class nado extends Exchange {
                     'public': {
                         'get': {
                             'symbols': { 'cost': 2 } as Endpoint<List>,
-                            'query': { 'cost': 1 } as Endpoint<Dict>,
+                            'query': {
+                                'cost': 2,
+                                'byType': {
+                                    'status': 1,
+                                    'contracts': 1,
+                                    'order': 1,
+                                    'subaccount_orders': 2,
+                                    'subaccount_info': 2,
+                                },
+                            } as Endpoint<Dict>,
                             'edge/query': { 'cost': 1 } as Endpoint<Dict>,
                         },
                         'post': {
-                            'query': { 'cost': 1 } as Endpoint<Dict>,
+                            'query': {
+                                'cost': 2,
+                                'byType': {
+                                    'status': 1,
+                                    'contracts': 1,
+                                    'order': 1,
+                                    'subaccount_orders': 2,
+                                    'subaccount_info': 2,
+                                },
+                            } as Endpoint<Dict>,
                             'edge/query': { 'cost': 1 } as Endpoint<Dict>,
                         },
                     },
@@ -108,23 +126,33 @@ export default class nado extends Exchange {
                     'public': {
                         'get': {
                             'assets': { 'cost': 2 } as Endpoint<List>,
-                            'pairs': { 'cost': 1 } as Endpoint<List>,
+                            'pairs': { 'cost': 2 } as Endpoint<List>,
                             'orderbook': { 'cost': 1 } as Endpoint<Dict>,
                         },
                     },
                 },
                 'archive': {
                     'post': {
-                        '': { 'cost': 1 } as Endpoint<Dict>,
+                        '': {
+                            'cost': 2,
+                            // [ base weight, rows per extra weight unit ]
+                            'byQuery': {
+                                'candlesticks': [ 2, 100 ],
+                                'events': [ 2, 10 ],
+                                'matches': [ 2, 10 ],
+                                'orders': [ 2, 20 ],
+                                'interest_and_funding': [ 5 ],
+                            },
+                        } as Endpoint<Dict>,
                     },
                 },
                 'archiveV2': {
                     'public': {
                         'get': {
-                            'tickers': { 'cost': 1 } as Endpoint<Dict>,
-                            'contracts': { 'cost': 1 } as Endpoint<Dict>,
-                            'trades': { 'cost': 1 } as Endpoint<List>,
-                            'symbols': { 'cost': 1 } as Endpoint<Dict>,
+                            'tickers': { 'cost': 2 } as Endpoint<Dict>,
+                            'contracts': { 'cost': 2 } as Endpoint<Dict>,
+                            'trades': { 'cost': 4, 'byRows': [ 2, 50 ] } as Endpoint<List>,
+                            'symbols': { 'cost': 2 } as Endpoint<Dict>,
                         },
                     },
                 },
@@ -527,14 +555,15 @@ export default class nado extends Exchange {
         const isTriggerOrder = isStopOrder || isStopLossOrder || isTakeProfitOrder;
         if (isStopOrder) {
             // the final omit drops triggerDirection from the request
-            const triggerDirection = this.safeString (this.handleTriggerDirectionAndParams (paramsRecvWindow), 0);
+            const [ triggerDirection ] = this.handleTriggerDirectionAndParams (paramsRecvWindow);
             let directionSuffix: Str = 'below';
             if (triggerDirection === 'ascending') {
                 directionSuffix = 'above';
             }
             const triggerPriceX18 = this.convertToX18 (triggerPrice);
             const priceRequirement: Dict = {};
-            priceRequirement['oracle_price_' + directionSuffix] = triggerPriceX18;
+            const oracleKey: string = 'oracle_price_' + directionSuffix;
+            priceRequirement[oracleKey] = triggerPriceX18;
             const trigger: Dict = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -555,7 +584,8 @@ export default class nado extends Exchange {
             }
             const triggerPriceX18 = this.convertToX18 (triggerPrice);
             const priceRequirement: Dict = {};
-            priceRequirement['oracle_price_' + oracleSide] = triggerPriceX18;
+            const oracleKey: string = 'oracle_price_' + oracleSide;
+            priceRequirement[oracleKey] = triggerPriceX18;
             const trigger: Dict = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -1370,7 +1400,7 @@ export default class nado extends Exchange {
         //     }
         //
         const matches: Dict[] = this.safeList (response, 'matches', []);
-        const txs = this.safeList (response, 'txs', []);
+        const txs: Dict[] = this.safeList (response, 'txs', []);
         const txsBySubmission = this.indexBy (txs, 'submission_idx');
         const trades: Trade[] = [];
         for (let i = 0; i < matches.length; i++) {
@@ -1534,10 +1564,9 @@ export default class nado extends Exchange {
             const submissionIdx = this.safeString (event, 'submission_idx');
             let tx: Dict = {};
             for (let j = 0; j < txs.length; j++) {
-                const rawTx = txs[j];
-                const txSubmissionIdx = this.safeString (rawTx, 'submission_idx');
+                const txSubmissionIdx = this.safeString (txs[j], 'submission_idx');
                 if (txSubmissionIdx === submissionIdx) {
-                    tx = rawTx;
+                    tx = txs[j];
                     break;
                 }
             }
@@ -1612,10 +1641,9 @@ export default class nado extends Exchange {
             const productId = this.safeString (position, 'product_id');
             let product: Dict = {};
             for (let j = 0; j < products.length; j++) {
-                const rawProduct = products[j];
-                const rawProductId = this.safeString (rawProduct, 'product_id');
+                const rawProductId = this.safeString (products[j], 'product_id');
                 if (rawProductId === productId) {
-                    product = rawProduct;
+                    product = products[j];
                     break;
                 }
             }
@@ -1770,10 +1798,10 @@ export default class nado extends Exchange {
             }
             const tradingStatus = this.safeString (market, 'trading_status');
             const active = (tradingStatus !== 'not_tradable');
-            const priceIncrement = this.parseX18 (this.safeString (market, 'price_increment_x18'));
-            const amountIncrement = this.parseX18 (this.safeString (market, 'size_increment'));
-            const minCost = this.parseX18 (this.safeString (market, 'min_size'));
-            markets.push (this.safeMarketStructure ({
+            const priceIncrement: Num = this.parseX18 (this.safeString (market, 'price_increment_x18'));
+            const amountIncrement: Num = this.parseX18 (this.safeString (market, 'size_increment'));
+            const minCost: Num = this.parseX18 (this.safeString (market, 'min_size'));
+            const marketEntry: Dict = {
                 'id': id,
                 'lowercaseId': undefined,
                 'symbol': symbol,
@@ -1791,11 +1819,11 @@ export default class nado extends Exchange {
                 'option': false,
                 'active': active,
                 'contract': contract,
-                'linear': contract ? true : undefined,
-                'inverse': contract ? false : undefined,
+                'linear': undefined,
+                'inverse': undefined,
                 'taker': this.parseX18 (this.safeString (market, 'taker_fee_rate_x18')),
                 'maker': this.parseX18 (this.safeString (market, 'maker_fee_rate_x18')),
-                'contractSize': contract ? 1 : undefined,
+                'contractSize': undefined,
                 'expiry': undefined,
                 'expiryDatetime': undefined,
                 'strike': undefined,
@@ -1829,7 +1857,13 @@ export default class nado extends Exchange {
                     'v2Pair': pair,
                     'v2Asset': asset,
                 }),
-            }));
+            };
+            if (contract) {
+                marketEntry['linear'] = true;
+                marketEntry['inverse'] = false;
+                marketEntry['contractSize'] = 1;
+            }
+            markets.push (this.safeMarketStructure (marketEntry));
         }
         return markets;
     }
@@ -1845,7 +1879,7 @@ export default class nado extends Exchange {
     override async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
         const response = await this.gatewayV2PublicGetAssets (params);
         const result: Dict = {};
-        const assets = this.toArray (response);
+        const assets: Dict[] = this.toArray (response);
         for (let i = 0; i < assets.length; i++) {
             const currency = this.safeValue (assets, i);
             const parsed = this.parseCurrency (currency);
@@ -1896,7 +1930,7 @@ export default class nado extends Exchange {
         //         }
         //     }
         //
-        const tickers = this.toArray (response);
+        const tickers: Dict[] = this.toArray (response);
         return this.parseTickers (tickers, symbolsNormalized);
     }
 
@@ -2023,7 +2057,7 @@ export default class nado extends Exchange {
         //     }
         //
         const fundingPayments = this.safeList (response, 'funding_payments', []);
-        const result: FundingHistory[] = [];
+        const result: Dict[] = [];
         for (let i = 0; i < fundingPayments.length; i++) {
             result.push (this.parseFundingHistory (fundingPayments[i], market));
         }
@@ -2436,7 +2470,7 @@ export default class nado extends Exchange {
         }, marketResolved);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         //     {
         //         "product_id": 1,
@@ -2483,7 +2517,7 @@ export default class nado extends Exchange {
         };
     }
 
-    parseFundingHistory (funding: Dict, market: Market = undefined) {
+    parseFundingHistory (funding: Dict, market: Market = undefined): Dict {
         //
         //     {
         //         "product_id": 2,
@@ -2684,7 +2718,7 @@ export default class nado extends Exchange {
         const postSpotBalance = this.safeDict (postSpot, 'balance', {});
         const preAmount = this.safeString (preSpotBalance, 'amount', '0');
         const postAmount = this.safeString (postSpotBalance, 'amount', '0');
-        const amount = this.parseX18 (Precise.stringAbs (Precise.stringSub (postAmount, preAmount)));
+        const amount: Num = this.parseX18 (Precise.stringAbs (Precise.stringSub (postAmount, preAmount)));
         return {
             'info': transaction,
             'id': this.safeString (transaction, 'submission_idx'),
@@ -2890,7 +2924,9 @@ export default class nado extends Exchange {
             }
             filled = this.parseX18 (Precise.stringAbs (archiveFilled));
             const costString = this.safeString (order, 'quote_filled');
-            cost = (costString === undefined) ? undefined : this.parseX18 (Precise.stringAbs (costString));
+            if (costString !== undefined) {
+                cost = this.parseX18 (Precise.stringAbs (costString));
+            }
             if ((filled !== undefined) && (cost !== undefined)) {
                 average = Precise.stringDiv (this.numberToString (cost), this.numberToString (filled));
             }
@@ -3032,7 +3068,7 @@ export default class nado extends Exchange {
         // | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         // | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
         const reduceOnly = this.safeBool (params, 'reduceOnly', false);
-        const postOnly = this.isPostOnly (false, undefined, params);
+        const postOnly = this.isPostOnly (false, false, params);
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
         let orderType = 0;
         if (timeInForce === 'IOC') {
@@ -3096,15 +3132,16 @@ export default class nado extends Exchange {
         return '0x' + this.padHex (this.intToBase16 (productId), 40);
     }
 
-    padHex (value: string, length: number, left: boolean = true): string {
+    padHex (value: string, length: int, left: boolean = true): string {
         const zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
         if (left) {
             const paddedLeft = zeros + value;
-            const start = paddedLeft.length - this.parseToInt (length);
-            return paddedLeft.slice (start, paddedLeft.length);
+            const start = paddedLeft.length - length;
+            return paddedLeft.slice (start);
         }
         const paddedRight = value + zeros;
-        return paddedRight.slice (0, length);
+        const end = this.parseToInt (length);
+        return paddedRight.slice (0, end);
     }
 
     signOrder (order: Dict, productId: Int, chainId: Str): string {
@@ -3203,6 +3240,55 @@ export default class nado extends Exchange {
         return marketId;
     }
 
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+        // the gateway weighs a query by its 'type' param, the archive by the query key of the
+        // body, and every archive weight grows with the number of rows requested
+        if ('byType' in config) {
+            const byType = config['byType'] as Dict;
+            const queryType = this.safeString (params, 'type');
+            if (queryType !== undefined) {
+                const typeCost = this.safeInteger (byType, queryType);
+                if (typeCost !== undefined) {
+                    return typeCost;
+                }
+            }
+        }
+        const byQuery = this.safeDict (config, 'byQuery');
+        if (byQuery !== undefined) {
+            const queryNames = Object.keys (byQuery);
+            for (let i = 0; i < queryNames.length; i++) {
+                const queryName = queryNames[i];
+                if (queryName in params) {
+                    const weights = this.safeList (byQuery, queryName, []);
+                    const baseWeight = this.safeInteger (weights, 0, 2);
+                    const rowsPerWeight = this.safeInteger (weights, 1);
+                    if ((rowsPerWeight === undefined) || (rowsPerWeight <= 0)) {
+                        return baseWeight;
+                    }
+                    const query = this.safeDict (params, queryName, {});
+                    let rows = this.safeInteger (query, 'limit', 100); // the archive default page
+                    const nestedLimit = this.safeDict (query, 'limit'); // the events query sends { 'raw': 100 }
+                    if (nestedLimit !== undefined) {
+                        rows = this.safeInteger (nestedLimit, 'raw', 100);
+                    }
+                    return this.sum (baseWeight, this.parseToInt (rows / rowsPerWeight));
+                }
+            }
+        }
+        const byRows = this.safeList (config, 'byRows');
+        if (byRows !== undefined) {
+            // distinct local names: the C# emitter rejects a name already used in a sibling block
+            const rowsBaseWeight = this.safeInteger (byRows, 0, 2);
+            const rowsDivisor = this.safeInteger (byRows, 1, 50);
+            if (rowsDivisor <= 0) {
+                return rowsBaseWeight;
+            }
+            const rowCount = this.safeInteger (params, 'limit', 100); // the v2 default page
+            return this.sum (rowsBaseWeight, this.parseToInt (rowCount / rowsDivisor));
+        }
+        return this.safeValue (config, 'cost', 1);
+    }
+
     override sign (path: string, api: string[] = [], method: string = 'GET', params: Dict = {}): Dict {
         let requestBody: Str = undefined;
         const endpoint = api[0];
@@ -3232,7 +3318,7 @@ export default class nado extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }

@@ -383,7 +383,7 @@ export default class hibachi extends Exchange {
         //     "underlyingDecimals": 9,
         //     "underlyingSymbol": "ETH"
         // },
-        const rows = this.safeList(response, 'futureContracts');
+        const rows = this.safeList(response, 'futureContracts', []);
         return this.parseMarkets(rows);
     }
     hardcodedCurrencies() {
@@ -542,7 +542,7 @@ export default class hibachi extends Exchange {
         //      }
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const id = this.safeString(trade, 'id');
         const price = this.safeString(trade, 'price');
         const amount = this.safeString(trade, 'quantity');
@@ -904,7 +904,7 @@ export default class hibachi extends Exchange {
             'signature': signature,
             'maxFeesPercent': this.numberToString(feeRate),
         };
-        const postOnly = this.isPostOnly(type.toUpperCase() === 'MARKET', undefined, params);
+        const postOnly = this.isPostOnly(type.toUpperCase() === 'MARKET', false, params);
         const reduceOnly = this.safeBool2(params, 'reduceOnly', 'reduce_only');
         const timeInForce = this.safeStringLower(params, 'timeInForce');
         const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
@@ -1012,9 +1012,7 @@ export default class hibachi extends Exchange {
         const market = this.market(symbol);
         const takerFee = this.safeNumber(market, 'taker', 0);
         const makerFee = this.safeNumber(market, 'maker', 0);
-        const takerFeeValue = (takerFee === undefined) ? 0 : takerFee;
-        const makerFeeValue = (makerFee === undefined) ? 0 : makerFee;
-        const feeRate = this.parseNumber(Precise.stringMax(this.numberToString(takerFeeValue), this.numberToString(makerFeeValue)));
+        const feeRate = this.parseNumber(Precise.stringMax(this.numberToString(takerFee), this.numberToString(makerFee)));
         const message = this.orderMessage(market, nonce, feeRate, type, side, amount, price);
         const signature = this.signMessage(message, this.privateKey);
         const request = {
@@ -1887,7 +1885,7 @@ export default class hibachi extends Exchange {
         }
         return this.safeLedgerEntry({
             'id': this.safeString(item, 'id'),
-            'currency': this.currency('USDT'),
+            'currency': 'USDT',
             'account': this.numberToString(this.accountId),
             'referenceAccount': referenceAccount,
             'referenceId': referenceId,
@@ -2176,7 +2174,8 @@ export default class hibachi extends Exchange {
     parseSettlements(settlements, market = undefined) {
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }

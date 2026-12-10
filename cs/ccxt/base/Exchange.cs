@@ -36,6 +36,10 @@ public partial class BaseExchange
     private void initHttpClient()
     {
         var handler = new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate };
+        if (!this.validateServerSsl)
+        {
+            handler.ServerCertificateCustomValidationCallback = (request, certificate, chain, errors) => true;
+        }
         if (this.httpProxy != null && this.httpProxy.ToString().Length > 0)
         {
             var proxy = new WebProxy(this.httpProxy.ToString());
@@ -145,12 +149,37 @@ public partial class BaseExchange
     public void handleHttpStatusCode(int code, string? reason, string? url, string? method, string body)
     {
         var codeString = code.ToString();
-        var codeInHttpExceptions = safeValue(this.httpExceptions, codeString);
-        if (codeInHttpExceptions != null)
+        if (this.httpExceptions != null && this.httpExceptions.TryGetValue(codeString, out var codeInHttpExceptions) && codeInHttpExceptions is Type exceptionType)
         {
             var errorMessage = this.id + ' ' + method + ' ' + url + ' ' + codeString + ' ' + reason + ' ' + body;
-            var Exception = NewException(codeInHttpExceptions as Type, errorMessage);
-            throw Exception;
+            if (Activator.CreateInstance(exceptionType, errorMessage) is Exception ex)
+            {
+                throw ex;
+            }
+        }
+    }
+
+    // Hand-written: instantiate the matched exception Type directly via Activator.CreateInstance.
+    public virtual void throwExactlyMatchedException(IDictionary<string, object> exact, object str, object message)
+    {
+        if (exact != null && str is string key && exact.TryGetValue(key, out var exceptionObj) && exceptionObj is Type exceptionType)
+        {
+            if (Activator.CreateInstance(exceptionType, message as string) is Exception ex)
+            {
+                throw ex;
+            }
+        }
+    }
+
+    public virtual void throwBroadlyMatchedException(IDictionary<string, object> broad, object str, object message)
+    {
+        string? broadKey = this.findBroadlyMatchedKey(broad, str);
+        if (broadKey != null && broad != null && broad.TryGetValue(broadKey, out var exceptionObj) && exceptionObj is Type exceptionType)
+        {
+            if (Activator.CreateInstance(exceptionType, message as string) is Exception ex)
+            {
+                throw ex;
+            }
         }
     }
 
@@ -269,7 +298,7 @@ public partial class BaseExchange
                     var body3 = body2 as dict;
                     var bodyList = body3.Keys;
                     foreach (string key in bodyList) {
-                        formdata.Add(new StringContent(getValue(body3, key).ToString(), Encoding.UTF8), key);
+                        formdata.Add(new StringContent(body3[key].ToString(), Encoding.UTF8), key);
                     }
                     request.Content = formdata;
                 } else {
@@ -377,7 +406,7 @@ public partial class BaseExchange
             responseBody = result; // if parsing fails, return the original result
         }
 
-        var res = handleErrors(httpStatusCode, httpStatusText, url, method, responseHeaders, result, responseBody, headers, body);
+        var res = handleErrors(httpStatusCode, httpStatusText, url, method, responseHeaders?.ToDictionary(x => x.Key, x => (object)x.Value), result, responseBody, headers, body);
         if (res == null)
             handleHttpStatusCode(httpStatusCode, httpStatusText, url, method, result);
 
@@ -515,7 +544,12 @@ public partial class BaseExchange
     }
     public int binaryLength(object binary)
     {
-        return getArrayLength(binary);
+        // callers pass a byte[] or the string `encode` hands back; anything else measures 0
+        if (binary is byte[] bytes)
+        {
+            return bytes.Length;
+        }
+        return (binary is string text) ? text.Length : 0;
     }
     // Spelled out (never the `dict` alias) so the generated overrides aligned to this signature copy
     // the same C# type token the classifier's type tables name.
@@ -544,13 +578,61 @@ public partial class BaseExchange
         };
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> SignHasDictOverride = new System.Collections.Concurrent.ConcurrentDictionary<Type, bool>();
+    private static readonly Type[] SignDictParamTypes = new Type[] { typeof(string), typeof(IList<object>), typeof(string), typeof(Dictionary<string, object>) };
+
+    private bool hasDictSignOverride()
+    {
+        Type cls = this.GetType();
+        if (SignHasDictOverride.TryGetValue(cls, out bool cached))
+        {
+            return cached;
+        }
+        System.Reflection.MethodInfo mi = cls.GetMethod("sign", SignDictParamTypes);
+        bool result = (mi != null) && (mi.DeclaringType != typeof(BaseExchange));
+        SignHasDictOverride[cls] = result;
+        return result;
+    }
+
+    private Dictionary<string, object> signEmpty()
+    {
+        return new Dictionary<string, object>() {
+            { "url", null },
+            { "method", null },
+            { "headers", null },
+            { "body", null },
+        };
+    }
+
+    // Dict-only subclasses override the Dictionary overload; list-capable subclasses override this object front directly.
+    public virtual Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    {
+        if (this.hasDictSignOverride())
+        {
+            if (parameters == null || parameters is Dictionary<string, object>)
+            {
+                return this.sign(path, api, method, (Dictionary<string, object>)parameters);
+            }
+            if (parameters is IDictionary<string, object> idict)
+            {
+                return this.sign(path, api, method, new Dictionary<string, object>(idict));
+            }
+        }
+        return this.signEmpty();
+    }
+
+    public virtual Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
+    {
+        return this.sign(path, api, method, (object)parameters);
+    }
+
     public Int64 seconds()
     {
         double res = (DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalSeconds);
         return Convert.ToInt64(res);
     }
 
-    public async virtual Task<IDictionary<string, object>> loadMarketsHelper(bool reload = false, Dictionary<string, object> parameters = null)
+    public async virtual Task<IDictionary<string, object>> loadMarketsHelper(bool reload = false, IDictionary<string, object> parameters = null)
     {
         if (!reload && this.markets != null)
         {
@@ -562,7 +644,7 @@ public partial class BaseExchange
             return ((IDictionary<string, object>)((object)(this.markets)));
         }
 
-        object currencies = null;
+        IDictionary<string, object> currencies = null;
         var has = this.has as dict;
         if (has["fetchCurrencies"] != null)
         {
@@ -574,11 +656,10 @@ public partial class BaseExchange
         return ((IDictionary<string, object>)((object)(this.setMarkets(markets, currencies))));
     }
 
-    public virtual Task<IDictionary<string, object>> loadMarkets(bool? reload2 = null, object parameters2 = null)
+    public virtual Task<IDictionary<string, object>> loadMarkets(bool? reload2 = null, IDictionary<string, object> parameters2 = null)
     {
         var reload = reload2 == true;
-        parameters2 ??= new dict();
-        var parameters = (dict)parameters2;
+        var parameters = parameters2 ?? new dict();
         if ((reload && !this.reloadingMarkets) || this.marketsLoading == null)
         {
             this.reloadingMarkets = true;
@@ -592,33 +673,33 @@ public partial class BaseExchange
         return marketsLoading;
     }
 
-    public virtual async Task<List<MarketInterface>> FetchMarkets(object parameters = null)
+    public virtual async Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
-        return ToMarketInterfaceList(this.toArray(this.markets));
+        return ToMarketInterfaceList(this.markets == null ? null : new List<object>(this.markets.Values));
     }
 
-    public virtual async Task<List<MarketInterface>> FetchMarketsWs(object parameters = null)
+    public virtual async Task<List<MarketInterface>> FetchMarketsWs(IDictionary<string, object> parameters = null)
     {
-        return ToMarketInterfaceList(this.toArray(this.markets));
+        return ToMarketInterfaceList(this.markets == null ? null : new List<object>(this.markets.Values));
     }
 
-    public virtual async Task<IDictionary<string, object>> fetchCurrencies(object parameters = null)
+    public virtual async Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         return ((IDictionary<string, object>)((object)(this.currencies)));
     }
 
-    public async Task<Currencies> FetchCurrencies(object parameters = null)
+    public async Task<Currencies> FetchCurrencies(IDictionary<string, object> parameters = null)
     {
         var res = await this.fetchCurrencies(parameters);
         return new Currencies(res);
     }
 
-    public virtual async Task<IDictionary<string, object>> fetchCurrenciesWs(object parameters = null)
+    public virtual async Task<IDictionary<string, object>> fetchCurrenciesWs(IDictionary<string, object> parameters = null)
     {
         return ((IDictionary<string, object>)((object)(this.currencies)));
     }
 
-    public async Task<Currencies> FetchCurrenciesWs(object parameters = null)
+    public async Task<Currencies> FetchCurrenciesWs(IDictionary<string, object> parameters = null)
     {
         var res = await this.fetchCurrenciesWs(parameters);
         return new Currencies(res);
@@ -639,17 +720,18 @@ public partial class BaseExchange
         return "";
     }
 
-    public List<string> unique(object obj)
+    // every path hands back distinct strings, boxed so list consumers bind without a re-box
+    public List<object> unique(object obj)
     {
         if (obj is List<string> stringList)
         {
-            return stringList.Distinct().ToList();
+            return stringList.Distinct().Select(x => (object)x).ToList();
         }
         if (obj is List<object> objectList)
         {
-             return objectList.Select(x => x.ToString()).Distinct().ToList();
+             return objectList.Select(x => x.ToString()).Distinct().Select(x => (object)x).ToList();
         }
-        return new List<string>();
+        return new List<object>();
     }
 
     public int parseTimeframe(object timeframe2)
@@ -696,6 +778,18 @@ public partial class BaseExchange
     public async Task throttle(object cost)
     {
         await (await this.throttler.throttle(cost));
+    }
+
+    public Dictionary<string, object> clone(IDictionary<string, object> o)
+    {
+        if (o == null)
+        {
+            return null;
+        }
+        var result = new dict(o.Count);
+        foreach (var kvp in o)
+            result[kvp.Key] = clone(kvp.Value);
+        return result;
     }
 
     public object clone(object o)
@@ -781,6 +875,8 @@ public partial class BaseExchange
 
     public async Task Close(bool cleanInstanceCache = false)
     {
+        // a derived exchange stops its own background loops here (e.g. scheduled keep-alive requests)
+        this.beforeClose();
         // ##### language-specific cleanup of WS & REST resources #####
         // [WS]
         var tasks = new List<Task>();
@@ -844,26 +940,23 @@ public partial class BaseExchange
         return (defaultValue == null) ? null : Convert.ToDouble(defaultValue, CultureInfo.InvariantCulture);
     }
 
-    public object convertToBigInt(object value)
+    public BigInteger convertToBigInt(object value)
     {
-        // mirrors TS BigInt(value): produce a real big integer so ABI/eth encoders receive a
-        // numeric value (a decimal string would otherwise be misparsed as hex and overflow)
-        if (value is BigInteger)
+        // mirrors TS BigInt(value): always return a concrete BigInteger so all ABI/eth/starknet/modPow
+        // consumers receive a uniform numeric value without boxing or hex-string branching
+        if (value is BigInteger bi)
         {
-            return value;
+            return bi;
         }
-        if (value is string)
+        if (value is string str)
         {
-            var str = (string)value;
             if (str.StartsWith("0x") || str.StartsWith("0X"))
             {
-                // hex strings pass through unchanged — the stark/eth helpers parse hex
-                // themselves (extended's pedersen chain expects the string form)
-                return value;
+                return BigInteger.Parse("0" + str.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             }
-            return BigInteger.Parse(str);
+            return BigInteger.Parse(str, CultureInfo.InvariantCulture);
         }
-        return new BigInteger(Convert.ToInt64(value));
+        return new BigInteger(Convert.ToInt64(value, CultureInfo.InvariantCulture));
     }
 
     public bool valueIsDefined(object value)
@@ -871,27 +964,48 @@ public partial class BaseExchange
         return value != null;
     }
 
-    public object arraySlice(object array, object first, object second = null)
+    // byte[] receivers (signing seeds) keep their byte[] / List<byte> slices
+    public object arraySlice(byte[] byteArray, object first, object second = null)
+    {
+        var firstInt = Convert.ToInt32(first);
+        if (second == null)
+        {
+            if (firstInt < 0)
+            {
+                var index = byteArray.Length + firstInt;
+                index = index < 0 ? 0 : index;
+                return byteArray[index..].ToList();
+            }
+            return byteArray[firstInt..].ToList();
+        }
+        var secondInt2 = Convert.ToInt32(second);
+        return byteArray[firstInt..secondInt2];
+    }
+
+    // typed lists keep their element type; same ranges, throws and fresh copy as the object overload
+    public List<T> arraySlice<T>(IList<T> array, object first, object second = null)
+    {
+        var count = array.Count; // a null array throws NullReferenceException, as the object overload does
+        var firstInt = Convert.ToInt32(first);
+        T[] items = (array is ccxt.pro.ArrayCache && array is ccxt.pro.SlimConcurrentList<T> cache) ? cache.ToArray() : array.ToArray();
+        if (second == null)
+        {
+            if (firstInt < 0)
+            {
+                var index = items.Length + firstInt;
+                index = index < 0 ? 0 : index;
+                return items[index..].ToList();
+            }
+            return items[firstInt..].ToList();
+        }
+        var secondInt = Convert.ToInt32(second);
+        return items[firstInt..secondInt].ToList();
+    }
+
+    public List<object> arraySlice(object array, object first, object second = null)
     {
         // to do; improve this implementation to handle ArrayCache (thread-safe) better
         var firstInt = Convert.ToInt32(first);
-
-        if (array is byte[])
-        {
-            var byteArray = (byte[])array;
-            if (second == null)
-            {
-                if (firstInt < 0)
-                {
-                    var index = byteArray.Length + firstInt;
-                    index = index < 0 ? 0 : index;
-                    return byteArray[index..].ToList();
-                }
-                return byteArray[firstInt..].ToList();
-            }
-            var secondInt2 = Convert.ToInt32(second);
-            return byteArray[firstInt..secondInt2];
-        }
 
         // a typed core hands back List<Dictionary<string, object>> / List<string> / List<T>;
         // List<T> is invariant so none of those IS an IList<object> - re-box through the
@@ -1022,8 +1136,8 @@ public partial class BaseExchange
         );
         var account = createSafeDictionary();
         account["privateKey"] = privatekey.ToString("x");
-        account["publicKey"] = add("0x", publicKey.ToString("x"));
-        account["address"] = add("0x", accountAddress.ToString("x"));
+        account["publicKey"] = "0x" + publicKey.ToString("x");
+        account["address"] = "0x" + accountAddress.ToString("x");
         return account;
     }
 
@@ -1074,7 +1188,7 @@ public partial class BaseExchange
         return StarknetPoseidon.HashMany(data).ToString();
     }
 
-    public object starknetEncodeStructuredData(object domain2, object messageTypes2, object messageData2, object address)
+    public string starknetEncodeStructuredData(object domain2, object messageTypes2, object messageData2, object address)
     {
         var domain = domain2 as IDictionary<string, object>;
         var messageTypes = messageTypes2 as IDictionary<string, object>;
@@ -1226,7 +1340,8 @@ public partial class BaseExchange
 
     public void delay(object timeout2, object methodName, object[] args = null)
     {
-        Task.Delay(Convert.ToInt32(timeout2)).ContinueWith((t) => spawn(methodName, args));
+        // Task.Delay rejects negatives; JS setTimeout treats them as 0
+        Task.Delay(Math.Max(0, Convert.ToInt32(timeout2))).ContinueWith((t) => spawn(methodName, args));
     }
     public void setProperty(object obj, object property, object defaultValue = null)
     {
@@ -1275,7 +1390,7 @@ public partial class BaseExchange
         return defaultValue;
     }
 
-    public object fixStringifiedJsonMembers(object content2)
+    public string fixStringifiedJsonMembers(object content2)
     {
         var content = (string)content2;
         var modified = content.Replace('\\', ' ');
@@ -1348,9 +1463,17 @@ public partial class BaseExchange
     {
         var length = Convert.ToInt32(length2);
         var bytes = new byte[length];
-        var rng = new Random();
-        rng.NextBytes(bytes);
-        return Convert.ToBase64String(bytes);
+        using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        // hex, same as ts/php (callers like interactivebrokers prefix it with '0x' and parse it as a number)
+        var sb = new StringBuilder(length * 2);
+        foreach (var b in bytes)
+        {
+            sb.Append(b.ToString("x2"));
+        }
+        return sb.ToString();
     }
 
     public void extendExchangeOptions(object options2)
@@ -1363,6 +1486,106 @@ public partial class BaseExchange
     public System.Collections.Concurrent.ConcurrentDictionary<string, object> convertToSafeDictionary(object obj)
     {
         return new System.Collections.Concurrent.ConcurrentDictionary<string, object>((IDictionary<string, object>)obj);
+    }
+
+    // reads a PEM-encoded DH parameters file (DER SEQUENCE { INTEGER prime, INTEGER generator }) and returns the prime as a hex string
+    public string readDhParam(object path)
+    {
+        var pem = this.readFile(path);
+        var der = Convert.FromBase64String(Regex.Replace(pem, @"-----[^-]+-----|\s", ""));
+        var pos = 0;
+        Func<int> readByte = () =>
+        {
+            if (pos >= der.Length)
+            {
+                throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
+            }
+            return der[pos++];
+        };
+        Func<int> readLen = () =>
+        {
+            var len = readByte();
+            if ((len & 0x80) != 0)
+            {
+                var n = len & 0x7f;
+                len = 0;
+                for (var i = 0; i < n; i++)
+                {
+                    len = (len << 8) | readByte();
+                }
+            }
+            return len;
+        };
+        Func<string> readInt = () =>
+        {
+            if (readByte() != 0x02)
+            {
+                throw new ExchangeError(this.id + " readDhParam() expected INTEGER while reading DH_param file");
+            }
+            var len = readLen();
+            if (pos + len > der.Length)
+            {
+                throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
+            }
+            var sb = new StringBuilder(len * 2);
+            for (var i = pos; i < pos + len; i++)
+            {
+                sb.Append(der[i].ToString("x2"));
+            }
+            pos += len;
+            var hex = sb.ToString();
+            return hex.StartsWith("00") ? hex.Substring(2) : hex; // strip sign byte
+        };
+        if (readByte() != 0x30)
+        {
+            throw new ExchangeError(this.id + " readDhParam() expected SEQUENCE while reading DH_param file");
+        }
+        readLen();
+        var prime = readInt();
+        readInt(); // generator
+        return prime;
+    }
+
+    private static BigInteger toUnsignedBigInteger(object value)
+    {
+        if (value is BigInteger bi)
+        {
+            return bi;
+        }
+        if (value is string str)
+        {
+            if (str.StartsWith("0x") || str.StartsWith("0X"))
+            {
+                // leading zero keeps BigInteger.Parse from reading the top bit as a sign
+                return BigInteger.Parse("0" + str.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            }
+            return BigInteger.Parse(str, CultureInfo.InvariantCulture);
+        }
+        return new BigInteger(Convert.ToInt64(value, CultureInfo.InvariantCulture));
+    }
+
+    public BigInteger modPow(object b, object exponent, object modulus)
+    {
+        return BigInteger.ModPow(toUnsignedBigInteger(b), toUnsignedBigInteger(exponent), toUnsignedBigInteger(modulus));
+    }
+
+    // big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
+    public byte[] bigToBytes(object value)
+    {
+        var hex = toUnsignedBigInteger(value).ToString("x").TrimStart('0');
+        if (hex.Length == 0)
+        {
+            hex = "0";
+        }
+        if ((hex.Length % 2) == 1)
+        {
+            hex = "0" + hex;
+        }
+        if (Convert.ToInt32(hex.Substring(0, 1), 16) >= 8)
+        {
+            hex = "00" + hex; // prepend the sign byte
+        }
+        return this.base16ToBinary(hex);
     }
 
     // a present option value of another type is a user error: throw instead of coercing
@@ -1422,9 +1645,20 @@ public partial class BaseExchange
         return isWs ? (IDictionary<string, object>)new System.Collections.Concurrent.ConcurrentDictionary<string, object>() : new dict();
     }
 
+    // typed-row twin for caches declared with a typed element (ohlcvs)
+    public IDictionary<string, V> createSafeDictionary<V>(bool isWs = false)
+    {
+        return isWs ? (IDictionary<string, V>)new System.Collections.Concurrent.ConcurrentDictionary<string, V>() : new Dictionary<string, V>();
+    }
+
     public IDictionary<string, object> mapToSafeMap(object obj)
     {
         return (IDictionary<string, object>)obj;
+    }
+
+    public IDictionary<string, List<object>> mapToSafeMap(IDictionary<string, List<object>> obj)
+    {
+        return obj;
     }
 
     public IDictionary<string, object> safeMapToMap(object obj)
@@ -1540,7 +1774,7 @@ public partial class BaseExchange
             {
                 var message = PushDataV3ApiWrapper.Parser.ParseFrom(bytes);
                 string json = Google.Protobuf.JsonFormatter.Default.Format(message);
-                var dict = this.parseJson(json);
+                var dict = JsonHelper.Deserialize(json);
                 return dict;
             }
             catch (Exception e)

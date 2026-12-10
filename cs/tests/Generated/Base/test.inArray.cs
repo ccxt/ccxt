@@ -16,6 +16,6 @@ public partial class BaseTest
             Assert(exchange.inArray(1, array));
             Assert(exchange.inArray(2, array));
             Assert(exchange.inArray(3, array));
-            Assert(!isTrue(exchange.inArray(4, array)));
+            Assert(!exchange.inArray(4, array));
         }
 }

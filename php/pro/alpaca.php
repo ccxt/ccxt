@@ -112,7 +112,7 @@ class alpaca extends \ccxt\async\alpaca {
         //    ]
         //
         $ticker = $this->parse_ticker($message);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         $tickerSymbol = $this->safe_string($ticker, 'symbol', '');
         $messageHash = 'ticker:' . $tickerSymbol;
         if ($symbol !== null) {
@@ -213,11 +213,12 @@ class alpaca extends \ccxt\async\alpaca {
         //
         $marketId = $this->safe_string($message, 'S');
         $symbol = $this->safe_symbol($marketId);
-        $stored = $this->safe_value($this->ohlcvs, $symbol);
+        $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
+        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), '1m');
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
             $stored = new ArrayCacheByTimestamp($limit);
-            $this->ohlcvs[$symbol] = $stored;
+            $this->ohlcvs[$symbol]['1m'] = $stored;
         }
         $parsed = $this->parse_ohlcv($message);
         $stored->append($parsed);
@@ -671,7 +672,8 @@ class alpaca extends \ccxt\async\alpaca {
                 'key' => $this->apiKey,
                 'secret' => $this->secret,
             );
-            if ($url === $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading')) {
+            $tradingUrl = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading');
+            if ($url === $tradingUrl) {
                 // this auth request is being deprecated in test environment
                 $request = array(
                     'action' => 'authenticate',
@@ -686,7 +688,7 @@ class alpaca extends \ccxt\async\alpaca {
         return Async\await($future);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        "T": "error",

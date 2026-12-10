@@ -62,7 +62,7 @@ class lbank(ccxt.async_support.lbank):
             },
         })
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         self.lock_id()
         previousValue = self.safe_integer(self.options, 'requestId', 0)
         newValue = self.sum(previousValue, 1)
@@ -99,7 +99,8 @@ class lbank(ccxt.async_support.lbank):
         # lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         # so the subscription is cleaned up as soon as the request is sent
         self.clean_cache(subscription)
-        self.clean_unsubscription(client, subHash, 'unsubscribe:' + subHash)
+        unsubHash = 'unsubscribe:' + subHash
+        self.clean_unsubscription(client, subHash, unsubHash)
         return True
 
     async def fetch_ohlcv_ws(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
@@ -204,7 +205,8 @@ class lbank(ccxt.async_support.lbank):
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [[market['symbol'], timeframe]],
         }
-        return await self.un_subscribe('ohlcv:' + market['symbol'] + ':' + timeframeId, request, subscription, params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        return await self.un_subscribe('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params)
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -263,7 +265,25 @@ class lbank(ccxt.async_support.lbank):
         watchOHLCVOptions = self.safe_dict(self.options, 'watchOHLCV', {})
         timeframes = self.safe_dict(watchOHLCVOptions, 'timeframes', {})
         records = self.safe_list(message, 'records')
-        if records is not None:  # from request
+        timeframeId = ''
+        messageHash = ''
+        if records is not None:
+            timeframeId = self.safe_string(message, 'kbar', '')
+            messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId
+        else:  # from subscription
+            timeframeId = self.safe_string(self.safe_dict(message, 'kbar', {}), 'slot', '')
+            messageHash = 'ohlcv:' + symbol + ':' + timeframeId
+            if not (messageHash in client.subscriptions):
+                # a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
+                return
+        timeframe = self.find_timeframe(timeframeId, timeframes)
+        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
+        if stored is None:
+            limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+            stored = ArrayCacheByTimestamp(limit)
+            self.ohlcvs[symbol][timeframe] = stored
+        if records is not None:
             rawOHLCV = self.safe_list(records, 0, [])
             parsed = [
                 self.safe_integer(rawOHLCV, 0),
@@ -273,21 +293,9 @@ class lbank(ccxt.async_support.lbank):
                 self.safe_number(rawOHLCV, 4),
                 self.safe_number(rawOHLCV, 5),
             ]
-            timeframeId = self.safe_string(message, 'kbar', '')
-            timeframe = self.find_timeframe(timeframeId, timeframes)
-            ohlcvsForSymbol = self.safe_dict(self.ohlcvs, symbol, {})
-            self.ohlcvs[symbol] = ohlcvsForSymbol
-            stored = self.safe_value(ohlcvsForSymbol, timeframe)
-            if stored is None:
-                limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                stored = ArrayCacheByTimestamp(limit)
-                ohlcvsForSymbol[timeframe] = stored
             stored.append(parsed)
-            messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId
-            client.resolve(stored, messageHash)
-        else:  # from subscription
+        else:
             rawOHLCV = self.safe_dict(message, 'kbar', {})
-            timeframeId = self.safe_string(rawOHLCV, 'slot', '')
             datetime = self.safe_string(rawOHLCV, 't')
             parsed = [
                 self.parse8601(datetime),
@@ -297,20 +305,8 @@ class lbank(ccxt.async_support.lbank):
                 self.safe_number(rawOHLCV, 'c'),
                 self.safe_number(rawOHLCV, 'v'),
             ]
-            messageHash = 'ohlcv:' + symbol + ':' + timeframeId
-            if not (messageHash in client.subscriptions):
-                # a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
-                return
-            timeframe = self.find_timeframe(timeframeId, timeframes)
-            ohlcvsForSymbol = self.safe_dict(self.ohlcvs, symbol, {})
-            self.ohlcvs[symbol] = ohlcvsForSymbol
-            stored = self.safe_value(ohlcvsForSymbol, timeframe)
-            if stored is None:
-                limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
-                stored = ArrayCacheByTimestamp(limit)
-                ohlcvsForSymbol[timeframe] = stored
             stored.append(parsed)
-            client.resolve(stored, messageHash)
+        client.resolve(stored, messageHash)
 
     async def fetch_ticker_ws(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -522,7 +518,8 @@ class lbank(ccxt.async_support.lbank):
             'topic': 'trades',
             'symbols': [market['symbol']],
         }
-        return await self.un_subscribe('trades:' + market['symbol'], request, subscription, params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        return await self.un_subscribe('trades:' + symbolValue, request, subscription, params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -637,20 +634,19 @@ class lbank(ccxt.async_support.lbank):
         key = await self.authenticate(params)
         url = self.urls['api']['ws']
         messageHash = None
-        pair = 'all'
         symbolResolved = None if (symbol is None) else self.symbol(symbol)
+        message = {
+            'action': 'subscribe',
+            'subscribe': 'orderUpdate',
+            'subscribeKey': key,
+            'pair': 'all',
+        }
         if symbol is None:
             messageHash = 'orders:all'
         else:
             market = self.market(symbol)
             messageHash = 'orders:' + market['symbol']
-            pair = market['id']
-        message = {
-            'action': 'subscribe',
-            'subscribe': 'orderUpdate',
-            'subscribeKey': key,
-            'pair': pair,
-        }
+            message['pair'] = market['id']
         request = self.deep_extend(message, params)
         orders = await self.watch(url, messageHash, request, messageHash, request)
         return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limit, True)
@@ -948,7 +944,7 @@ class lbank(ccxt.async_support.lbank):
         #
         marketId = self.safe_string(message, 'pair')
         symbol = self.safe_symbol(marketId)
-        orderBook = self.safe_value(message, 'depth', message)
+        orderBook = self.safe_dict(message, 'depth', message)
         datetime = self.safe_string(message, 'TS')
         timestamp = self.parse8601(datetime)
         # let orderbook = this.safeValue (this.orderbooks, symbol);
@@ -962,7 +958,7 @@ class lbank(ccxt.async_support.lbank):
         messageHash = 'fetchOrderbook:' + symbol
         client.resolve(orderbook, messageHash)
 
-    def handle_error_message(self, client: Client, message: dict):
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        SERVER: 'V2',
@@ -974,6 +970,7 @@ class lbank(ccxt.async_support.lbank):
         errMsg = self.safe_string(message, 'message', '')
         error = ExchangeError(self.id + ' ' + errMsg)
         client.reject(error)
+        return False
 
     async def handle_ping(self, client: Client, message: dict):
         #
@@ -1056,7 +1053,10 @@ class lbank(ccxt.async_support.lbank):
                     result = self.safe_string(response, 'result')
                     if result != 'true':
                         raise ExchangeError(self.id + ' failed to refresh the SubscribeKey')
-                    client.subscriptions['authenticated']['expires'] = self.sum(now, 3300000)  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': self.safe_string(authenticated, 'key'),
+                        'expires': self.sum(now, 3300000),  # SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    }
             # settle the flight through the client so that every write to the
             # futures map happens inside the base class
             client.resolve(self.safe_string(self.safe_dict(client.subscriptions, 'authenticated'), 'key'), messageHash)

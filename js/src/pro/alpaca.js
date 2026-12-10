@@ -99,7 +99,7 @@ export default class alpaca extends alpacaRest {
         //    ]
         //
         const ticker = this.parseTicker(message);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         const tickerSymbol = this.safeString(ticker, 'symbol', '');
         const messageHash = 'ticker:' + tickerSymbol;
         if (symbol !== undefined) {
@@ -193,11 +193,12 @@ export default class alpaca extends alpacaRest {
         //
         const marketId = this.safeString(message, 'S');
         const symbol = this.safeSymbol(marketId);
-        let stored = this.safeValue(this.ohlcvs, symbol);
+        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), '1m');
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            this.ohlcvs[symbol] = stored;
+            this.ohlcvs[symbol]['1m'] = stored;
         }
         const parsed = this.parseOHLCV(message);
         stored.append(parsed);
@@ -622,7 +623,8 @@ export default class alpaca extends alpacaRest {
                 'key': this.apiKey,
                 'secret': this.secret,
             };
-            if (url === this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading')) {
+            const tradingUrl = this.safeString(this.safeDict(this.urls['api'], 'ws'), 'trading');
+            if (url === tradingUrl) {
                 // this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',

@@ -780,9 +780,8 @@ export default class derive extends Exchange {
         const [maxPages, paramsMaxPages] = this.handleOptionIntegerAndParams(params, 'getMarketsPaginated', 'maxMarketPages', 25);
         const [pageSize, paramsOmitted] = this.handleOptionIntegerAndParams(paramsMaxPages, 'getMarketsPaginated', 'maxMarketsPerPage', 1000);
         for (let i = 0; i < maxPages; i++) {
-            const page = i + 1;
             const requestExtension = {
-                'page': page,
+                'page': i + 1,
                 'page_size': pageSize,
             };
             const requestExtended = this.extend(this.extend(request, requestExtension), paramsOmitted); // nested because the csharp base defines extend with two arguments only
@@ -1268,7 +1267,7 @@ export default class derive extends Exchange {
         const settlements = this.safeList(result, 'settlements', []);
         const parsed = this.parseSettlements(settlements, market);
         const sorted = this.sortBy(parsed, 'timestamp');
-        const symbolResolved = (market !== undefined) ? market['symbol'] : undefined;
+        const symbolResolved = this.safeString(market, 'symbol');
         return this.filterBySymbolSinceLimit(sorted, symbolResolved, since, limit);
     }
     parseSettlement(settlement, market = undefined) {
@@ -1311,7 +1310,8 @@ export default class derive extends Exchange {
     parseSettlements(settlements, market = undefined) {
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }
@@ -1531,13 +1531,13 @@ export default class derive extends Exchange {
         let result = [];
         for (let i = 0; i < tradesArray.length; i++) {
             const rawTrade = tradesArray[i];
-            const isFetchTrades = !('order_id' in rawTrade);
+            const isFetchTrades = (this.safeString(rawTrade, 'order_id') === undefined);
             const liquidityRole = this.safeString(rawTrade, 'liquidity_role');
             if (isFetchTrades && (liquidityRole === 'maker')) {
                 // skip maker trades
                 continue;
             }
-            const parsed = this.parseTrade(rawTrade, market);
+            const parsed = this.parseTrade(this.safeDict(tradesArray, i, {}), market);
             const trade = this.extend(parsed, params);
             result.push(trade);
         }
@@ -1587,10 +1587,10 @@ export default class derive extends Exchange {
             limitResolved = this.parseToInt(limit);
         }
         if (limitResolved > 5000) {
-            limitResolved = this.parseToInt(5000);
+            limitResolved = 5000;
         }
         const span = this.parseToInt(limitResolved * duration);
-        const windowStart = this.parseToInt(untilSeconds - span);
+        const windowStart = untilSeconds - span;
         let start = windowStart;
         let end = untilSeconds;
         if (since !== undefined) {
@@ -3591,9 +3591,10 @@ export default class derive extends Exchange {
             if (Precise.stringGt(used, totalUsdc)) {
                 used = totalUsdc;
             }
-            usdcAccount['used'] = used;
-            usdcAccount['free'] = Precise.stringSub(totalUsdc, used);
-            result['USDC'] = usdcAccount;
+            result['USDC'] = this.extend(usdcAccount, {
+                'used': used,
+                'free': Precise.stringSub(totalUsdc, used),
+            });
         }
         return this.safeBalance(result);
     }
@@ -3769,7 +3770,8 @@ export default class derive extends Exchange {
         const transfers = this.safeList(result, 'transfers', []);
         const parsed = [];
         for (let i = 0; i < transfers.length; i++) {
-            parsed.push(this.parseTransfer(this.safeDict(transfers, i, {})));
+            const transfer = this.extend(this.parseTransfer(this.safeDict(transfers, i, {})), {});
+            parsed.push(transfer);
         }
         const sorted = this.sortBy(parsed, 'timestamp');
         return this.filterByCurrencySinceLimit(sorted, code, since, limit);

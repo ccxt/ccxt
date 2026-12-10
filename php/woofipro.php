@@ -741,7 +741,8 @@ class woofipro extends Exchange {
             if ($parsed === null) {
                 throw new ExchangeError($this->id . ' fetchCurrencies() could not resolve parsed');
             }
-            $result[$parsed['code']] = $parsed;
+            $parsedCode = $this->safe_string($parsed, 'code', '');
+            $result[$parsedCode] = $parsed;
         }
         return $result;
     }
@@ -806,7 +807,7 @@ class woofipro extends Exchange {
         ));
     }
 
-    public function parse_token_and_fee_temp(array $item, string $feeTokenKey, string $feeAmountKey) {
+    public function parse_token_and_fee_temp(array $item, string $feeTokenKey, string $feeAmountKey): ?array {
         $feeCost = $this->safe_string($item, $feeAmountKey);
         $fee = null;
         if ($feeCost !== null) {
@@ -848,15 +849,15 @@ class woofipro extends Exchange {
         //         "is_maker": "1"
         //     }
         //
-        $isFromFetchOrder = (is_array($trade) && array_key_exists('id' ?? '', $trade));
+        $isFromFetchOrder = ($this->safe_string($trade, 'id') !== null);
         $timestamp = $this->safe_integer($trade, 'executed_timestamp');
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string($trade, 'executed_price');
         $amount = $this->safe_string($trade, 'executed_quantity');
         $order_id = $this->safe_string($trade, 'order_id');
-        $fee = $this->parse_token_and_fee_temp($trade, 'fee_asset', 'fee');
+        $fee = $this->parse_token_and_fee_temp($this->extend(array(), $trade), 'fee_asset', 'fee');
         $side = $this->safe_string_lower($trade, 'side');
         $id = $this->safe_string($trade, 'id');
         $takerOrMaker = null;
@@ -924,7 +925,7 @@ class woofipro extends Exchange {
         return $this->parse_trades($rows, $market, $since, $limit);
     }
 
-    public function parse_funding_rate(mixed $fundingRate, ?array $market = null): array {
+    public function parse_funding_rate(?array $fundingRate, ?array $market = null): array {
         //
         //         {
         //             "symbol":"PERP_AAVE_USDT",
@@ -1710,7 +1711,7 @@ class woofipro extends Exchange {
         $clientOrderId = $this->omit_zero($this->safe_string_2($order, 'client_order_id', 'clientOrderId')); // Somehow, this always returns 0 for limit order
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string_2($order, 'order_price', 'price');
         $amount = $this->safe_string_2($order, 'order_quantity', 'quantity'); // This is base amount
         $cost = $this->safe_string_2($order, 'order_amount', 'amount'); // This is quote amount
@@ -1723,7 +1724,7 @@ class woofipro extends Exchange {
         $side = $this->safe_string_lower($order, 'side');
         $filled = $this->safe_string_n($order, array( 'total_executed_quantity', 'totalExecutedQuantity', 'executed_quantity', 'executed' ));
         $average = $this->omit_zero($this->safe_string_2($order, 'average_executed_price', 'averageExecutedPrice'));
-        $fee = $this->safe_value_2($order, 'total_fee', 'totalFee');
+        $fee = $this->safe_number_2($order, 'total_fee', 'totalFee');
         $feeCurrency = $this->safe_string_2($order, 'fee_asset', 'feeAsset');
         $transactions = $this->safe_list($order, 'Transactions');
         $triggerPrice = $this->safe_number($order, 'triggerPrice');
@@ -1845,11 +1846,11 @@ class woofipro extends Exchange {
         $hasStopLoss = ($stopLoss !== null);
         $hasTakeProfit = ($takeProfit !== null);
         $algoType = $this->safe_string($params, 'algoType');
-        $paramsChildOrders = $this->safe_value($params, 'childOrders');
+        $paramsChildOrders = $this->safe_list($params, 'childOrders');
         $isConditional = $triggerPrice !== null || $hasStopLoss || $hasTakeProfit || ($paramsChildOrders !== null);
         $isMarket = $orderType === 'MARKET';
         $timeInForce = $this->safe_string_lower($params, 'timeInForce');
-        $postOnly = $this->is_post_only($isMarket, null, $params);
+        $postOnly = $this->is_post_only($isMarket, false, $params);
         $orderQtyKey = $isConditional ? 'quantity' : 'order_quantity';
         $priceKey = $isConditional ? 'price' : 'order_price';
         $typeKey = $isConditional ? 'type' : 'order_type';
@@ -2011,8 +2012,8 @@ class woofipro extends Exchange {
             $marketId = $this->safe_string($rawOrder, 'symbol');
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $triggerPrice = $this->safe_string_2($orderParams, 'triggerPrice', 'stopPrice');
             $stopLoss = $this->safe_dict($orderParams, 'stopLoss');
@@ -2081,7 +2082,7 @@ class woofipro extends Exchange {
         if ($triggerPrice !== null) {
             $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
         }
-        $paramsChildOrders = $this->safe_value($params, 'childOrders');
+        $paramsChildOrders = $this->safe_list($params, 'childOrders');
         $isConditional = ($triggerPrice !== null) || ($paramsChildOrders !== null);
         $orderQtyKey = $isConditional ? 'quantity' : 'order_quantity';
         $priceKey = $isConditional ? 'price' : 'order_price';
@@ -2102,7 +2103,7 @@ class woofipro extends Exchange {
             $orderType = strtoupper($type);
             $timeInForce = $this->safe_string_lower($paramsOmitted, 'timeInForce');
             $isMarket = $orderType === 'MARKET';
-            $postOnly = $this->is_post_only($isMarket, null, $paramsOmitted);
+            $postOnly = $this->is_post_only($isMarket, false, $paramsOmitted);
             if ($postOnly) {
                 $request['order_type'] = 'POST_ONLY';
             } elseif ($timeInForce === 'fok') {
@@ -2385,7 +2386,7 @@ class woofipro extends Exchange {
         if ($parsedOrders === null) {
             $parsedOrders = array();
         }
-        return $this->parse_order($parsedOrders, $market);
+        return $this->parse_order($this->extend(array(), $parsedOrders), $market);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2697,7 +2698,7 @@ class woofipro extends Exchange {
         return $this->parse_balance($data);
     }
 
-    public function get_asset_history_rows(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): mixed {
+    public function get_asset_history_rows(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -2745,7 +2746,8 @@ class woofipro extends Exchange {
         // }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return array( $currency, $this->safe_list($data, 'rows', array()) );
+        $rows = $this->safe_list($data, 'rows', array());
+        return $rows;
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -2796,9 +2798,11 @@ class woofipro extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
          */
-        $currencyRows = $this->get_asset_history_rows($code, $since, $limit, $params);
-        $currency = $this->safe_value($currencyRows, 0);
-        $rows = $this->safe_list($currencyRows, 1);
+        $rows = $this->get_asset_history_rows($code, $since, $limit, $params);
+        $currency = null;
+        if ($code !== null) {
+            $currency = $this->currency($code);
+        }
         return $this->parse_ledger($rows, $currency, $since, $limit, $params);
     }
 
@@ -2897,9 +2901,11 @@ class woofipro extends Exchange {
          * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
         $request = array();
-        $currencyRows = $this->get_asset_history_rows($code, $since, $limit, $this->extend($request, $params));
-        $currency = $this->safe_value($currencyRows, 0);
-        $rows = $this->safe_list($currencyRows, 1);
+        $rows = $this->get_asset_history_rows($code, $since, $limit, $this->extend($request, $params));
+        $currency = null;
+        if ($code !== null) {
+            $currency = $this->currency($code);
+        }
         //
         //     {
         //         "rows":[],
@@ -2911,11 +2917,7 @@ class woofipro extends Exchange {
         //         "success":true
         //     }
         //
-        $rowsList = array();
-        if ($rows !== null) {
-            $rowsList = $rows;
-        }
-        return $this->parse_transactions($rowsList, $currency, $since, $limit, $params);
+        return $this->parse_transactions($rows, $currency, $since, $limit, $params);
     }
 
     public function get_withdraw_nonce($params = array()): ?float {
@@ -3093,7 +3095,8 @@ class woofipro extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marginModes = $this->fetch_margin_modes(array( $market['symbol'] ), $params);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $marginModes = $this->fetch_margin_modes(array( $marketSymbol ), $params);
         $marginMode = $this->safe_dict($marginModes, $market['symbol']);
         if ($marginMode === null) {
             throw new BadSymbol($this->id . ' fetchMarginMode() did not return a margin mode for ' . $market['symbol']);
@@ -3506,8 +3509,15 @@ class woofipro extends Exchange {
                     $brokerId = $this->safe_string($this->options, 'brokerId', 'CCXT');
                     if ($path === 'batch-order') {
                         $ordersList = $this->safe_list($requestParams, 'orders', array());
+                        $taggedOrders = array();
+                        $hasOrders = false;
                         for ($i = 0; $i < count($ordersList); $i++) {
-                            $requestParams['orders'][$i]['order_tag'] = $brokerId;
+                            $orderRow = $this->extend($ordersList[$i], array( 'order_tag' => $brokerId ));
+                            $taggedOrders[] = $orderRow;
+                            $hasOrders = true;
+                        }
+                        if ($hasOrders) {
+                            $requestParams['orders'] = $taggedOrders;
                         }
                     } else {
                         $requestParams['order_tag'] = $brokerId;
@@ -3518,10 +3528,8 @@ class woofipro extends Exchange {
             $auth = '';
             $ts = (string) $this->nonce();
             $url .= $pathWithParams;
-            $apiKey = $this->apiKey;
-            if (mb_strpos($this->apiKey, 'ed25519:') === false) {
-                $apiKey = 'ed25519:' . $this->apiKey;
-            }
+            $hasKeyPrefix = mb_strpos($this->apiKey, 'ed25519:') !== false;
+            $apiKey = ($hasKeyPrefix) ? $this->apiKey : ('ed25519:' . $this->apiKey);
             $authHeaders = array(
                 'orderly-account-id' => $this->accountId,
                 'orderly-key' => $apiKey,
@@ -3554,7 +3562,7 @@ class woofipro extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

@@ -2,7 +2,7 @@
 
 # -----------------------------------------------------------------------------
 
-__version__ = '4.5.92'
+__version__ = '4.5.97'
 
 # -----------------------------------------------------------------------------
 
@@ -118,7 +118,7 @@ class BaseExchange(SyncExchange):
 
         if self.ssl_context is None:
             # Create our SSL context object with our CA cert file
-            self.ssl_context = ssl.create_default_context(cafile=self.cafile) if self.verify else self.verify
+            self.ssl_context = ssl.create_default_context(cafile=self.cafile) if (self.verify and self.validateServerSsl) else False
             if (self.ssl_context and self.safe_bool(self.options, 'include_OS_certificates', False)):
                 os_default_paths = ssl.get_default_verify_paths()
                 if os_default_paths.cafile and os_default_paths.cafile != self.cafile:
@@ -135,6 +135,8 @@ class BaseExchange(SyncExchange):
     async def close(self, clean_instance_data=False):
         # set before the first await, a lazy open() during close() would leak a session
         self.closed_by_user = True
+        # a derived exchange stops its own background loops here (e.g. scheduled keep-alive requests)
+        self.before_close()
         # ##### language-specific cleanup of WS & REST resources #####
         # [WS]
         await self.close_ws_clients()
@@ -232,6 +234,8 @@ class BaseExchange(SyncExchange):
             del request_headers[content_type_key]
         final_session = proxy_session if proxy_session is not None else self.session
         session_method = getattr(final_session, method.lower())
+        # per-request override, the cached session/connector may have been built while validation was on
+        request_kwargs = {} if self.validateServerSsl else {'ssl': False}
 
         http_response = None
         http_status_code = None
@@ -245,7 +249,8 @@ class BaseExchange(SyncExchange):
                                       # which can hang indefinitely on stale keep-alive connections that a proxy
                                       # or cdn silently closed, see https://github.com/ccxt/ccxt/issues/27468
                                       timeout=aiohttp.ClientTimeout(total=(self.timeout / 1000), sock_connect=(self.timeout / 1000), sock_read=(self.timeout / 1000)),
-                                      proxy=final_proxy) as response:
+                                      proxy=final_proxy,
+                                      **request_kwargs) as response:
                 http_response = await response.text(errors='replace')
                 # CIMultiDictProxy
                 raw_headers = response.headers
@@ -390,6 +395,10 @@ class BaseExchange(SyncExchange):
     async def sleep(self, milliseconds):
         return await asyncio.sleep(milliseconds / 1000)
 
+    async def init_file_system(self):
+        # file io is synchronous in python, nothing to load before the first read_file call
+        return None
+
     def spawn(self, method, *args):
         def callback(asyncio_future):
             # a cancelled task (e.g. a background snapshot fetch cancelled on close or
@@ -447,6 +456,7 @@ class BaseExchange(SyncExchange):
                 'throttle': Throttler(self.tokenBucket, self.asyncio_loop),
                 'asyncio_loop': self.asyncio_loop,
                 'decompressBinary': self.safe_bool(self.options, 'decompressBinary', True),
+                'validateServerSsl': self.validateServerSsl,
             }, ws_options)
             # we use aiohttp instead of fastClient now because of this
             # https://github.com/ccxt/ccxt/pull/25995
@@ -624,7 +634,7 @@ class BaseExchange(SyncExchange):
             pass
         else:
             # server disconnected a working connection
-            if client.url in self.clients:
+            if self.clients.get(client.url) is client:
                 del self.clients[client.url]
 
     async def close_ws_clients(self):
@@ -753,7 +763,7 @@ class BaseExchange(SyncExchange):
 
     async def watch_my_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}):
         if self.has['watchMyLiquidationsForSymbols'] is not None and self.has['watchMyLiquidationsForSymbols'] is not False:
-            return self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
+            return await self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
         raise NotSupported(self.id + ' watchMyLiquidations() is not supported yet')
 
     async def watch_my_liquidations_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}):
@@ -880,7 +890,7 @@ class BaseExchange(SyncExchange):
     async def fetch_long_short_ratio_history(self, symbol: Str = None, timeframe: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         raise NotSupported(self.id + ' fetchLongShortRatioHistory() is not supported yet')
 
-    async def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Num = None, limit: Num = None, params: dict = {}):
+    async def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         """
         fetches the history of margin added or reduced from contract isolated positions
         :param str [symbol]: unified market symbol
@@ -904,7 +914,7 @@ class BaseExchange(SyncExchange):
     async def fetch_open_interests(self, symbols: Strings = None, params: dict = {}):
         raise NotSupported(self.id + ' fetchOpenInterests() is not supported yet')
 
-    async def sign_in(self, params={}):
+    async def sign_in(self, params: dict = {}):
         raise NotSupported(self.id + ' signIn() is not supported yet')
 
     async def fetch_payment_methods(self, params: dict = {}):
@@ -952,7 +962,7 @@ class BaseExchange(SyncExchange):
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}):
         raise NotSupported(self.id + ' watchOHLCV() is not supported yet')
 
-    async def fetch_web_endpoint(self, method: str, endpointMethod: object, returnAsJson: object, startRegex: Str = None, endRegex: Str = None):
+    async def fetch_web_endpoint(self, method: str, endpointMethod: object, returnAsJson: bool, startRegex: Str = None, endRegex: Str = None):
         options = self.safe_value(self.options, method, {})
         muteOnFailure = self.safe_bool(options, 'webApiMuteFailure', True)
         try:
@@ -972,18 +982,26 @@ class BaseExchange(SyncExchange):
                         raise e
                 if shouldBreak:
                     break  # this is needed because of GO
-            content = response
-            if content is None:
+            if response is None:
                 raise NullResponse(self.id + ' fetchWebEndpoint() returned empty content')
+            if not isinstance(response, str):
+                if (startRegex is not None) or (endRegex is not None):
+                    raise BadResponse(self.id + ' fetchWebEndpoint() returned non-string content')
+                return response
+            content = response
             if startRegex is not None:
                 splitted_by_start = content.split(startRegex)
+                startLen = len(splitted_by_start)
+                if startLen < 2:
+                    raise NullResponse(self.id + ' fetchWebEndpoint() returned empty content')
                 content = splitted_by_start[1]  # we need second part after start
-            if content is None:
-                raise NullResponse(self.id + ' fetchWebEndpoint() returned empty content')
             if endRegex is not None:
                 splitted_by_end = content.split(endRegex)
+                endLen = len(splitted_by_end)
+                if endLen < 1:
+                    raise NullResponse(self.id + ' fetchWebEndpoint() returned empty content')
                 content = splitted_by_end[0]  # we need first part after start
-            if (returnAsJson is True) and (isinstance(content, str)):
+            if returnAsJson is True:
                 jsoned = self.parse_json(content.strip())  # content should be trimmed before json parsing
                 if (jsoned is not None) and (jsoned is not None):
                     return jsoned  # if parsing was not successfull, exception should be thrown
@@ -1000,13 +1018,14 @@ class BaseExchange(SyncExchange):
         if self.has['fetchTradingLimits'] is not None and self.has['fetchTradingLimits'] is not False:
             if reload or not ('limitsLoaded' in self.options):
                 response = await self.fetch_trading_limits(symbols)
-                symbolsArray = self.require_value(symbols, 'loadTradingLimits() requires a symbols argument')
+                if symbols is None:
+                    raise ArgumentsRequired(self.id + ' loadTradingLimits() requires a symbols argument')
                 markets = self.markets
                 if markets is None:
                     raise ExchangeError(self.id + ' markets not loaded')
-                for i in range(0, len(symbolsArray)):
-                    symbol = symbolsArray[i]
-                    markets[symbol] = self.deep_extend(markets[symbol], response[symbol])
+                for i in range(0, len(symbols)):
+                    symbol = symbols[i]
+                    markets[symbol] = self.deep_extend(markets[symbol], response[symbol], {})
                 self.options['limitsLoaded'] = self.milliseconds()
         return self.markets
 
@@ -1033,7 +1052,8 @@ class BaseExchange(SyncExchange):
                 self.set_last_request(request)
                 response = await self.fetch(request['url'], request['method'], request['headers'], request['body'])
                 if fetchData is not None:
-                    fetchData['response']['body'] = response
+                    responseData = {'body': response}
+                    fetchData['response'] = responseData
                     self.add_fetch_cache(fetchData)
                 return response
             except Exception as e:
@@ -1118,7 +1138,7 @@ class BaseExchange(SyncExchange):
         fees = await self.fetch_deposit_withdraw_fees([code], params)
         return self.safe_dict(fees, code)
 
-    async def fetch_cross_borrow_rate(self, code: str, params={}):
+    async def fetch_cross_borrow_rate(self, code: str, params: dict = {}):
         await self.load_markets()
         if self.has['fetchBorrowRates'] is None or self.has['fetchBorrowRates'] is False:
             raise NotSupported(self.id + ' fetchCrossBorrowRate() is not supported yet')
@@ -1423,7 +1443,7 @@ class BaseExchange(SyncExchange):
     async def fetch_paginated_call_dynamic(self, method: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}, maxEntriesPerRequest: Int = None, removeRepeated=True):
         maxCallsPaginationCalls, paramsPaginationCalls = self.handle_option_integer_and_params(params, method, 'paginationCalls', 10)
         maxRetriesOption, paramsMaxRetries = self.handle_option_integer_and_params(paramsPaginationCalls, method, 'maxRetries', 3)
-        removeRepeatedOption, paramsRemoveRepeated = self.handle_option_and_params(paramsMaxRetries, method, 'removeRepeated', removeRepeated)
+        removeRepeatedOption, paramsRemoveRepeated = self.handle_option_bool_and_params(paramsMaxRetries, method, 'removeRepeated', removeRepeated)
         paginationDirection, paramsPaginationDirection = self.handle_option_string_and_params(paramsRemoveRepeated, method, 'paginationDirection', 'backward')
         paginationTimestamp = None
         result = []
@@ -1445,7 +1465,7 @@ class BaseExchange(SyncExchange):
                     response = await getattr(self, method)(symbol, None, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
                     responseLength = len(response)
                     if self.verbose:
-                        backwardMessage = 'Dynamic pagination call ' + self.number_to_string(i + 1) + ' method ' + method + ' response length ' + str(responseLength)
+                        backwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
                             backwardMessage += ' timestamp ' + self.number_to_string(paginationTimestamp)
                         self.log(backwardMessage)
@@ -1464,10 +1484,10 @@ class BaseExchange(SyncExchange):
                         break
                 else:
                     # do it forwards, starting from the since
-                    response = await getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
-                    responseLength = len(response)
+                    forwardResponse = await getattr(self, method)(symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest)
+                    responseLength = len(forwardResponse)
                     if self.verbose:
-                        forwardMessage = 'Dynamic pagination call ' + self.number_to_string(i + 1) + ' method ' + method + ' response length ' + str(responseLength)
+                        forwardMessage = 'Dynamic pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
                         if paginationTimestamp is not None:
                             forwardMessage += ' timestamp ' + self.number_to_string(paginationTimestamp)
                         self.log(forwardMessage)
@@ -1475,8 +1495,8 @@ class BaseExchange(SyncExchange):
                         shouldBreak = True
                         break
                     errors = 0
-                    result = self.array_concat(result, response)
-                    last = self.safe_dict(response, responseLength - 1)
+                    result = self.array_concat(result, forwardResponse)
+                    last = self.safe_dict(forwardResponse, responseLength - 1)
                     lastTimestamp = self.safe_integer(last, 'timestamp', 0)
                     if lastTimestamp is None:
                         shouldBreak = True
@@ -1547,7 +1567,7 @@ class BaseExchange(SyncExchange):
         if until is not None:
             if since is None:
                 raise ArgumentsRequired(self.id + ' fetchPaginatedCallDeterministic() requires a since argument when until is set')
-            requiredCalls = int(math.ceil((until - since)) / step)
+            requiredCalls = self.parse_to_int(int(math.ceil((until - since)) / step))
             if requiredCalls > maxCallsLimit:
                 raise BadRequest(self.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + str(maxCallsLimit) + ' required calls is ' + str(requiredCalls))
         for i in range(0, maxCallsLimit):
@@ -1586,7 +1606,7 @@ class BaseExchange(SyncExchange):
                     paramsOmitted[cursorSent] = cursorValue
                 response = None
                 if method == 'fetchAccounts':
-                    response = await getattr(self, method)(paramsOmitted)
+                    response = await self.fetch_accounts(paramsOmitted)
                 elif method == 'getLeverageTiersPaginated' or method == 'fetchPositions':
                     response = await getattr(self, method)(symbol, paramsOmitted)
                 elif method == 'fetchOpenInterestHistory':
@@ -1603,9 +1623,7 @@ class BaseExchange(SyncExchange):
                     raise NullResponse(self.id + ' fetchPaginatedCallCursor() returned empty response')
                 responseLength = len(response)
                 if self.verbose:
-                    cursorString = ''
-                    if cursorValue is not None:
-                        cursorString = str(cursorValue)
+                    cursorString = self.safe_string(paramsOmitted, cursorSent, '')
                     cursorMessage = 'Cursor pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength) + ' cursor ' + cursorString
                     self.log(cursorMessage)
                 if responseLength == 0:
@@ -1659,8 +1677,7 @@ class BaseExchange(SyncExchange):
                 errors = 0
                 responseLength = len(response)
                 if self.verbose:
-                    iteration = (i + 1)
-                    incrementalMessage = 'Incremental pagination call ' + str(iteration) + ' method ' + method + ' response length ' + str(responseLength)
+                    incrementalMessage = 'Incremental pagination call ' + (i + str(1)) + ' method ' + method + ' response length ' + str(responseLength)
                     self.log(incrementalMessage)
                 if responseLength == 0:
                     shouldBreak = True
@@ -2083,6 +2100,8 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' createTriggerOrderWs() is not supported yet')
 
     async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' editOrderWs() requires an amount argument')
         await self.cancelOrderWs(id, symbol)
         return await self.createOrderWs(symbol, type, side, amount, price, params)
 
@@ -2145,11 +2164,11 @@ class Exchange(BaseExchange):
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}):
         raise NotSupported(self.id + ' fetchOrderBook() is not supported yet')
 
-    async def fetch_rest_order_book_safe(self, symbol: object, limit: Int = None, params: dict = {}):
-        fetchSnapshotMaxRetries = self.handle_option('watchOrderBook', 'maxRetries', 3)
+    async def fetch_rest_order_book_safe(self, symbol: str, limit: Int = None, params: dict = {}):
+        fetchSnapshotMaxRetries, fetchParams = self.handle_option_integer_and_params(params, 'watchOrderBook', 'maxRetries', 3)
         for i in range(0, fetchSnapshotMaxRetries):
             try:
-                orderBook = await self.fetch_order_book(symbol, limit, params)
+                orderBook = await self.fetch_order_book(symbol, limit, fetchParams)
                 return orderBook
             except Exception as e:
                 if (i + 1) == fetchSnapshotMaxRetries:
@@ -2184,6 +2203,8 @@ class Exchange(BaseExchange):
         return await self.editOrder(id, symbol, 'limit', side, amount, price, params)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}):
+        if amount is None:
+            raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument')
         await self.cancel_order(id, symbol)
         return await self.create_order(symbol, type, side, amount, price, params)
 
@@ -2246,7 +2267,7 @@ class Exchange(BaseExchange):
         order = await self.fetchOrder(id, symbol, params)
         return self.safe_string(order, 'status')
 
-    async def fetch_unified_order(self, order: object, params: dict = {}):
+    async def fetch_unified_order(self, order: Order, params: dict = {}):
         return await self.fetchOrder(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), params)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}):
@@ -2317,7 +2338,7 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        if (self.options['createMarketBuyOrderRequiresPrice'] is True) or (self.has['createMarketBuyOrderWithCost'] is not None and self.has['createMarketBuyOrderWithCost'] is not False):
+        if self.safe_bool(self.options, 'createMarketBuyOrderRequiresPrice', False) or (self.has['createMarketBuyOrderWithCost'] is not None and self.has['createMarketBuyOrderWithCost'] is not False):
             return await self.create_order(symbol, 'market', 'buy', cost, 1, params)
         raise NotSupported(self.id + ' createMarketBuyOrderWithCost() is not supported yet')
 
@@ -2329,7 +2350,7 @@ class Exchange(BaseExchange):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        if (self.options['createMarketSellOrderRequiresPrice'] is True) or (self.has['createMarketSellOrderWithCost'] is not None and self.has['createMarketSellOrderWithCost'] is not False):
+        if self.safe_bool(self.options, 'createMarketSellOrderRequiresPrice', False) or (self.has['createMarketSellOrderWithCost'] is not None and self.has['createMarketSellOrderWithCost'] is not False):
             return await self.create_order(symbol, 'market', 'sell', cost, 1, params)
         raise NotSupported(self.id + ' createMarketSellOrderWithCost() is not supported yet')
 
@@ -2451,7 +2472,7 @@ class Exchange(BaseExchange):
         raise NotSupported(self.id + ' cancelAllOrders() is not supported yet')
 
     async def cancel_unified_order(self, order: Order, params: dict = {}):
-        return await self.cancel_order(self.safe_string(order, 'id'), self.safe_string(order, 'symbol'), params)
+        return await self.cancel_order(self.safe_string(order, 'id', ''), self.safe_string(order, 'symbol'), params)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
         if (self.has['fetchOpenOrders'] is not None and self.has['fetchOpenOrders'] is not False) and (self.has['fetchClosedOrders'] is not None and self.has['fetchClosedOrders'] is not False):

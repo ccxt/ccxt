@@ -2,7 +2,7 @@
 import lbankRest from '../lbank.js';
 import { BadRequest, ExchangeError, NetworkError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Balances, Dict, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade } from '../base/types.js';
+import type { Balances, Dict, Int, List, Market, OHLCV, Order, OrderBook, Str, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -57,7 +57,7 @@ export default class lbank extends lbankRest {
         });
     }
 
-    requestId (): number {
+    requestId (): int {
         this.lockId ();
         const previousValue = this.safeInteger (this.options, 'requestId', 0);
         const newValue = this.sum (previousValue, 1);
@@ -100,7 +100,8 @@ export default class lbank extends lbankRest {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache (subscription);
-        this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription (client, subHash, unsubHash);
         return true;
     }
 
@@ -215,7 +216,8 @@ export default class lbank extends lbankRest {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [ [ market['symbol'], timeframe ] ],
         };
-        return await this.unSubscribe ('ohlcv:' + market['symbol'] + ':' + timeframeId, request, subscription, params);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        return await this.unSubscribe ('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -275,7 +277,28 @@ export default class lbank extends lbankRest {
         const watchOHLCVOptions = this.safeDict (this.options, 'watchOHLCV', {});
         const timeframes = this.safeDict (watchOHLCVOptions, 'timeframes', {});
         const records = this.safeList (message, 'records');
-        if (records !== undefined) {  // from request
+        let timeframeId = '';
+        let messageHash = '';
+        if (records !== undefined) {
+            timeframeId = this.safeString (message, 'kbar', '');
+            messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId;
+        } else {  // from subscription
+            timeframeId = this.safeString (this.safeDict (message, 'kbar', {}), 'slot', '');
+            messageHash = 'ohlcv:' + symbol + ':' + timeframeId;
+            if (!(messageHash in client.subscriptions)) {
+                // a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
+                return;
+            }
+        }
+        const timeframe = this.findTimeframe (timeframeId, timeframes);
+        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
+        let stored = this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe);
+        if (stored === undefined) {
+            const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
+            stored = new ArrayCacheByTimestamp (limit);
+            this.ohlcvs[symbol][timeframe as string] = stored;
+        }
+        if (records !== undefined) {
             const rawOHLCV = this.safeList (records, 0, []);
             const parsed = [
                 this.safeInteger (rawOHLCV, 0),
@@ -285,22 +308,9 @@ export default class lbank extends lbankRest {
                 this.safeNumber (rawOHLCV, 4),
                 this.safeNumber (rawOHLCV, 5),
             ];
-            const timeframeId = this.safeString (message, 'kbar', '');
-            const timeframe = this.findTimeframe (timeframeId, timeframes);
-            const ohlcvsForSymbol: Dict = this.safeDict (this.ohlcvs, symbol, {});
-            this.ohlcvs[symbol] = ohlcvsForSymbol;
-            let stored = this.safeValue (ohlcvsForSymbol, timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                ohlcvsForSymbol[timeframe as string] = stored;
-            }
             stored.append (parsed);
-            const messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId;
-            client.resolve (stored, messageHash);
-        } else {  // from subscription
+        } else {
             const rawOHLCV = this.safeDict (message, 'kbar', {});
-            const timeframeId = this.safeString (rawOHLCV, 'slot', '');
             const datetime = this.safeString (rawOHLCV, 't');
             const parsed = [
                 this.parse8601 (datetime),
@@ -310,23 +320,9 @@ export default class lbank extends lbankRest {
                 this.safeNumber (rawOHLCV, 'c'),
                 this.safeNumber (rawOHLCV, 'v'),
             ];
-            const messageHash = 'ohlcv:' + symbol + ':' + timeframeId;
-            if (!(messageHash in client.subscriptions)) {
-                // a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
-                return;
-            }
-            const timeframe = this.findTimeframe (timeframeId, timeframes);
-            const ohlcvsForSymbol: Dict = this.safeDict (this.ohlcvs, symbol, {});
-            this.ohlcvs[symbol] = ohlcvsForSymbol;
-            let stored = this.safeValue (ohlcvsForSymbol, timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-                stored = new ArrayCacheByTimestamp (limit);
-                ohlcvsForSymbol[timeframe as string] = stored;
-            }
             stored.append (parsed);
-            client.resolve (stored, messageHash);
         }
+        client.resolve (stored, messageHash);
     }
 
     /**
@@ -550,7 +546,8 @@ export default class lbank extends lbankRest {
             'topic': 'trades',
             'symbols': [ market['symbol'] ],
         };
-        return await this.unSubscribe ('trades:' + market['symbol'], request, subscription, params);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        return await this.unSubscribe ('trades:' + symbolValue, request, subscription, params);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -675,23 +672,22 @@ export default class lbank extends lbankRest {
         const key = await this.authenticate (params);
         const url = this.urls['api']['ws'];
         let messageHash: Str = undefined;
-        let pair = 'all';
         const symbolResolved: Str = (symbol === undefined) ? undefined : this.symbol (symbol);
+        const message: Dict = {
+            'action': 'subscribe',
+            'subscribe': 'orderUpdate',
+            'subscribeKey': key,
+            'pair': 'all',
+        };
         if (symbol === undefined) {
             messageHash = 'orders:all';
         } else {
             const market = this.market (symbol);
             messageHash = 'orders:' + market['symbol'];
-            pair = market['id'] as string;
+            message['pair'] = market['id'];
         }
-        const message: Dict = {
-            'action': 'subscribe',
-            'subscribe': 'orderUpdate',
-            'subscribeKey': key,
-            'pair': pair,
-        };
         const request = this.deepExtend (message, params);
-        const orders = await this.watch (url, messageHash, request, messageHash, request);
+        const orders: ArrayCacheBySymbolById = await this.watch (url, messageHash, request, messageHash, request);
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limit, true);
     }
 
@@ -1002,7 +998,7 @@ export default class lbank extends lbankRest {
         //
         const marketId = this.safeString (message, 'pair');
         const symbol = this.safeSymbol (marketId);
-        const orderBook = this.safeValue (message, 'depth', message);
+        const orderBook: Dict = this.safeDict (message, 'depth', message);
         const datetime = this.safeString (message, 'TS');
         const timestamp = this.parse8601 (datetime);
         // let orderbook = this.safeValue (this.orderbooks, symbol);
@@ -1018,7 +1014,7 @@ export default class lbank extends lbankRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //    {
         //        SERVER: 'V2',
@@ -1030,6 +1026,7 @@ export default class lbank extends lbankRest {
         const errMsg = this.safeString (message, 'message', '');
         const error = new ExchangeError (this.id + ' ' + errMsg);
         client.reject (error);
+        return false;
     }
 
     async handlePing (client: Client, message: Dict) {
@@ -1122,7 +1119,10 @@ export default class lbank extends lbankRest {
                     if (result !== 'true') {
                         throw new ExchangeError (this.id + ' failed to refresh the SubscribeKey');
                     }
-                    client.subscriptions['authenticated']['expires'] = this.sum (now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': this.safeString (authenticated, 'key'),
+                        'expires': this.sum (now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    };
                 }
             }
             // settle the flight through the client so that every write to the

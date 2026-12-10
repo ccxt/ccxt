@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -39,35 +40,37 @@ public final class PredictionEvent extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionEvent(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.title = TypeHelper.safeString(data, "title");
-        this.description = TypeHelper.safeString(data, "description");
-        this.slug = TypeHelper.safeString(data, "slug");
-        this.category = TypeHelper.safeString(data, "category");
-        Object tagsRaw = TypeHelper.safeValue(data, "tags");
-        if (tagsRaw instanceof List<?> tagsList) {
-            this.tags = ((List<Object>) tagsList).stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        this.title = this.raw.get("title") instanceof String s && !s.isEmpty() ? s : null;
+        this.description = this.raw.get("description") instanceof String s && !s.isEmpty() ? s : null;
+        this.slug = this.raw.get("slug") instanceof String s && !s.isEmpty() ? s : null;
+        this.category = this.raw.get("category") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("tags") instanceof List<?> tagsList) {
+            this.tags = tagsList.stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());
         }
-        Object marketsRaw = TypeHelper.safeValue(data, "markets");
-        if (marketsRaw instanceof List<?> marketsList) {
-            this.markets = ((List<Object>) marketsList).stream().map(PredictionMarket::new).collect(Collectors.toList());
+        if (this.raw.get("markets") instanceof List<?> marketsList) {
+            this.markets = marketsList.stream().map(PredictionMarket::new).collect(Collectors.toList());
         }
-        this.mutuallyExclusive = TypeHelper.safeBool(data, "mutuallyExclusive");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.resolved = TypeHelper.safeBool(data, "resolved");
-        this.volume = TypeHelper.safeFloat(data, "volume");
-        this.liquidity = TypeHelper.safeFloat(data, "liquidity");
-        this.created = TypeHelper.safeInteger(data, "created");
-        this.createdDatetime = TypeHelper.safeString(data, "createdDatetime");
-        this.end = TypeHelper.safeInteger(data, "end");
-        this.endDatetime = TypeHelper.safeString(data, "endDatetime");
-        this.image = TypeHelper.safeString(data, "image");
-        this.url = TypeHelper.safeString(data, "url");
-        this.resolutionSource = TypeHelper.safeString(data, "resolutionSource");
-        this.lastUpdatedAt = TypeHelper.safeInteger(data, "lastUpdatedAt");
-        this.lastUpdatedAtDatetime = TypeHelper.safeString(data, "lastUpdatedAtDatetime");
-        this.info = TypeHelper.getInfo(data);
+        this.mutuallyExclusive = this.raw.get("mutuallyExclusive") instanceof Boolean b ? b : null;
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.resolved = this.raw.get("resolved") instanceof Boolean b ? b : null;
+        this.volume = TypeHelper.safeFloat(this.raw, "volume");
+        this.liquidity = TypeHelper.safeFloat(this.raw, "liquidity");
+        this.created = TypeHelper.safeInteger(this.raw, "created");
+        this.createdDatetime = this.raw.get("createdDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.end = TypeHelper.safeInteger(this.raw, "end");
+        this.endDatetime = this.raw.get("endDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.image = this.raw.get("image") instanceof String s && !s.isEmpty() ? s : null;
+        this.url = this.raw.get("url") instanceof String s && !s.isEmpty() ? s : null;
+        this.resolutionSource = this.raw.get("resolutionSource") instanceof String s && !s.isEmpty() ? s : null;
+        this.lastUpdatedAt = TypeHelper.safeInteger(this.raw, "lastUpdatedAt");
+        this.lastUpdatedAtDatetime = this.raw.get("lastUpdatedAtDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

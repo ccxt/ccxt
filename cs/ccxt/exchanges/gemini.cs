@@ -646,7 +646,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public async override Task<IDictionary<string, object>> fetchCurrencies(object parameters = null)
+    public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return ((IDictionary<string, object>)((object)(ccxt.BaseExchange.FromCurrencies(await this.FetchCurrenciesFromWeb(parameters)))));
@@ -660,13 +660,13 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public async virtual Task<ccxt.Currencies> FetchCurrenciesFromWeb(object parameters = null)
+    public async virtual Task<ccxt.Currencies> FetchCurrenciesFromWeb(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchCurrencies", "webExchangeGet", true, "=\"currencyData\">", "</script>");
+        Dictionary<string, object> data = await this.fetchWebEndpointDict("fetchCurrencies", this.webExchangeGet, true, "=\"currencyData\">", "</script>");
         if ((data == null))
         {
-            return ccxt.BaseExchange.ToCurrencies(new Dictionary<string, object>() {});
+            return new ccxt.Currencies(new Dictionary<string, object>() {});
         }
         //
         //    {
@@ -690,7 +690,7 @@ public partial class gemini : Exchange
         //
         this.options["tradingPairs"] = this.safeList(data, "tradingPairs");
         List<object> currenciesArray = this.safeList(data, "currencies", new List<object>() {});
-        return ccxt.BaseExchange.ToCurrencies(this.parseCurrencies(currenciesArray));
+        return new ccxt.Currencies(this.parseCurrencies(currenciesArray));
     }
 
     public override Dictionary<string, object> parseCurrency(object rawCurrency)
@@ -768,28 +768,32 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? method = this.safeString(this.options, "fetchMarketsMethod", "fetch_markets_from_api");
         if (method == "fetch_markets_from_web")
         {
-            List<object> promises = new List<object>() {};
+            List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>() {};
             promises.Add(this.FetchMarketsFromWeb(parameters)); // get usd markets
             promises.Add(this.FetchUSDTMarkets(parameters)); // get usdt markets
-            List<object> promisesResult = await promiseAll(promises);
+            List<List<ccxt.MarketInterface>> promisesResult = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
             return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat((promisesResult != null && 0 < promisesResult.Count ? promisesResult[0] : null), (promisesResult != null && 1 < promisesResult.Count ? promisesResult[1] : null)));
         }
         return await this.FetchMarketsFromAPI(parameters);
     }
 
-    public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsFromWeb(object parameters = null)
+    public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsFromWeb(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object data = await this.fetchWebEndpoint("fetchMarkets", "webGetRestApi", false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>");
+        string? data = await this.fetchWebEndpointString("fetchMarkets", this.webGetRestApi, false, "<h1 id=\"symbols-and-minimums\">Symbols and minimums</h1>");
         string error = (this.id + " fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.");
-        List<object> tables = ((string)data).Split(new [] {"tbody>"}, StringSplitOptions.None).ToList<object>();
-        int numTables = (tables?.Count ?? 0);
+        if (!(data is string))
+        {
+            throw new NotSupported (error) ;
+        }
+        List<object> tables = data.Split(new [] {"tbody>"}, StringSplitOptions.None).ToList<object>();
+        int numTables = tables.Count;
         if (numTables < 2)
         {
             throw new NotSupported (error) ;
@@ -835,7 +839,7 @@ public partial class gemini : Exchange
             string? cell3 = this.safeString(cells, 3, "");
             string pricePrecisionString = cell3.Replace("<td>", (string)"");
             List<object> pricePrecisionParts = pricePrecisionString.Split(new [] {" "}, StringSplitOptions.None).ToList<object>();
-            string? quoteId = this.safeStringLower(pricePrecisionParts, 1, slice(marketId, startingIndex, idLength));
+            string? quoteId = this.safeStringLower(pricePrecisionParts, 1, ((marketId == null) ? null : marketId[(int)(startingIndex < 0 ? marketId.Length + startingIndex : startingIndex)..Math.Min((int)(idLength < 0 ? marketId.Length + idLength : idLength), marketId.Length)]));
             string? baseId = this.safeStringLower(amountPrecisionParts, 1, marketId.Replace(quoteId, (string)""));
             string? bs = this.safeCurrencyCode(baseId);
             string? quote = this.safeCurrencyCode(quoteId);
@@ -912,7 +916,7 @@ public partial class gemini : Exchange
         return this.safeBool(statuses, status, true);
     }
 
-    public async virtual Task<List<ccxt.MarketInterface>> FetchUSDTMarkets(object parameters = null)
+    public async virtual Task<List<ccxt.MarketInterface>> FetchUSDTMarkets(IDictionary<string, object> parameters = null)
     {
         // these markets can't be scrapped and fetchMarketsFrom api does an extra call
         // to load market ids which we don't need here
@@ -925,7 +929,7 @@ public partial class gemini : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < fetchUsdtMarkets.Count; i++)
         {
-            object marketId = fetchUsdtMarkets[i];
+            string? marketId = this.safeString(fetchUsdtMarkets, i, "");
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "symbol", marketId },
             };
@@ -940,7 +944,7 @@ public partial class gemini : Exchange
         return ccxt.BaseExchange.ToMarketInterfaceList(result);
     }
 
-    public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsFromAPI(object parameters = null)
+    public async virtual Task<List<ccxt.MarketInterface>> FetchMarketsFromAPI(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> marketIdsRaw = await this.publicGetV1Symbols(parameters);
@@ -956,7 +960,7 @@ public partial class gemini : Exchange
         List<object> brokenPairs = this.safeList(this.options, "brokenPairs", new List<object>() {});
         List<object> marketIds = new List<object>() {};
         List<object> allMarketIds = new List<object>() {};
-        if (((marketIdsRaw is IList<object>) || (marketIdsRaw.GetType().IsGenericType && marketIdsRaw.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((marketIdsRaw != null))
         {
             allMarketIds = marketIdsRaw;
         }
@@ -972,7 +976,7 @@ public partial class gemini : Exchange
             List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
             for (int i = 0; i < (marketIds?.Count ?? 0); i++)
             {
-                object marketId = marketIds[i];
+                string? marketId = this.safeString(marketIds, i, "");
                 Dictionary<string, object> request = new Dictionary<string, object>() {
                     { "symbol", marketId },
                 };
@@ -996,8 +1000,8 @@ public partial class gemini : Exchange
                 Dictionary<string, object> indexedTradingPairs = this.indexBy(tradingPairs, 0);
                 for (int i = 0; i < (marketIds?.Count ?? 0); i++)
                 {
-                    object marketId = marketIds[i];
-                    List<object> pairInfo = this.safeList(indexedTradingPairs, ((string)marketId).ToUpper());
+                    string? marketId = this.safeString(marketIds, i, "");
+                    List<object> pairInfo = this.safeList(indexedTradingPairs, marketId.ToUpper());
                     if ((pairInfo != null) && !this.inArray(marketId, brokenPairs))
                     {
                         Dictionary<string, object> parsed = this.parseMarket(pairInfo);
@@ -1059,7 +1063,7 @@ public partial class gemini : Exchange
         //         "contract_price_currency": "GUSD"
         //     }
         //
-        object marketId = null;
+        string? marketId = null;
         string? baseId = null;
         string? quoteId = null;
         string? settleId = null;
@@ -1072,7 +1076,7 @@ public partial class gemini : Exchange
         bool? linear = null;
         bool? inverse = null;
         bool isString = ((response is string));
-        bool isArray = (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))));
+        bool isArray = (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))));
         if (!isString && !isArray)
         {
             marketId = this.safeStringLower(response, "symbol");
@@ -1086,9 +1090,9 @@ public partial class gemini : Exchange
         } else
         {
             // if no detailed API was called, then parse either string or array
-            if (isString)
+            if ((response is string))
             {
-                marketId = response;
+                marketId = ((string)response);
             } else
             {
                 marketId = this.safeStringLower(response, 0);
@@ -1096,14 +1100,18 @@ public partial class gemini : Exchange
                 amountPrecision = this.parseNumber(this.parsePrecision(this.safeString(response, 2))); // quantityTickDecimalPlaces
                 minSize = this.safeNumber(response, 3); // quantityMinimum
             }
-            string marketIdUpper = ((string)marketId).ToUpper();
+            if ((marketId == null))
+            {
+                throw new ExchangeError ((this.id + " parseMarket() missing marketId")) ;
+            }
+            string marketIdUpper = marketId.ToUpper();
             bool isPerp = (marketIdUpper.IndexOf("PERP", StringComparison.Ordinal) >= 0);
             string marketIdWithoutPerp = marketIdUpper.Replace("PERP", (string)"");
             IDictionary<string, object> conflictingMarkets = this.safeDict(this.options, "conflictingMarkets", new Dictionary<string, object>() {});
             string lowerCaseId = marketIdWithoutPerp.ToLower();
             if (conflictingMarkets.ContainsKey(lowerCaseId))
             {
-                object conflictingMarket = (lowerCaseId != null && conflictingMarkets.ContainsKey(lowerCaseId) ? conflictingMarkets[lowerCaseId] : null);
+                IDictionary<string, object> conflictingMarket = this.safeDict(conflictingMarkets, lowerCaseId);
                 baseId = this.safeString(conflictingMarket, "base");
                 quoteId = this.safeString(conflictingMarket, "quote");
                 if (isPerp)
@@ -1112,8 +1120,14 @@ public partial class gemini : Exchange
                 }
             } else
             {
-                object quoteCurrencies = this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new List<object>() {});
-                for (int i = 0; i < getArrayLength(quoteCurrencies); i++)
+                List<object> quoteCurrenciesOption = ((List<object>)this.handleOption("fetchMarketsFromAPI", "quoteCurrencies", new List<object>() {}));
+                List<object> quoteCurrencies = new List<object>() {};
+                List<object> quoteCurrenciesList = this.safeStringList(new List<object>() {quoteCurrenciesOption}, new List<object>() {0});
+                if ((quoteCurrenciesList != null))
+                {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
+                for (int i = 0; i < (quoteCurrencies?.Count ?? 0); i++)
                 {
                     string? quoteCurrency = this.safeString(quoteCurrencies, i, "");
                     if (marketIdWithoutPerp.EndsWith(quoteCurrency))
@@ -1213,7 +1227,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1233,7 +1247,7 @@ public partial class gemini : Exchange
         return this.parseOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), null, "bids", "asks", "price", "amount");
     }
 
-    public async virtual Task<ccxt.Ticker> FetchTickerV1(string symbol, object parameters = null)
+    public async virtual Task<ccxt.Ticker> FetchTickerV1(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1260,7 +1274,7 @@ public partial class gemini : Exchange
         return this.parseTicker(response, market);
     }
 
-    public async virtual Task<ccxt.Ticker> FetchTickerV2(string symbol, object parameters = null)
+    public async virtual Task<ccxt.Ticker> FetchTickerV2(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1288,15 +1302,24 @@ public partial class gemini : Exchange
         return this.parseTicker(response, market);
     }
 
-    public async virtual Task<ccxt.Ticker> FetchTickerV1AndV2(string symbol, object parameters = null)
+    public async virtual Task<ccxt.Ticker> FetchTickerV1AndV2(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object tickerPromiseA = this.FetchTickerV1(symbol, parameters);
-        object tickerPromiseB = this.FetchTickerV2(symbol, parameters);
-        var tickerAtickerBVariable = await promiseAll(new List<object>() {tickerPromiseA, tickerPromiseB});
-        var tickerA = ((IList<object>) tickerAtickerBVariable)[0];
-        var tickerB = ((IList<object>) tickerAtickerBVariable)[1];
-        return ccxt.BaseExchange.ToTicker(this.deepExtend(tickerA, new Dictionary<string, object>() {             { "open", this.safeString(tickerB, "open") },             { "high", this.safeString(tickerB, "high") },             { "low", this.safeString(tickerB, "low") },             { "change", this.safeString(tickerB, "change") },             { "percentage", this.safeString(tickerB, "percentage") },             { "average", this.safeString(tickerB, "average") },             { "info", this.safeValue(tickerB, "info") },         }));
+        await this.loadMarkets();
+        Task<ccxt.Ticker> tickerPromiseA = this.FetchTickerV1(symbol, parameters);
+        Task<ccxt.Ticker> tickerPromiseB = this.FetchTickerV2(symbol, parameters);
+        ccxt.Ticker[] tickerAtickerBVariable = await Task.WhenAll(new List<Task<ccxt.Ticker>>() {tickerPromiseA, tickerPromiseB});
+        var tickerA = ccxt.BaseExchange.FromTicker(tickerAtickerBVariable[0]);
+        var tickerB = ccxt.BaseExchange.FromTicker(tickerAtickerBVariable[1]);
+        return ccxt.BaseExchange.ToTicker(this.deepExtend(tickerA, new Dictionary<string, object>() {
+            { "open", this.safeString(tickerB, "open") },
+            { "high", this.safeString(tickerB, "high") },
+            { "low", this.safeString(tickerB, "low") },
+            { "change", this.safeString(tickerB, "change") },
+            { "percentage", this.safeString(tickerB, "percentage") },
+            { "average", this.safeString(tickerB, "average") },
+            { "info", this.safeDict(tickerB, "info") },
+        }));
     }
 
     /**
@@ -1310,7 +1333,7 @@ public partial class gemini : Exchange
      * @param {object} [params.fetchTickerMethod] 'fetchTickerV2', 'fetchTickerV1' or 'fetchTickerV1AndV2' - 'fetchTickerV1' for original ccxt.gemini.fetchTicker - 'fetchTickerV1AndV2' for 2 api calls to get the result of both fetchTicker methods - default = 'fetchTickerV1'
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> FetchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? method = this.safeString(this.options, "fetchTickerMethod", "fetchTickerV1");
@@ -1325,7 +1348,7 @@ public partial class gemini : Exchange
         return await this.FetchTickerV1AndV2(symbol, parameters);
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         // fetchTickers
@@ -1374,7 +1397,7 @@ public partial class gemini : Exchange
         string? quote = null;
         if (((marketId != null)) && ((marketResolved == null)))
         {
-            int idLength = (marketId.Length - 0);
+            int idLength = marketId.Length;
             if ((idLength == 7))
             {
                 baseId = ((marketId == null) ? null : marketId.Substring(0, Math.Min(4, marketId.Length)));
@@ -1436,7 +1459,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1458,12 +1481,12 @@ public partial class gemini : Exchange
         //         },
         //     ]
         //
-        Dictionary<string, object> result = ccxt.BaseExchange.FromTickerMap(this.parseTickers(response, this.toArray(symbols)));
+        Dictionary<string, object> result = ccxt.BaseExchange.FromTickerMap(this.parseTickers(response, symbols));
         List<object> brokenPairs = this.safeList(this.options, "brokenPairs", new List<object>() {});
         return ccxt.BaseExchange.ToTickers(this.removeKeysFromDict(result, brokenPairs));
     }
 
-    public override ccxt.Trade parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // public fetchTrades
@@ -1539,7 +1562,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1604,7 +1627,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public async override Task<ccxt.TradingFees> FetchTradingFees(object parameters = null)
+    public async override Task<ccxt.TradingFees> FetchTradingFees(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1660,7 +1683,7 @@ public partial class gemini : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -1671,7 +1694,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1682,7 +1705,7 @@ public partial class gemini : Exchange
         return ccxt.BaseExchange.ToBalances(this.parseBalanceList(response));
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // createOrder (private)
@@ -1808,7 +1831,6 @@ public partial class gemini : Exchange
         {
             type = this.safeString(order, "type");
         }
-        string? fee = null;
         string? marketId = this.safeString(order, "symbol");
         string? symbol = this.safeSymbol(marketId, market);
         string? id = this.safeString(order, "order_id");
@@ -1852,7 +1874,7 @@ public partial class gemini : Exchange
             { "amount", amount },
             { "filled", filled },
             { "remaining", remaining },
-            { "fee", fee },
+            { "fee", null },
             { "trades", null },
         }, market);
     }
@@ -1867,7 +1889,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1915,7 +1937,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1969,7 +1991,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2005,7 +2027,7 @@ public partial class gemini : Exchange
         {
             optionKeys = new List<object>() {"timeInForce", "postOnly"};
         }
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, this.arrayConcat(omitKeys, optionKeys)));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.arrayConcat(omitKeys, optionKeys));
         if (typeValue == "stopLimit")
         {
             throw new ArgumentsRequired ((((this.id + " createOrder() requires a triggerPrice parameter or a stop_price parameter for ") + typeValue) + " orders")) ;
@@ -2080,7 +2102,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2129,7 +2151,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -2168,7 +2190,7 @@ public partial class gemini : Exchange
      * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, object parameters = null)
+    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> tagWithdrawTagparamsWithdrawTagVariable = (IList<object>)this.handleParamString(parameters, "tag");
@@ -2238,7 +2260,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<List<ccxt.Transaction>> FetchDepositsWithdrawals(string code = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Transaction>> FetchDepositsWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2258,7 +2280,7 @@ public partial class gemini : Exchange
         return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(response));
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, object currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         // withdraw
@@ -2327,7 +2349,7 @@ public partial class gemini : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override Dictionary<string, object> parseDepositAddress(object depositAddress, Dictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
     {
         //
         //      {
@@ -2357,16 +2379,16 @@ public partial class gemini : Exchange
      * @param {string} [params.network]  *required* The chain of currency
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, object parameters = null)
+    public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> indexedByNetwork = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, parameters));
+        ccxt.DepositAddresses indexedByNetwork = await this.FetchDepositAddressesByNetwork(code, parameters);
         string? networkCode = this.handleNetworkCodeAndParams(parameters).Item1;
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(indexedByNetwork, networkCode));
+        return ((networkCode) is string _dk2377 && indexedByNetwork.depositAddresses != null && indexedByNetwork.depositAddresses.TryGetValue(_dk2377, out var _dv2377) ? _dv2377 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -2379,7 +2401,7 @@ public partial class gemini : Exchange
      * @param {string} [params.network]  *required* The chain of currency
      * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
      */
-    public async override Task<ccxt.DepositAddresses> FetchDepositAddressesByNetwork(string code, object parameters = null)
+    public async override Task<ccxt.DepositAddresses> FetchDepositAddressesByNetwork(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2387,10 +2409,10 @@ public partial class gemini : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> currency = this.currency(code);
-        string? codeValue = ((string)(currency.ContainsKey("code") ? currency["code"] : null));
-        (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
+        string? codeValue = this.safeString(currency, "code", "");
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
-        IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode == null))
         {
             throw new ArgumentsRequired ((this.id + " fetchDepositAddresses() requires a network parameter")) ;
@@ -2400,23 +2422,23 @@ public partial class gemini : Exchange
             { "network", networkId },
         };
         List<object> response = await this.privatePostV1AddressesNetwork(this.extend(request, paramsNetworkCode));
-        List<object> results = ((List<object>)this.parseDepositAddresses(response, new List<object>() {codeValue}, false, new Dictionary<string, object>() {
+        List<ccxt.DepositAddress> results = this.parseDepositAddresses(response, new List<object>() {codeValue}, false, new Dictionary<string, object>() {
             { "network", networkCode },
             { "currency", codeValue },
-        }));
+        });
         // one address structure per network, like every other venue (the endpoint is scoped to a
         // single network, so the last address the venue lists for it wins — same as before)
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(results, "network"));
+        return new ccxt.DepositAddresses { depositAddresses = this.indexBy(results, "network") };
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string url = ("/" + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersSigned = null;
         if (apiName == "private")
         {
@@ -2435,7 +2457,7 @@ public partial class gemini : Exchange
             }, query);
             string payload = this.json(request);
             payload = this.stringToBase64(payload);
-            string signature = this.hmac(this.encode(payload), this.encode(this.secret), sha384);
+            string signature = this.hmac(payload, this.secret, sha384);
             headersSigned = new Dictionary<string, object>() {
                 { "Content-Type", "text/plain" },
                 { "X-GEMINI-APIKEY", this.apiKey },
@@ -2468,16 +2490,16 @@ public partial class gemini : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
             if ((body is string))
             {
-                string feedback = ((this.id + " ") + (body));
-                this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), body, feedback);
+                string feedback = ((this.id + " ") + body);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, body, feedback);
             }
-            return null;  // fallback to default error handler
+            return ((bool?)((object)(null)));  // fallback to default error handler
         }
         //
         //     {
@@ -2492,12 +2514,12 @@ public partial class gemini : Exchange
             string? reasonInner = this.safeString(response, "reason");
             string? message = this.safeString(response, "message");
             string feedback = ((this.id + " ") + message);
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), reasonInner, feedback);
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            this.throwExactlyMatchedException(this.exceptionsExact, reasonInner, feedback);
+            this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 
     /**
@@ -2509,7 +2531,7 @@ public partial class gemini : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public async override Task<ccxt.DepositAddress> CreateDepositAddress(string code, object parameters = null)
+    public async override Task<ccxt.DepositAddress> CreateDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2523,22 +2545,22 @@ public partial class gemini : Exchange
         Dictionary<string, object> response = await this.privatePostV1DepositCurrencyNewAddress(this.extend(request, parameters));
         string? address = this.safeString(response, "address");
         this.checkAddress(address);
-        return ccxt.BaseExchange.ToDepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", address },             { "tag", null },             { "network", null },             { "info", response },         });
+        return new ccxt.DepositAddress(new Dictionary<string, object>() {             { "currency", code },             { "address", address },             { "tag", null },             { "network", null },             { "info", response },         });
     }
 
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -2561,12 +2583,7 @@ public partial class gemini : Exchange
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        List<object> candles = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            candles = response;
-        }
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limit));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(response, market,timeframeVar, since, limit));
     }
 
     /**
@@ -2578,7 +2595,7 @@ public partial class gemini : Exchange
      * @param {object} [params] exchange specific parameters
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    public async override Task<ccxt.OpenInterest> FetchOpenInterest(string symbol, object parameters = null)
+    public async override Task<ccxt.OpenInterest> FetchOpenInterest(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2599,7 +2616,7 @@ public partial class gemini : Exchange
         //        open_interest_notional: '42244.7837'
         //    }
         //
-        return ccxt.BaseExchange.ToOpenInterest(this.parseOpenInterest(response, market));
+        return new ccxt.OpenInterest(this.parseOpenInterest(response, market));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)

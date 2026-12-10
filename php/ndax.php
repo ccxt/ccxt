@@ -694,7 +694,7 @@ class ndax extends Exchange {
         $bids = array();
         $asks = array();
         for ($i = 0; $i < count($orderbook); $i++) {
-            $level = $this->safe_value($orderbook, $i);
+            $level = $this->safe_list($orderbook, $i);
             $newTimestamp = $this->safe_integer($level, 2);
             if (($newTimestamp !== null) && (($latestTimestamp === null) || ($newTimestamp > $latestTimestamp))) {
                 $latestTimestamp = $newTimestamp;
@@ -853,11 +853,11 @@ class ndax extends Exchange {
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
-         * fetches price $tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
          *
          * @see https://apidoc.ndax.io/#cmc-summary
          *
-         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market $tickers are returned if not assigned
+         * @param {string[]} [$symbols] unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
          */
@@ -881,8 +881,7 @@ class ndax extends Exchange {
         //         }
         //     ]
         //
-        $tickers = $this->parse_tickers($response);
-        return $this->filter_by_array_tickers($tickers, 'symbol', $symbolsNormalized);
+        return $this->filter_by_array_tickers($this->parse_tickers($response), 'symbol', $symbolsNormalized);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
@@ -971,9 +970,9 @@ class ndax extends Exchange {
          * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         $omsId = $this->safe_integer($this->options, 'omsId', 1);
         if ($this->markets === null) {
@@ -989,7 +988,8 @@ class ndax extends Exchange {
         $now = $this->milliseconds();
         if ($since === null) {
             if ($limit !== null) {
-                $request['FromDate'] = $this->ymdhms($now - $duration * $limit * 1000);
+                $fromMs = $now - $duration * $limit * 1000;
+                $request['FromDate'] = $this->ymdhms($fromMs);
                 $request['ToDate'] = $this->ymdhms($now);
             }
         } else {
@@ -997,7 +997,8 @@ class ndax extends Exchange {
             if ($limit === null) {
                 $request['ToDate'] = $this->ymdhms($now);
             } else {
-                $request['ToDate'] = $this->ymdhms($this->sum($since, $duration * $limit * 1000));
+                $toMs = $this->sum($since, $duration * $limit * 1000);
+                $request['ToDate'] = $this->ymdhms($toMs);
             }
         }
         $response = $this->publicGetGetTickerHistory($this->extend($request, $params));
@@ -1008,11 +1009,7 @@ class ndax extends Exchange {
         //         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         //     ]
         //
-        $candles = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $candles = $response;
-        }
-        return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($response, $market, $timeframe, $since, $limit);
     }
 
     public function parse_trade(mixed $trade, ?array $market = null): array {
@@ -2380,7 +2377,7 @@ class ndax extends Exchange {
         //    ]"
         //
         if (gettype($response) === 'string') {
-            return $this->parse_transactions(json_decode($response, $as_associative_array = true), $currency, $since, $limit);
+            return $this->parse_transactions($this->to_array(json_decode($response, $as_associative_array = true)), $currency, $since, $limit);
         }
         return $this->parse_transactions($response, $currency, $since, $limit);
     }
@@ -2556,7 +2553,7 @@ class ndax extends Exchange {
                 $type = 'withdrawal';
             }
         }
-        $templateForm = $this->parse_json($this->safe_value_2($transaction, 'TemplateForm', 'DepositInfo'));
+        $templateForm = $this->parse_json($this->safe_string_2($transaction, 'TemplateForm', 'DepositInfo'));
         $updated = $this->safe_integer($transaction, 'LastUpdateTimeStamp');
         if ($templateForm !== null) {
             $updated = $this->safe_integer($templateForm, 'LastUpdated', $updated);
@@ -2667,7 +2664,7 @@ class ndax extends Exchange {
         if ($template === null) {
             throw new ExchangeError($this->id . ' withdraw() could not find a withdraw template for ' . $currency['code']);
         }
-        $withdrawTemplate = json_decode($template, $as_associative_array = true);
+        $withdrawTemplate = $this->extend(array(), json_decode($template, $as_associative_array = true));
         $withdrawTemplate['ExternalAddress'] = $address;
         if ($tagWithdrawTag !== null) {
             if (is_array($withdrawTemplate) && array_key_exists('Memo' ?? '', $withdrawTemplate)) {
@@ -2772,7 +2769,7 @@ class ndax extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($code === 404) {
             throw new AuthenticationError($this->id . ' ' . $body);
         }

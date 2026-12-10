@@ -65,7 +65,7 @@ class gemini extends \ccxt\async\gemini {
         }
         $market = $this->market($symbol);
         $messageHash = 'trades:' . $this->safe_string($market, 'symbol', '');
-        $marketId = $market['id'];
+        $marketId = $this->safe_string($market, 'id');
         if ($marketId === null) {
             throw new ArgumentsRequired($this->id . ' watchTrades() marketId is required');
         }
@@ -190,7 +190,7 @@ class gemini extends \ccxt\async\gemini {
         //     }
         //
         $trade = $this->parse_ws_trade($message);
-        $symbol = $trade['symbol'];
+        $symbol = $this->safe_string($trade, 'symbol');
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
@@ -200,7 +200,7 @@ class gemini extends \ccxt\async\gemini {
             }
         }
         $stored->append($trade);
-        $messageHash = 'trades:' . $symbol;
+        $messageHash = 'trades:' . $this->safe_string($trade, 'symbol', '');
         $client->resolve($stored, $messageHash);
     }
 
@@ -266,7 +266,7 @@ class gemini extends \ccxt\async\gemini {
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
         $storesForSymbols = array();
         for ($i = 0; $i < count($trades); $i++) {
-            $rawTrade = $this->safe_value($trades, $i);
+            $rawTrade = $this->safe_dict($trades, $i, array());
             $marketId = strtolower($this->safe_string($rawTrade, 'symbol', ''));
             $market = $this->safe_market($marketId);
             $symbol = $this->safe_string($market, 'symbol', '');
@@ -284,9 +284,9 @@ class gemini extends \ccxt\async\gemini {
         $symbols = is_array($storesForSymbols) ? array_keys($storesForSymbols) : array();
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
-            $stored = $storesForSymbols[$symbol];
+            $symbolStore = $storesForSymbols[$symbol];
             $messageHash = 'trades:' . $symbol;
-            $client->resolve($stored, $messageHash);
+            $client->resolve($symbolStore, $messageHash);
         }
     }
 
@@ -372,8 +372,7 @@ class gemini extends \ccxt\async\gemini {
         $symbol = $this->safe_symbol($marketId, $market);
         $changes = $this->safe_list($message, 'changes', array());
         $timeframe = $this->find_timeframe($timeframeId);
-        $ohlcvsBySymbol = $this->safe_dict($this->ohlcvs, $symbol);
-        if ($ohlcvsBySymbol === null) {
+        if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
             $this->ohlcvs[$symbol] = array();
         }
         $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
@@ -387,9 +386,7 @@ class gemini extends \ccxt\async\gemini {
         $changesLength = count($changes);
         // reverse order of array to store candles in ascending order
         for ($i = 0; $i < $changesLength; $i++) {
-            $index = $changesLength - $i - 1;
-            $parsed = $this->parse_ohlcv($this->safe_value($changes, $index), $market);
-            $stored->append($parsed);
+            $stored->append($this->parse_ohlcv($this->safe_value($changes, $changesLength - $i - 1), $market));
         }
         $messageHash = 'ohlcv:' . $symbol . ':' . $timeframeId;
         $client->resolve($stored, $messageHash);
@@ -416,7 +413,7 @@ class gemini extends \ccxt\async\gemini {
         }
         $market = $this->market($symbol);
         $messageHash = 'orderbook:' . $this->safe_string($market, 'symbol', '');
-        $marketId = $market['id'];
+        $marketId = $this->safe_string($market, 'id');
         if ($marketId === null) {
             throw new ArgumentsRequired($this->id . ' watchOrderBook() marketId is required');
         }
@@ -507,6 +504,10 @@ class gemini extends \ccxt\async\gemini {
     }
 
     public function watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_bids_asks(...))($symbols, $params);
+    }
+
+    private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
         /**
          * watches best bid & ask for $symbols
          *
@@ -516,7 +517,7 @@ class gemini extends \ccxt\async\gemini {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
-        return $this->helper_for_watch_multiple_construct('bidsasks', $symbols, $params);
+        return Async\await($this->helper_for_watch_multiple_construct('bidsasks', $symbols, $params));
     }
 
     public function handle_bids_asks_for_multidata(Client $client, array $rawBidAskChanges, ?int $timestamp, ?int $nonce) {
@@ -611,7 +612,8 @@ class gemini extends \ccxt\async\gemini {
             $messageHash = $itemHashName . ':' . $symbol;
             $messageHashes[] = $messageHash;
             $market = $this->market($symbol);
-            $marketIds[] = $market['id'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $marketIds[] = $marketId;
         }
         $queryStr = implode(',', $marketIds);
         $wsUrl = $this->safe_string($this->urls['api'], 'ws');
@@ -819,7 +821,7 @@ class gemini extends \ccxt\async\gemini {
         }
         $orders = $this->orders;
         for ($i = 0; $i < count($message); $i++) {
-            $order = $this->parse_ws_order($this->safe_value($message, $i));
+            $order = $this->parse_ws_order($this->safe_dict($message, $i, array()));
             $orders->append($order);
         }
         $client->resolve($this->orders, $messageHash);
@@ -990,7 +992,7 @@ class gemini extends \ccxt\async\gemini {
             $collectedEventsOfTrades = array();
             $eventsLength = count($events);
             for ($i = 0; $i < count($events); $i++) {
-                $event = $this->safe_value($events, $i);
+                $event = $this->safe_dict($events, $i, array());
                 $eventType = $this->safe_string($event, 'type');
                 $side = $this->safe_string($event, 'side');
                 $isOrderBook = ($eventType === 'change') && ($side !== null) && $this->in_array($side, array( 'ask', 'bid' ));
@@ -1029,9 +1031,9 @@ class gemini extends \ccxt\async\gemini {
         }
         $this->check_required_credentials();
         $wsBaseUrl = $this->safe_string($this->urls['api'], 'ws', '');
-        $startIndex = count($wsBaseUrl);
+        $startIndex = strlen($wsBaseUrl) - 0;
         $urlParamsIndex = mb_strpos($url, '?');
-        $urlLength = count($url);
+        $urlLength = strlen($url) - 0;
         $endIndex = ($urlParamsIndex >= 0) ? $urlParamsIndex : $urlLength;
         $request = mb_substr($url, $startIndex, $endIndex - $startIndex);
         $payload = array(
@@ -1050,15 +1052,13 @@ class gemini extends \ccxt\async\gemini {
         // this.options = this.extend (defaultOptions, this.options);
         $this->extend_exchange_options($defaultOptions);
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
-        $wsSubOptions = $this->safe_dict($wsOptions, 'options', array());
-        $originalHeaders = $this->safe_dict($wsSubOptions, 'headers', array());
         $headers = array(
             'X-GEMINI-APIKEY' => $this->apiKey,
             'X-GEMINI-PAYLOAD' => $b64,
             'X-GEMINI-SIGNATURE' => $signature,
         );
-        $this->options['ws']['options']['headers'] = $headers;
+        $this->options['ws'] = $this->extend($wsOptions, array( 'options' => $this->extend($this->safe_dict($wsOptions, 'options'), array( 'headers' => $headers )) ));
         $this->client($url);
-        $this->options['ws']['options']['headers'] = $originalHeaders;
+        $this->options['ws'] = $wsOptions;
     }
 }

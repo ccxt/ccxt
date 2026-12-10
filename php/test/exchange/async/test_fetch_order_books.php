@@ -23,7 +23,7 @@ function test_fetch_order_books($exchange, $skipped_properties) {
         assert(count($order_book_keys) > 0, $exchange->id . ' ' . $method . ' returned 0 length data');
         for ($i = 0; $i < count($order_book_keys); $i++) {
             $symbol_inner = $order_book_keys[$i];
-            test_order_book($exchange, $skipped_properties, $method, $order_books[$symbol_inner], $symbol_inner);
+            test_order_book($exchange, $skipped_properties, $method, $exchange->safe_value($order_books, $symbol_inner), $symbol_inner);
         }
         return true;
     }) ();

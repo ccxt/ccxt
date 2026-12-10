@@ -13,7 +13,7 @@ import (
 // the shared single-event-loop TypeScript cache tests. Run with go test -race.
 type concurrentCache interface {
 	Append(any)
-	GetLimit(any, any) *int64
+	GetLimit(any, *int64) *int64
 	Clear()
 	ToArray() []any
 }
