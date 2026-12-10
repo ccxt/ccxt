@@ -1784,8 +1784,14 @@ export default class mexc extends mexcRest {
         if (this.safeBool (market, 'spot', false)) {
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
             url = this.safeString (this.urls['api']['ws'], 'spot');
-            params['unsubscribed'] = true;
-            this.spawn (this.watchSpotPublic, channel, messageHash, params);
+            const spotClient = this.client (url);
+            const spotSubscriptions: Dict = spotClient.subscriptions;
+            const bidsAsksHash = 'bidask:' + this.safeString (market, 'symbol', '');
+            if (!(bidsAsksHash in spotSubscriptions)) {
+                // watchBidsAsks reads the same channel, unsubscribing would stop it too
+                params['unsubscribed'] = true;
+                this.spawn (this.watchSpotPublic, channel, messageHash, params);
+            }
         } else {
             channel = 'unsub.ticker';
             const requestParams: Dict = {
@@ -1889,20 +1895,26 @@ export default class mexc extends mexcRest {
         }
         const messageHashes: List = [];
         const topics: List = [];
+        const url = this.urls['api']['ws']['spot'];
+        const client = this.client (url);
+        const subscriptions: Dict = client.subscriptions;
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            if (isSpot) {
+            const tickerHash = 'ticker:' + symbolsNormalized[i];
+            if (!(tickerHash in subscriptions)) {
+                // watchTicker reads the same channel, unsubscribing would stop it too
                 const market = this.market (symbolsNormalized[i]);
                 topics.push ('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', ''));
             }
             messageHashes.push ('unsubscribe:bidask:' + symbolsNormalized[i]);
         }
-        const url = this.urls['api']['ws']['spot'];
-        const request: Dict = {
-            'method': 'UNSUBSCRIPTION',
-            'params': topics,
-        };
-        const client = this.client (url);
-        this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes);
+        const topicsLength = topics.length;
+        if (topicsLength > 0) {
+            const request: Dict = {
+                'method': 'UNSUBSCRIPTION',
+                'params': topics,
+            };
+            this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes);
+        }
         this.handleUnsubscriptions (client, messageHashes);
         return undefined;
     }
