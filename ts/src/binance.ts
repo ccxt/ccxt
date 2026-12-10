@@ -4155,6 +4155,8 @@ export default class binance extends Exchange {
                 // skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
                 // the exception is the settle currencies of active linear markets with a non-zero availableBalance,
                 // in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+                // a kept never-moved row has free = availableBalance = the shared Multi-Assets pool expressed in this coin, and total = marginBalance = 0,
+                // so free + used can exceed total for it, and free is the same pool on every coin: it must not be summed across coins
                 const updateTime = this.safeInteger (balance, 'updateTime');
                 if (updateTime === 0) {
                     if (!this.inArray (code, linearSettles) || (availableBalance === undefined) || Precise.stringEq (availableBalance, '0')) {
